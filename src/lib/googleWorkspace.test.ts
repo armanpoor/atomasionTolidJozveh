@@ -9,10 +9,14 @@ import {
   createGoogleDriveService,
   DOCX_MIME_TYPE,
   extractPresentationTextToMarkdown,
+  fetchProjectDriveSyncSummary,
   GOOGLE_WORKSPACE_SCOPES,
+  mergeDriveSyncedFileRecords,
+  normalizeDriveAutoSyncSettings,
   normalizeDriveExportFileName,
+  shouldAutoSyncOnEvent,
 } from './googleWorkspace.ts';
-import type { ParsedBook } from './bookTypes.ts';
+import type { DriveSyncedFileRecord, ParsedBook } from './bookTypes.ts';
 import type { WinolsExtractionReport } from './winolsMapGuide.ts';
 
 test('GOOGLE_WORKSPACE_SCOPES includes required Drive, Sheets, Docs, and Slides scopes without duplicates', () => {
@@ -221,3 +225,113 @@ test('buildMultipartRelatedUploadPayload creates RFC-2387 multipart/related body
   assert.equal(typeof svc.uploadFinalDocument, 'function');
   assert.equal(typeof svc.findOrCreateFolder, 'function');
 });
+
+test('normalizeDriveAutoSyncSettings and shouldAutoSyncOnEvent enforce defaults, intervals, and event toggles', () => {
+  const defaults = normalizeDriveAutoSyncSettings(null);
+  assert.equal(defaults.enabled, true);
+  assert.equal(defaults.triggerEvents.stage4Finalize, true);
+  assert.equal(defaults.scheduleMode, 'event_only');
+  assert.equal(defaults.scheduleIntervalMinutes, 30);
+  assert.equal(defaults.formats.docx, true);
+
+  const custom = normalizeDriveAutoSyncSettings({
+    enabled: true,
+    scheduleMode: 'interval',
+    scheduleIntervalMinutes: 60,
+    triggerEvents: {
+      stage4Finalize: true,
+      deepAiReview: false,
+      webGrounding: false,
+      aiProposal: false,
+      manualExport: true,
+    },
+    formats: { docx: false, markdown: false },
+    customRootFolderName: '  پوشه آزمایشی  ',
+  });
+  assert.equal(custom.scheduleMode, 'interval');
+  assert.equal(custom.scheduleIntervalMinutes, 60);
+  assert.equal(custom.formats.docx, true); // fallback keeps at least one format enabled
+  assert.equal(custom.customRootFolderName, 'پوشه آزمایشی');
+
+  assert.equal(shouldAutoSyncOnEvent(custom, 'stage4_finalize'), true);
+  assert.equal(shouldAutoSyncOnEvent(custom, 'deep_ai_review'), false);
+  assert.equal(shouldAutoSyncOnEvent(custom, 'manual_export'), true);
+
+  const disabled = { ...custom, enabled: false };
+  assert.equal(shouldAutoSyncOnEvent(disabled, 'stage4_finalize'), false);
+});
+
+test('mergeDriveSyncedFileRecords deduplicates by fileId and sorts newest first', () => {
+  const older: DriveSyncedFileRecord = {
+    fileId: 'drive_1',
+    fileName: 'ECU_Book.docx',
+    format: 'docx',
+    mimeType: DOCX_MIME_TYPE,
+    webViewLink: 'https://drive.google.com/file/d/drive_1/view',
+    updated: false,
+    syncedAt: '2026-12-01T08:00:00.000Z',
+  };
+  const second: DriveSyncedFileRecord = {
+    fileId: 'drive_2',
+    fileName: 'ECU_Book.md',
+    format: 'md',
+    mimeType: 'text/markdown',
+    webViewLink: 'https://drive.google.com/file/d/drive_2/view',
+    updated: false,
+    syncedAt: '2026-12-01T08:30:00.000Z',
+  };
+  const updatedFirst: DriveSyncedFileRecord = {
+    ...older,
+    updated: true,
+    syncedAt: '2026-12-01T09:00:00.000Z',
+  };
+
+  const merged = mergeDriveSyncedFileRecords([older, second], updatedFirst);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].fileId, 'drive_1');
+  assert.equal(merged[0].updated, true);
+  assert.equal(merged[1].fileId, 'drive_2');
+});
+
+test('fetchProjectDriveSyncSummary fetches account metadata and Drive export file count via API', async () => {
+  const mockFetch = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/drive/v3/about')) {
+      return new Response(
+        JSON.stringify({
+          user: { emailAddress: 'studio@example.com', displayName: 'Hossein' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('/drive/v3/files')) {
+      return new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'f_101',
+              name: 'Book_Final.docx',
+              mimeType: DOCX_MIME_TYPE,
+              modifiedTime: '2026-12-01T09:15:00.000Z',
+              size: '20480',
+              webViewLink: 'https://drive.google.com/file/d/f_101/view',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('Not found', { status: 404 });
+  };
+
+  const summary = await fetchProjectDriveSyncSummary({
+    accessToken: 'token-abc',
+    fetchImpl: mockFetch,
+  });
+  assert.equal(summary.email, 'studio@example.com');
+  assert.equal(summary.displayName, 'Hossein');
+  assert.equal(summary.remoteFilesCount, 1);
+  assert.equal(summary.latestRemoteFile?.id, 'f_101');
+  assert.equal(summary.latestRemoteFile?.name, 'Book_Final.docx');
+});
+

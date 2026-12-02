@@ -23,6 +23,7 @@ import {
 } from './chunkingAndBlueprint.ts';
 import { estimateHarnessRunCost } from './patchAndBudget.ts';
 import { buildImmutableCachedPrefix } from './promptBuilder.ts';
+import { buildCoreCombustionGlossaryHarnessEntries } from '../masterEncyclopedia/coreCombustionGlossary.ts';
 import type {
   BlueprintSection,
   CoverageLedger,
@@ -356,6 +357,22 @@ export function buildInitialHarnessState(params: {
         .map((u) => u.id),
     });
   }
+
+  // Merge canonical combustion/knock/EGT/network seed terms deterministically for ecu_winols domain
+  // Deduplicate by canonicalTerm (case-insensitive) and sort deterministically by id so prefixHash stays byte-stable.
+  const seenCanonicalKeys = new Set<string>(
+    glossaryEntries.map((g) => g.canonicalTerm.trim().toLowerCase())
+  );
+  if (validationDomain === 'ecu_winols') {
+    for (const seedEntry of buildCoreCombustionGlossaryHarnessEntries()) {
+      const key = seedEntry.canonicalTerm.trim().toLowerCase();
+      if (!seenCanonicalKeys.has(key)) {
+        seenCanonicalKeys.add(key);
+        glossaryEntries.push(seedEntry);
+      }
+    }
+  }
+  glossaryEntries.sort((a, b) => a.id.localeCompare(b.id));
 
   const glossary: LivingGlossary = {
     version: (params.existingVersion || 0) + 1,

@@ -149,19 +149,19 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
       data-testid="winols-graphical-table"
       data-winols-kind={table.kind}
       aria-label={table.title}
-      className="my-6 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+      className="my-6 overflow-hidden rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
     >
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-3 sm:px-5">
         <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span className="font-bold text-[#1E3A5F]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-[#8E9BB0]">
+            <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
               {table.kind === 'hex_dump' ? 'هگزدامپ گرافیکی WinOLS' : 'ماتریس کالیبراسیون WinOLS'}
             </span>
             {table.mapCode && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono font-bold text-slate-800" dir="ltr">
+                <span className="font-mono font-bold text-slate-800 dark:text-[#DCE3EE]" dir="ltr">
                   {table.mapCode}
                 </span>
               </>
@@ -169,7 +169,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
             {table.hexAddress && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono font-semibold text-amber-800" dir="ltr">
+                <span className="font-mono font-semibold text-amber-800 dark:text-[#FCD34D]" dir="ltr">
                   {table.hexAddress}
                 </span>
               </>
@@ -187,7 +187,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
               </>
             )}
           </div>
-          <h5 className="text-[14px] font-extrabold leading-snug text-slate-900">
+          <h5 className="text-[14px] font-extrabold leading-snug text-slate-900 dark:text-[#E8ECF2]">
             {table.title}
           </h5>
         </div>
@@ -206,8 +206,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
               onClick={() => setViewMode('heatmap')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'heatmap'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                  : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               <Grid2x2 className="h-3.5 w-3.5" />
@@ -220,8 +220,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
               onClick={() => setViewMode('curve')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'curve'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                  : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5" />
@@ -234,8 +234,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
               onClick={() => setViewMode('profile')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 viewMode === 'profile'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                  : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
@@ -247,7 +247,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
             type="button"
             onClick={handleCopyTsv}
             title="کپی جدول برای جای‌گذاری مستقیم در WinOLS یا Excel"
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] cursor-pointer whitespace-nowrap shrink-0"
           >
             {copiedCsv ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copiedCsv ? 'کپی شد' : 'کپی WinOLS'}</span>
@@ -257,7 +257,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
             type="button"
             onClick={() => exportTableAsCsv(table)}
             title="دانلود جدول به فرمت CSV"
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
             <span>CSV</span>
@@ -266,48 +266,48 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
       </div>
 
       {/* Telemetry Summary & Active Cell Inspector */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-3 sm:px-5">
         <div>
-          <div className="text-[11px] text-slate-500">سلول انتخاب‌شده</div>
-          <div className="mt-0.5 font-mono text-xs font-bold text-[#1E3A5F] tabular-nums" dir="ltr">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">سلول انتخاب‌شده</div>
+          <div className="mt-0.5 font-mono text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums" dir="ltr">
             {yLabels[selectedCell.r] || '—'} × {xLabels[selectedCell.c] || '—'}
           </div>
         </div>
         <div>
-          <div className="text-[11px] text-slate-500">مقدار سلول</div>
-          <div className="mt-0.5 font-mono text-sm font-extrabold text-slate-900 tabular-nums" dir="ltr">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">مقدار سلول</div>
+          <div className="mt-0.5 font-mono text-sm font-extrabold text-slate-900 dark:text-[#E8ECF2] tabular-nums" dir="ltr">
             {activeRaw} {table.unit !== 'raw' ? table.unit : ''}
             {pctOfPeak !== null && (
-              <span className="mr-1.5 text-[11px] font-medium text-slate-500">
+              <span className="mr-1.5 text-[11px] font-medium text-slate-500 dark:text-[#8E9BB0]">
                 ({pctOfPeak}%)
               </span>
             )}
           </div>
         </div>
         <div>
-          <div className="text-[11px] text-slate-500">اختلاف از میانگین ردیف</div>
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">اختلاف از میانگین ردیف</div>
           <div
             className={`mt-0.5 font-mono text-xs font-bold tabular-nums ${
               deltaFromRowMean !== null && deltaFromRowMean > 0
-                ? 'text-emerald-700'
+                ? 'text-emerald-700 dark:text-[#6EE7B7]'
                 : deltaFromRowMean !== null && deltaFromRowMean < 0
-                  ? 'text-amber-700'
-                  : 'text-slate-600'
+                  ? 'text-amber-700 dark:text-[#FCD34D]'
+                  : 'text-slate-600 dark:text-[#A8B3C5]'
             }`}
             dir="ltr"
           >
             {deltaFromRowMean !== null
               ? `${deltaFromRowMean > 0 ? '+' : ''}${deltaFromRowMean}`
               : '—'}{' '}
-            <span className="font-normal text-slate-500">
+            <span className="font-normal text-slate-500 dark:text-[#8E9BB0]">
               (Avg {activeRowStat?.mean ?? '—'})
             </span>
           </div>
         </div>
         <div className="flex flex-col justify-between">
-          <div className="text-[11px] text-slate-500">بازه کل نقشه (Min / Max)</div>
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">بازه کل نقشه (Min / Max)</div>
           <div className="mt-0.5 flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-slate-800 tabular-nums" dir="ltr">
+            <span className="font-mono text-xs font-bold text-slate-800 dark:text-[#DCE3EE] tabular-nums" dir="ltr">
               {minVal} — {maxVal}
             </span>
             {viewMode === 'heatmap' && (
@@ -316,8 +316,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                 onClick={() => setHighlightPeaks((v) => !v)}
                 className={`rounded border px-2 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   highlightPeaks
-                    ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                    : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                    : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-600 dark:text-[#A8B3C5] hover:bg-slate-50 dark:hover:bg-[#232E3E]'
                 }`}
               >
                 نقاط اوج
@@ -335,7 +335,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
               <table className="w-full border-separate border-spacing-[2px] text-center font-mono text-xs tabular-nums">
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 min-w-[78px] rounded bg-slate-100 px-2.5 py-2 text-[10.5px] font-bold text-slate-600">
+                    <th className="sticky left-0 z-10 min-w-[78px] rounded bg-slate-100 dark:bg-[#1F2A3A] px-2.5 py-2 text-[10.5px] font-bold text-slate-600 dark:text-[#A8B3C5]">
                       {table.headers[0] || `${table.yAxisLabel} \\ ${table.xAxisLabel}`}
                     </th>
                     {xLabels.map((xLab, cIdx) => (
@@ -343,8 +343,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                         key={`${xLab}_${cIdx}`}
                         className={`min-w-[56px] rounded px-2 py-2 text-[11px] font-bold transition-colors ${
                           selectedCell.c === cIdx
-                            ? 'bg-[#1E3A5F] text-white'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                            : 'bg-slate-100 dark:bg-[#1F2A3A] text-slate-700 dark:text-[#CBD5E1]'
                         }`}
                       >
                         {xLab}
@@ -359,8 +359,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                         scope="row"
                         className={`sticky left-0 z-10 rounded px-2.5 py-2 text-[11px] font-bold transition-colors ${
                           selectedCell.r === rIdx
-                            ? 'bg-[#1E3A5F] text-white'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                            : 'bg-slate-100 dark:bg-[#1F2A3A] text-slate-700 dark:text-[#CBD5E1]'
                         }`}
                       >
                         {yLabels[rIdx] || `R${rIdx + 1}`}
@@ -404,9 +404,9 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
             </div>
 
             {/* Scientific Color Scale Legend */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600 dark:text-[#A8B3C5]">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-700">طیف مقادیر:</span>
+                <span className="font-semibold text-slate-700 dark:text-[#CBD5E1]">طیف مقادیر:</span>
                 <span className="font-mono tabular-nums" dir="ltr">
                   {minVal}
                 </span>
@@ -421,7 +421,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                   {maxVal} {table.unit !== 'raw' ? table.unit : ''}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">
                 برای بازرسی دقیق یا رسم برش ۲بعدی روی هر سلول کلیک کنید
               </span>
             </div>
@@ -431,7 +431,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
         {viewMode === 'curve' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-[#1E3A5F]">
+              <div className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                 برش ۲بعدی ردیف «{yLabels[selectedCell.r]}» در طول {table.xAxisLabel}
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -442,8 +442,8 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                     onClick={() => setSelectedCell((prev) => ({ ...prev, r: rIdx }))}
                     className={`rounded border px-2 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       selectedCell.r === rIdx
-                        ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                        : 'border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548]'
                     }`}
                   >
                     {yLab}
@@ -502,7 +502,7 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
 
         {viewMode === 'profile' && (
           <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-slate-600">
+            <div className="text-xs font-semibold text-slate-600 dark:text-[#A8B3C5]">
               توزیع کمینه، میانگین و بیشینه هر ردیف از نقشه ({toPersianDigits(rowStats.length)} ردیف)
             </div>
             <div className="space-y-2">
@@ -517,25 +517,25 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
                     onClick={() => setSelectedCell((prev) => ({ ...prev, r: rs.rowIndex }))}
                     className={`w-full rounded-lg border px-3 py-2 text-right transition-colors cursor-pointer ${
                       isActive
-                        ? 'border-[#1E3A5F] bg-[#EEF3F8]/60'
-                        : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100/80'
+                        ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8]/60 dark:bg-[#1C2532]/60'
+                        : 'border-slate-200 dark:border-[#263142] bg-slate-50/70 hover:bg-slate-100/80'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono font-bold text-[#1E3A5F]" dir="ltr">
+                      <span className="font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
                         {rs.yLabel}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-600 tabular-nums" dir="ltr">
+                      <span className="font-mono text-[11px] text-slate-600 dark:text-[#A8B3C5] tabular-nums" dir="ltr">
                         Min {rs.min} · Avg {rs.mean} · Max {rs.max} {table.unit !== 'raw' ? table.unit : ''}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#283548]">
                       <div
                         className="relative h-full rounded-full bg-amber-500/75"
                         style={{ width: `${maxPct}%` }}
                       >
                         <div
-                          className="h-full rounded-full bg-[#1E3A5F]"
+                          className="h-full rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E]"
                           style={{ width: `${Math.min(100, (meanPct / Math.max(1, maxPct)) * 100)}%` }}
                         />
                       </div>
@@ -550,9 +550,9 @@ function WinolsMatrixGraphicalView({ table }: { table: DetectedWinolsTable }) {
 
       {/* Footer Metadata Strip */}
       {table.factorOffset && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2 text-[11px] text-slate-600 sm:px-5">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E3A5F]" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-2 text-[11px] text-slate-600 dark:text-[#A8B3C5] sm:px-5">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-[#CBD5E1]">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>تنظیمات ضریب WinOLS</span>
           </span>
           <span className="font-mono tabular-nums" dir="ltr">
@@ -589,37 +589,37 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
       data-testid="winols-graphical-table"
       data-winols-kind="damos_directory"
       aria-label={table.title}
-      className="my-6 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+      className="my-6 overflow-hidden rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-3 sm:px-5">
         <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span className="font-bold text-[#1E3A5F]">دایرکتوری گرافیکی نقشه‌های WinOLS / Damos</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-[#8E9BB0]">
+            <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">دایرکتوری گرافیکی نقشه‌های WinOLS / Damos</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{toPersianDigits(table.rows.length)} نقشه شناسایی‌شده</span>
           </div>
-          <h5 className="text-[14px] font-extrabold leading-snug text-slate-900">
+          <h5 className="text-[14px] font-extrabold leading-snug text-slate-900 dark:text-[#E8ECF2]">
             {table.title}
           </h5>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-[#7D8A9E]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="فیلتر مپ یا آدرس..."
               aria-label="فیلتر در جدول نقشه‌های وینولز"
-              className="h-8 w-44 rounded-md border border-slate-300 bg-white pr-8 pl-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#1E3A5F] focus:outline-none"
+              className="h-8 w-44 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] pr-8 pl-2.5 text-xs text-slate-800 dark:text-[#DCE3EE] placeholder:text-slate-400 focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
             />
           </div>
           <button
             type="button"
             onClick={() => exportTableAsCsv(table)}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 text-[11px] font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
             <span>CSV</span>
@@ -631,7 +631,7 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
       <div className="hidden sm:block overflow-x-auto">
         <table className="w-full border-collapse text-right text-xs">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-100/80 text-slate-700">
+            <tr className="border-b border-slate-200 dark:border-[#263142] bg-slate-100/80 text-slate-700 dark:text-[#CBD5E1]">
               {table.headers.map((h, hIdx) => (
                 <th key={hIdx} className="px-3.5 py-2.5 font-bold whitespace-nowrap">
                   {h}
@@ -639,7 +639,7 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-slate-200 dark:divide-[#263142]">
             {filteredRows.map((row, rIdx) => (
               <tr key={rIdx} className="hover:bg-slate-50/90 transition-colors">
                 {row.map((cell, cIdx) => {
@@ -650,8 +650,8 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
                       key={cIdx}
                       className={`px-3.5 py-2.5 leading-relaxed ${
                         isHexOrCode
-                          ? 'font-mono font-bold text-[#1E3A5F] tabular-nums'
-                          : 'text-slate-800'
+                          ? 'font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums'
+                          : 'text-slate-800 dark:text-[#DCE3EE]'
                       }`}
                     >
                       {isHexOrCode ? (
@@ -659,14 +659,14 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
                           type="button"
                           onClick={() => handleCopyCell(cell.trim(), cellKey)}
                           title="کپی شناسه یا آدرس"
-                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] hover:border-[#1E3A5F] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-2 py-0.5 font-mono text-[11px] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] cursor-pointer"
                           dir="ltr"
                         >
                           <span>{cell.trim()}</span>
                           {copiedKey === cellKey ? (
                             <Check className="h-3 w-3 text-emerald-600" />
                           ) : (
-                            <Copy className="h-3 w-3 text-slate-400" />
+                            <Copy className="h-3 w-3 text-slate-400 dark:text-[#7D8A9E]" />
                           )}
                         </button>
                       ) : (
@@ -682,15 +682,15 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
       </div>
 
       {/* Mobile Responsive Stacked Specification Rows */}
-      <div className="divide-y divide-slate-200 sm:hidden">
+      <div className="divide-y divide-slate-200 dark:divide-[#263142] sm:hidden">
         {filteredRows.map((row, rIdx) => (
           <div key={rIdx} className="space-y-1.5 px-4 py-3 text-xs">
             {row.map((cell, cIdx) => (
               <div key={cIdx} className="flex items-baseline justify-between gap-3">
-                <span className="shrink-0 font-semibold text-slate-500">
+                <span className="shrink-0 font-semibold text-slate-500 dark:text-[#8E9BB0]">
                   {table.headers[cIdx] || `ستون ${toPersianDigits(cIdx + 1)}`}:
                 </span>
-                <span className="font-medium text-slate-900 text-left break-words font-mono tabular-nums">
+                <span className="font-medium text-slate-900 dark:text-[#E8ECF2] text-left break-words font-mono tabular-nums">
                   {cell || '—'}
                 </span>
               </div>
@@ -700,7 +700,7 @@ function WinolsDamosDirectoryGraphicalView({ table }: { table: DetectedWinolsTab
       </div>
 
       {filteredRows.length === 0 && (
-        <div className="px-4 py-6 text-center text-xs text-slate-500">
+        <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#8E9BB0]">
           ردیفی مطابق با «{query}» یافت نشد.
         </div>
       )}

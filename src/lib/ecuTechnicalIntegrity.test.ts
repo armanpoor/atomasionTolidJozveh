@@ -8,7 +8,7 @@ import {
   runTechnicalEntityIntegrityAudit,
   segmentBidiTechnicalRuns,
 } from './ecuTechnicalIntegrity.ts';
-import { ParsedBook, TableBlock } from './bookTypes.ts';
+import type { ParsedBook, TableBlock } from './bookTypes.ts';
 
 test('segmentBidiTechnicalRuns isolates hex addresses, DTC codes, ECU models, ratios, and signed advances as LTR inside RTL Persian text', () => {
   const input =

@@ -6,7 +6,7 @@ import {
   extractWinolsMapGuides,
   normalizeEditorialSettings,
 } from './winolsMapGuide';
-import { ContentUnitDto, SourceFileDto } from './bookTypes';
+import type { ContentUnitDto, SourceFileDto } from './bookTypes';
 
 function makeFile(id: string, fileName: string): SourceFileDto {
   return {

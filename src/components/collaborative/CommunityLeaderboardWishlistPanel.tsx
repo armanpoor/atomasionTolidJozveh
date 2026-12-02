@@ -105,8 +105,8 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center rounded-2xl border border-[#E2DDD3] bg-white p-12 text-sm text-[#5A544C]">
-        <Loader2 className="ml-2 h-5 w-5 animate-spin text-[#1E3A5F]" />
+      <div className="flex items-center justify-center rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-12 text-sm text-[#5A544C] dark:text-[#A8B3C5]">
+        <Loader2 className="ml-2 h-5 w-5 animate-spin text-[#1E3A5F] dark:text-[#7EB3F5]" />
         در حال بارگذاری جدول امتیازات تیم و لیست نیازهای دیتابیس...
       </div>
     );
@@ -115,23 +115,23 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
   return (
     <div className="space-y-6" dir="rtl">
       {errorMsg && (
-        <div className="rounded-xl border border-[#E6B8B8] bg-[#FDF2F2] p-4 text-xs text-[#8C2D2D]">
+        <div className="rounded-xl border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] p-4 text-xs text-[#8C2D2D] dark:text-[#FCA5A5]">
           {errorMsg}
         </div>
       )}
 
       {/* 1. Knowledge Wishlist / Bounties */}
-      <section className="rounded-2xl border border-[#E2DDD3] bg-white p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEAE0] pb-4">
+      <section className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF4E2] text-[#9B6F12]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF4E2] dark:bg-[#2A2010] text-[#9B6F12] dark:text-[#FBBF24]">
               <Target className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#1A1816]">
+              <h2 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 لیست نیازهای دیتابیس و پاداش مشارکت (Knowledge Wishlist)
               </h2>
-              <p className="text-xs text-[#6B645B]">
+              <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">
                 مدل‌های ECU، فایل‌های .ols / .kp و سرفصل‌هایی که تکمیل آن‌ها امتیاز تشویقی ویژه دارد
               </p>
             </div>
@@ -140,7 +140,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162C49]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]"
           >
             <Plus className="h-3.5 w-3.5" />
             {showAddForm ? 'بستن فرم' : 'ثبت نیاز جدید'}
@@ -150,12 +150,12 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
         {showAddForm && (
           <form
             onSubmit={handleAddWishlist}
-            className="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-[#DFD7C8] bg-[#FAF9F6] p-4 md:grid-cols-2"
+            className="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-[#DFD7C8] bg-[#FAF9F6] dark:bg-[#0D1117] p-4 md:grid-cols-2"
           >
             <div className="md:col-span-2">
               <label
                 htmlFor="wishlist-title"
-                className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
               >
                 عنوان نیاز دیتابیس
               </label>
@@ -166,14 +166,14 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="مثلاً: فایل .kp کامل برای Bosch MED17.4.4 پژو ۲۰۰۸"
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816]"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="wishlist-vehicle"
-                className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
               >
                 مدل خودرو
               </label>
@@ -183,14 +183,14 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 value={newVehicle}
                 onChange={(e) => setNewVehicle(e.target.value)}
                 placeholder="مثلاً: Peugeot 2008 / دنا پلاس"
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816]"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="wishlist-ecu"
-                className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
               >
                 مدل ECU
               </label>
@@ -200,14 +200,14 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 value={newEcu}
                 onChange={(e) => setNewEcu(e.target.value)}
                 placeholder="مثلاً: Bosch MED17.4.4"
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816]"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="wishlist-domain"
-                className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
               >
                 حوزه مرجع
               </label>
@@ -215,7 +215,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 id="wishlist-domain"
                 value={newDomain}
                 onChange={(e) => setNewDomain(e.target.value)}
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816]"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
               >
                 <option value="remap_tuning">ریمپ پیشرفته و WinOLS (جلد ۵)</option>
                 <option value="ecu_cybersecurity">ساختار سخت‌افزاری ECU (جلد ۴)</option>
@@ -230,7 +230,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
               <div>
                 <label
                   htmlFor="wishlist-format"
-                  className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                  className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
                 >
                   فرمت مطلوب
                 </label>
@@ -238,7 +238,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                   id="wishlist-format"
                   value={newFormat}
                   onChange={(e) => setNewFormat(e.target.value)}
-                  className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816]"
+                  className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                 >
                   <option value="ols">.ols</option>
                   <option value="kp">.kp</option>
@@ -250,7 +250,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
               <div>
                 <label
                   htmlFor="wishlist-bonus"
-                  className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                  className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
                 >
                   امتیاز پاداش
                 </label>
@@ -261,7 +261,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                   max={200}
                   value={newBonus}
                   onChange={(e) => setNewBonus(Number(e.target.value) || 60)}
-                  className="w-full rounded-xl border border-[#D8D2C5] bg-white px-3 py-2 text-xs text-[#1A1816] tabular-nums"
+                  className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] tabular-nums"
                 />
               </div>
             </div>
@@ -269,7 +269,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
             <div className="md:col-span-2">
               <label
                 htmlFor="wishlist-description"
-                className="mb-1 block text-xs font-semibold text-[#3E3934]"
+                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
               >
                 توضیحات
               </label>
@@ -279,7 +279,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="جزییات جداول یا سرفصل‌های مورد نیاز..."
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white p-2.5 text-xs text-[#1A1816]"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-2.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
               />
             </div>
 
@@ -287,7 +287,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
               <button
                 type="submit"
                 disabled={savingWish}
-                className="rounded-xl bg-[#1E3A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] disabled:opacity-60"
+                className="rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60"
               >
                 {savingWish ? 'در حال ثبت...' : 'ذخیره در لیست نیازها'}
               </button>
@@ -303,22 +303,22 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                 key={item.id}
                 className={`flex flex-col justify-between rounded-xl border p-4 ${
                   isOpen
-                    ? 'border-[#E2DDD3] bg-[#FCFBF8]'
-                    : 'border-[#CFE3D6] bg-[#F4FAF6]'
+                    ? 'border-[#E2DDD3] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922]'
+                    : 'border-[#CFE3D6] bg-[#F4FAF6] dark:bg-[#112A1E]'
                 }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#1A1816]">{item.title}</h3>
+                    <h3 className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">{item.title}</h3>
                     <span
-                      className="shrink-0 text-xs font-extrabold text-[#9B6F12] tabular-nums"
+                      className="shrink-0 text-xs font-extrabold text-[#9B6F12] dark:text-[#FBBF24] tabular-nums"
                       dir="ltr"
                     >
                       +{item.bonusScore}
                     </span>
                   </div>
-                  <p className="text-xs leading-6 text-[#5A544C]">{item.description}</p>
-                  <p className="text-[11px] text-[#6B645B]">
+                  <p className="text-xs leading-6 text-[#5A544C] dark:text-[#A8B3C5]">{item.description}</p>
+                  <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
                     {[
                       item.vehicleModel ? `خودرو: ${item.vehicleModel}` : '',
                       item.ecuModel ? `ECU: ${item.ecuModel}` : '',
@@ -329,18 +329,18 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EFEAE0] pt-3">
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EFEAE0] dark:border-[#222D3D] pt-3">
                   {isOpen ? (
                     <button
                       type="button"
                       onClick={() => onFulfillBounty(item)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#162C49]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]"
                     >
                       <Award className="h-3.5 w-3.5" />
                       مشارکت برای این نیاز
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F6B43]">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F6B43] dark:text-[#6EE7B7]">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       تکمیل شد ({item.fulfilledByEmail})
                     </span>
@@ -350,7 +350,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => void handleDeleteWishlist(item.id)}
-                      className="rounded-lg p-1.5 text-[#8C2D2D] hover:bg-[#FCECEC]"
+                      className="rounded-lg p-1.5 text-[#8C2D2D] dark:text-[#FCA5A5] hover:bg-[#FCECEC] dark:hover:bg-[#3A1C1C]"
                       aria-label="حذف نیاز"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -364,17 +364,17 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
       </section>
 
       {/* 2. Team Leaderboard & Specialty Badges */}
-      <section className="rounded-2xl border border-[#E2DDD3] bg-white p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] pb-4">
+      <section className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1E3A5F]/10 text-[#1E3A5F]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1E3A5F]/10 dark:bg-[#7EB3F5]/15 text-[#1E3A5F] dark:text-[#7EB3F5]">
               <Trophy className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#1A1816]">
+              <h2 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 جدول امتیازات تیم و نشان‌های تخصصی (Leaderboard)
               </h2>
-              <p className="text-xs text-[#6B645B] tabular-nums">
+              <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
                 مجموع امتیاز توزیع‌شده در تیم: {totalScoreDistributed.toLocaleString('fa-IR')} امتیاز
               </p>
             </div>
@@ -382,13 +382,13 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
         </div>
 
         {leaderboard.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[#6B645B]">
+          <p className="py-6 text-center text-sm text-[#6B645B] dark:text-[#8E9BB0]">
             هنوز امتیازی در جدول ثبت نشده است. با اولین مشارکت علمی، نام شما در صدر جدول ثبت می‌شود.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
-              <thead className="border-b border-[#EAE4D9] bg-[#FAF9F6] text-[#5A544C]">
+              <thead className="border-b border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#5A544C] dark:text-[#A8B3C5]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">رتبه</th>
                   <th className="px-4 py-3 font-semibold">عضو تیم</th>
@@ -401,27 +401,27 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
               </thead>
               <tbody className="divide-y divide-[#F1ECE1]">
                 {leaderboard.map((row) => (
-                  <tr key={row.uploaderKey} className="hover:bg-[#FCFBF8]">
-                    <td className="px-4 py-3 font-extrabold text-[#1E3A5F] tabular-nums">
+                  <tr key={row.uploaderKey} className="hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]">
+                    <td className="px-4 py-3 font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
                       #{row.rank}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-bold text-[#1A1816]">{row.displayName}</p>
-                      <p className="text-[11px] text-[#6B645B]">
+                      <p className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">{row.displayName}</p>
+                      <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
                         {row.uploaderType === 'email' ? row.email : 'کاربر مهمان'}
                       </p>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#1E3A5F]">
+                    <td className="px-4 py-3 font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                       {row.specialtyBadgeFa}
                     </td>
                     <td className="px-4 py-3 tabular-nums">
                       {row.acceptedCount} از {row.contributionsCount}
                     </td>
                     <td className="px-4 py-3 tabular-nums">{row.winolsCount}</td>
-                    <td className="px-4 py-3 font-semibold text-[#1F6B43] tabular-nums">
+                    <td className="px-4 py-3 font-semibold text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
                       {row.avgNewPercent}%
                     </td>
-                    <td className="px-4 py-3 text-sm font-extrabold text-[#1E3A5F] tabular-nums">
+                    <td className="px-4 py-3 text-sm font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
                       {row.totalScore.toLocaleString('fa-IR')}
                     </td>
                   </tr>

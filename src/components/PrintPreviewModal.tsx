@@ -34,6 +34,7 @@ import {
   PrintScope,
 } from '../lib/printPagination';
 import { RichText } from './RichText';
+import { MathFormula } from './MathFormula';
 
 interface PrintPreviewModalProps {
   open: boolean;
@@ -189,8 +190,12 @@ function PrintBlock({
           >
             {eqTheme.labelFa}
           </div>
-          <div className="px-3 py-2.5 text-center font-mono-ltr text-[0.95em] font-semibold text-[#1E3A5F]">
-            {block.readable}
+          <div className="px-3 py-2 text-center">
+            <MathFormula
+              expr={block.latex || block.readable}
+              displayMode
+              className="!my-0 !border-0 !bg-transparent !p-0"
+            />
           </div>
         </div>
       );
@@ -421,20 +426,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="پیش‌نمایش استاندارد چاپ A4"
-      className="print-a4-portal fixed inset-0 z-50 flex flex-col bg-[#DDD8CE]"
+      className="print-a4-portal fixed inset-0 z-50 flex flex-col bg-[#DDD8CE] dark:bg-[#0A0E14]"
     >
       {/* Top Print Studio Toolbar (Hidden during actual print via .no-print) */}
-      <header className="no-print shrink-0 border-b border-[#C9C2B4] bg-white px-4 py-2.5 sm:px-6">
+      <header className="no-print shrink-0 border-b border-[#C9C2B4] dark:border-[#263142] bg-white dark:bg-[#131922] px-4 py-2.5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
               <FileText className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-extrabold text-[#1A1816]">
+              <h2 className="truncate text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 پیش‌نمایش چاپ استاندارد A4
               </h2>
-              <p className="text-[11px] text-[#57534E] tabular-nums">
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                 قطع {toPersianDigits(geometry.pageWidthMm)}×{toPersianDigits(geometry.pageHeightMm)}{' '}
                 میلی‌متر · ناحیه چاپ {toPersianDigits(geometry.contentWidthMm)}×
                 {toPersianDigits(geometry.contentHeightMm)}mm · حدود{' '}
@@ -445,14 +450,14 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Scope Segmented Toggle */}
-            <div className="flex items-center gap-0.5 rounded-lg bg-[#F3F0E8] p-0.5 text-xs">
+            <div className="flex items-center gap-0.5 rounded-lg bg-[#F3F0E8] dark:bg-[#1C2532] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setScope('full_book')}
                 className={`rounded-md px-2.5 py-1.5 font-bold cursor-pointer whitespace-nowrap ${
                   scope === 'full_book'
-                    ? 'bg-white text-[#1E3A5F] shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1A1816]'
+                    ? 'bg-white dark:bg-[#253245] text-[#1E3A5F] dark:text-[#E8ECF2] shadow-xs'
+                    : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                 }`}
               >
                 کل کتاب
@@ -462,8 +467,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 onClick={() => setScope('active_chapter')}
                 className={`rounded-md px-2.5 py-1.5 font-bold cursor-pointer whitespace-nowrap ${
                   scope === 'active_chapter'
-                    ? 'bg-white text-[#1E3A5F] shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1A1816]'
+                    ? 'bg-white dark:bg-[#253245] text-[#1E3A5F] dark:text-[#E8ECF2] shadow-xs'
+                    : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                 }`}
               >
                 فصل انتخاب‌شده
@@ -471,13 +476,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </div>
 
             {/* Margin Preset Selector */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-[#44403C]">
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#44403C] dark:text-[#B8C4D6]">
               <span className="hidden xl:inline font-semibold">حاشیه:</span>
               <select
                 aria-label="انتخاب حاشیه صفحه A4"
                 value={marginPresetId}
                 onChange={(e) => setMarginPresetId(e.target.value as PrintMarginPresetId)}
-                className="min-h-[34px] rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1 text-xs font-semibold text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none cursor-pointer"
+                className="min-h-[34px] rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-1 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none cursor-pointer"
               >
                 {Object.values(PRINT_MARGIN_PRESETS).map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -488,13 +493,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </label>
 
             {/* Font Size Selector */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-[#44403C]">
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#44403C] dark:text-[#B8C4D6]">
               <span className="hidden xl:inline font-semibold">فونت:</span>
               <select
                 aria-label="اندازه فونت چاپ"
                 value={fontSizePt}
                 onChange={(e) => setFontSizePt(Number(e.target.value) as 10.5 | 11 | 12)}
-                className="min-h-[34px] rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-2 py-1 text-xs font-semibold tabular-nums text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none cursor-pointer"
+                className="min-h-[34px] rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#161D27] px-2 py-1 text-xs font-semibold tabular-nums text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none cursor-pointer"
               >
                 <option value={10.5}>۱۰.۵pt</option>
                 <option value={11}>۱۱pt (استاندارد)</option>
@@ -509,8 +514,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               aria-pressed={showMarginGuides}
               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer whitespace-nowrap ${
                 showMarginGuides
-                  ? 'border-[#1E3A5F] bg-[#EEF3F8] text-[#1E3A5F]'
-                  : 'border-[#D6D0C4] bg-white text-[#57534E] hover:bg-[#FAF9F6]'
+                  ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                  : 'border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
               }`}
             >
               <Ruler className="h-3.5 w-3.5" />
@@ -519,7 +524,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
             {/* Appendices Toggle (Full Book Scope) */}
             {scope === 'full_book' && (
-              <label className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD3] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-semibold text-[#44403C] cursor-pointer">
+              <label className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-1.5 text-xs font-semibold text-[#44403C] dark:text-[#B8C4D6] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeAppendices}
@@ -531,23 +536,23 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             )}
 
             {/* Zoom Controls */}
-            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-1.5 py-0.5 text-xs tabular-nums">
+            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#161D27] px-1.5 py-0.5 text-xs tabular-nums">
               <button
                 type="button"
                 onClick={() => setZoomPercent((z) => Math.max(60, z - 10))}
                 aria-label="کوچک‌نمایی"
-                className="p-1 text-[#57534E] hover:text-[#1E3A5F] cursor-pointer"
+                className="p-1 text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1E3A5F] dark:hover:text-[#7EB3F5] cursor-pointer"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="w-10 text-center font-bold text-[#1A1816]">
+              <span className="w-10 text-center font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 {toPersianDigits(zoomPercent)}٪
               </span>
               <button
                 type="button"
                 onClick={() => setZoomPercent((z) => Math.min(115, z + 10))}
                 aria-label="بزرگ‌نمایی"
-                className="p-1 text-[#57534E] hover:text-[#1E3A5F] cursor-pointer"
+                className="p-1 text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1E3A5F] dark:hover:text-[#7EB3F5] cursor-pointer"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
               </button>
@@ -557,7 +562,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#162C49] shadow-xs cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] shadow-xs cursor-pointer whitespace-nowrap"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>چاپ / ذخیره PDF</span>
@@ -567,7 +572,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="بستن پیش‌نمایش چاپ A4"
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-xs font-bold text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#1A1816] cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-xs font-bold text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:text-[#1A1816] dark:hover:text-[#E8ECF2] cursor-pointer"
             >
               <X className="h-4 w-4" />
               <span className="hidden sm:inline">بستن</span>
@@ -596,7 +601,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 key={sheet.id}
                 aria-label={sheet.titleFa}
                 style={sheetPaddingStyle}
-                className={`a4-sheet-surface border border-[#C6BFB2] shadow-[0_6px_24px_rgba(26,24,22,0.14)] flex flex-col justify-between ${
+                className={`a4-sheet-surface print-paper-light border border-[#C6BFB2] shadow-[0_6px_24px_rgba(26,24,22,0.14)] flex flex-col justify-between ${
                   showMarginGuides ? 'a4-sheet-guides' : ''
                 } ${sheetIdx > 0 ? 'print-page-break' : ''}`}
               >

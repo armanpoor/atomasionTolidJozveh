@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, type SQL } from 'drizzle-orm';
-import { db, isSqlConfigured } from './index.ts';
+import { db, isSqlConfigured, isSqlConnectionError, markSqlUnavailable } from './index.ts';
 import {
   masterCanonicalEntities,
   masterChapters,
@@ -81,6 +81,25 @@ function useInMemoryMode(): boolean {
   return forceInMemoryStore || !isSqlConfigured();
 }
 
+async function runWithSqlFallback<T>(
+  sqlFn: () => Promise<T>,
+  memFn: () => T,
+  opLabel: string
+): Promise<T> {
+  if (useInMemoryMode()) {
+    return memFn();
+  }
+  try {
+    return await sqlFn();
+  } catch (err) {
+    if (isSqlConnectionError(err)) {
+      markSqlUnavailable(`masterEncyclopediaRepository:${opLabel}: ${err instanceof Error ? err.message : String(err)}`);
+      return memFn();
+    }
+    throw err;
+  }
+}
+
 export function clearInMemoryMasterEncyclopediaStore(): void {
   const store = getMemStore();
   store.volumes.clear();
@@ -123,21 +142,28 @@ function computeNormalizedUnitHash(text: string): string {
 // ============================================================================
 
 export async function listMasterVolumes(): Promise<MasterVolumeRow[]> {
-  if (useInMemoryMode()) {
-    return Array.from(getMemStore().volumes.values())
-      .sort((a, b) => a.volumeNumber - b.volumeNumber)
-      .map((v) => structuredClone(v));
-  }
-  return db.select().from(masterVolumes).orderBy(asc(masterVolumes.volumeNumber));
+  return runWithSqlFallback(
+    () => db.select().from(masterVolumes).orderBy(asc(masterVolumes.volumeNumber)),
+    () =>
+      Array.from(getMemStore().volumes.values())
+        .sort((a, b) => a.volumeNumber - b.volumeNumber)
+        .map((v) => structuredClone(v)),
+    'listMasterVolumes'
+  );
 }
 
 export async function getMasterVolumeById(id: string): Promise<MasterVolumeRow | null> {
-  if (useInMemoryMode()) {
-    const found = getMemStore().volumes.get(id);
-    return found ? structuredClone(found) : null;
-  }
-  const rows = await db.select().from(masterVolumes).where(eq(masterVolumes.id, id)).limit(1);
-  return rows[0] ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const rows = await db.select().from(masterVolumes).where(eq(masterVolumes.id, id)).limit(1);
+      return rows[0] ?? null;
+    },
+    () => {
+      const found = getMemStore().volumes.get(id);
+      return found ? structuredClone(found) : null;
+    },
+    'getMasterVolumeById'
+  );
 }
 
 export async function createMasterVolume(
@@ -159,12 +185,17 @@ export async function createMasterVolume(
     updatedAt: now,
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().volumes.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterVolumes).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterVolumes).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().volumes.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterVolume'
+  );
 }
 
 export async function updateMasterVolume(
@@ -185,55 +216,65 @@ export async function updateMasterVolume(
   >
 ): Promise<MasterVolumeRow | null> {
   const now = new Date();
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.volumes.get(id);
-    if (!existing) return null;
-    const updated: MasterVolumeRow = {
-      ...existing,
-      ...patch,
-      updatedAt: now,
-    };
-    store.volumes.set(id, structuredClone(updated));
-    return structuredClone(updated);
-  }
-  const [updated] = await db
-    .update(masterVolumes)
-    .set({ ...patch, updatedAt: now })
-    .where(eq(masterVolumes.id, id))
-    .returning();
-  return updated ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterVolumes)
+        .set({ ...patch, updatedAt: now })
+        .where(eq(masterVolumes.id, id))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.volumes.get(id);
+      if (!existing) return null;
+      const updated: MasterVolumeRow = {
+        ...existing,
+        ...patch,
+        updatedAt: now,
+      };
+      store.volumes.set(id, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'updateMasterVolume'
+  );
 }
 
 export async function deleteMasterVolume(id: string): Promise<boolean> {
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    if (!store.volumes.has(id)) return false;
-    store.volumes.delete(id);
-    for (const [chapId, chap] of store.chapters.entries()) {
-      if (chap.volumeId === id) store.chapters.delete(chapId);
-    }
-    const deletedUnitIds = new Set<string>();
-    for (const [unitId, unit] of store.units.entries()) {
-      if (unit.volumeId === id) {
-        deletedUnitIds.add(unitId);
-        store.units.delete(unitId);
+  return runWithSqlFallback(
+    async () => {
+      const deleted = await db.delete(masterVolumes).where(eq(masterVolumes.id, id)).returning();
+      return deleted.length > 0;
+    },
+    () => {
+      const store = getMemStore();
+      if (!store.volumes.has(id)) return false;
+      store.volumes.delete(id);
+      for (const [chapId, chap] of store.chapters.entries()) {
+        if (chap.volumeId === id) store.chapters.delete(chapId);
       }
-    }
-    if (deletedUnitIds.size > 0) {
-      for (const [confId, conf] of store.conflicts.entries()) {
-        if (
-          deletedUnitIds.has(conf.existingUnitId) ||
-          (conf.incomingUnitId && deletedUnitIds.has(conf.incomingUnitId))
-        ) {
-          store.conflicts.delete(confId);
+      const deletedUnitIds = new Set<string>();
+      for (const [unitId, unit] of store.units.entries()) {
+        if (unit.volumeId === id) {
+          deletedUnitIds.add(unitId);
+          store.units.delete(unitId);
         }
       }
-    }
-    return true;
-  }
-  const deleted = await db.delete(masterVolumes).where(eq(masterVolumes.id, id)).returning();
-  return deleted.length > 0;
+      if (deletedUnitIds.size > 0) {
+        for (const [confId, conf] of store.conflicts.entries()) {
+          if (
+            deletedUnitIds.has(conf.existingUnitId) ||
+            (conf.incomingUnitId && deletedUnitIds.has(conf.incomingUnitId))
+          ) {
+            store.conflicts.delete(confId);
+          }
+        }
+      }
+      return true;
+    },
+    'deleteMasterVolume'
+  );
 }
 
 // ============================================================================
@@ -241,35 +282,45 @@ export async function deleteMasterVolume(id: string): Promise<boolean> {
 // ============================================================================
 
 export async function listMasterChapters(volumeId?: string): Promise<MasterChapterRow[]> {
-  if (useInMemoryMode()) {
-    let list = Array.from(getMemStore().chapters.values());
-    if (volumeId) {
-      list = list.filter((c) => c.volumeId === volumeId);
-    }
-    return list
-      .sort((a, b) => a.pedagogicalRank - b.pedagogicalRank || a.orderIndex - b.orderIndex)
-      .map((c) => structuredClone(c));
-  }
-  if (volumeId) {
-    return db
-      .select()
-      .from(masterChapters)
-      .where(eq(masterChapters.volumeId, volumeId))
-      .orderBy(asc(masterChapters.pedagogicalRank), asc(masterChapters.orderIndex));
-  }
-  return db
-    .select()
-    .from(masterChapters)
-    .orderBy(asc(masterChapters.pedagogicalRank), asc(masterChapters.orderIndex));
+  return runWithSqlFallback(
+    () => {
+      if (volumeId) {
+        return db
+          .select()
+          .from(masterChapters)
+          .where(eq(masterChapters.volumeId, volumeId))
+          .orderBy(asc(masterChapters.pedagogicalRank), asc(masterChapters.orderIndex));
+      }
+      return db
+        .select()
+        .from(masterChapters)
+        .orderBy(asc(masterChapters.pedagogicalRank), asc(masterChapters.orderIndex));
+    },
+    () => {
+      let list = Array.from(getMemStore().chapters.values());
+      if (volumeId) {
+        list = list.filter((c) => c.volumeId === volumeId);
+      }
+      return list
+        .sort((a, b) => a.pedagogicalRank - b.pedagogicalRank || a.orderIndex - b.orderIndex)
+        .map((c) => structuredClone(c));
+    },
+    'listMasterChapters'
+  );
 }
 
 export async function getMasterChapterById(id: string): Promise<MasterChapterRow | null> {
-  if (useInMemoryMode()) {
-    const found = getMemStore().chapters.get(id);
-    return found ? structuredClone(found) : null;
-  }
-  const rows = await db.select().from(masterChapters).where(eq(masterChapters.id, id)).limit(1);
-  return rows[0] ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const rows = await db.select().from(masterChapters).where(eq(masterChapters.id, id)).limit(1);
+      return rows[0] ?? null;
+    },
+    () => {
+      const found = getMemStore().chapters.get(id);
+      return found ? structuredClone(found) : null;
+    },
+    'getMasterChapterById'
+  );
 }
 
 export async function createMasterChapter(
@@ -290,12 +341,17 @@ export async function createMasterChapter(
     updatedAt: now,
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().chapters.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterChapters).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterChapters).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().chapters.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterChapter'
+  );
 }
 
 export async function updateMasterChapter(
@@ -308,24 +364,29 @@ export async function updateMasterChapter(
   >
 ): Promise<MasterChapterRow | null> {
   const now = new Date();
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.chapters.get(id);
-    if (!existing) return null;
-    const updated: MasterChapterRow = {
-      ...existing,
-      ...patch,
-      updatedAt: now,
-    };
-    store.chapters.set(id, structuredClone(updated));
-    return structuredClone(updated);
-  }
-  const [updated] = await db
-    .update(masterChapters)
-    .set({ ...patch, updatedAt: now })
-    .where(eq(masterChapters.id, id))
-    .returning();
-  return updated ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterChapters)
+        .set({ ...patch, updatedAt: now })
+        .where(eq(masterChapters.id, id))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.chapters.get(id);
+      if (!existing) return null;
+      const updated: MasterChapterRow = {
+        ...existing,
+        ...patch,
+        updatedAt: now,
+      };
+      store.chapters.set(id, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'updateMasterChapter'
+  );
 }
 
 export async function moveMasterChapterToVolume(
@@ -405,70 +466,75 @@ export async function mergeMasterChapters(
 // ============================================================================
 
 export async function listMasterCanonicalEntities(): Promise<MasterCanonicalEntityRow[]> {
-  if (useInMemoryMode()) {
-    return Array.from(getMemStore().entities.values()).map((e) => structuredClone(e));
-  }
-  return db.select().from(masterCanonicalEntities).orderBy(asc(masterCanonicalEntities.canonicalName));
+  return runWithSqlFallback(
+    () => db.select().from(masterCanonicalEntities).orderBy(asc(masterCanonicalEntities.canonicalName)),
+    () => Array.from(getMemStore().entities.values()).map((e) => structuredClone(e)),
+    'listMasterCanonicalEntities'
+  );
 }
 
 export async function upsertMasterCanonicalEntity(
   input: Omit<MasterCanonicalEntityInsert, 'createdAt' | 'updatedAt'>
 ): Promise<MasterCanonicalEntityRow> {
   const now = new Date();
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.entities.get(input.id);
-    const mergedAliases = Array.from(
-      new Set([...(existing?.aliasesJson ?? []), ...(input.aliasesJson ?? [])])
-    );
-    const row: MasterCanonicalEntityRow = {
-      id: input.id,
-      entityType: input.entityType,
-      canonicalName: input.canonicalName,
-      aliasesJson: mergedAliases,
-      domainTag: input.domainTag,
-      metadataJson: input.metadataJson ?? existing?.metadataJson ?? null,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
-    store.entities.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
+  return runWithSqlFallback(
+    async () => {
+      const existingRows = await db
+        .select()
+        .from(masterCanonicalEntities)
+        .where(eq(masterCanonicalEntities.id, input.id))
+        .limit(1);
 
-  const existingRows = await db
-    .select()
-    .from(masterCanonicalEntities)
-    .where(eq(masterCanonicalEntities.id, input.id))
-    .limit(1);
+      if (existingRows[0]) {
+        const mergedAliases = Array.from(
+          new Set([...existingRows[0].aliasesJson, ...input.aliasesJson])
+        );
+        const [updated] = await db
+          .update(masterCanonicalEntities)
+          .set({
+            entityType: input.entityType,
+            canonicalName: input.canonicalName,
+            aliasesJson: mergedAliases,
+            domainTag: input.domainTag,
+            metadataJson: input.metadataJson ?? existingRows[0].metadataJson,
+            updatedAt: now,
+          })
+          .where(eq(masterCanonicalEntities.id, input.id))
+          .returning();
+        return updated;
+      }
 
-  if (existingRows[0]) {
-    const mergedAliases = Array.from(
-      new Set([...existingRows[0].aliasesJson, ...input.aliasesJson])
-    );
-    const [updated] = await db
-      .update(masterCanonicalEntities)
-      .set({
+      const [inserted] = await db
+        .insert(masterCanonicalEntities)
+        .values({
+          ...input,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      return inserted;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.entities.get(input.id);
+      const mergedAliases = Array.from(
+        new Set([...(existing?.aliasesJson ?? []), ...(input.aliasesJson ?? [])])
+      );
+      const row: MasterCanonicalEntityRow = {
+        id: input.id,
         entityType: input.entityType,
         canonicalName: input.canonicalName,
         aliasesJson: mergedAliases,
         domainTag: input.domainTag,
-        metadataJson: input.metadataJson ?? existingRows[0].metadataJson,
+        metadataJson: input.metadataJson ?? existing?.metadataJson ?? null,
+        createdAt: existing?.createdAt ?? now,
         updatedAt: now,
-      })
-      .where(eq(masterCanonicalEntities.id, input.id))
-      .returning();
-    return updated;
-  }
-
-  const [inserted] = await db
-    .insert(masterCanonicalEntities)
-    .values({
-      ...input,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .returning();
-  return inserted;
+      };
+      store.entities.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'upsertMasterCanonicalEntity'
+  );
 }
 
 // ============================================================================
@@ -484,64 +550,73 @@ export async function listMasterKnowledgeUnits(filter?: {
   sourceUploadHash?: string;
   ingestBatchId?: string;
 }): Promise<MasterKnowledgeUnitRow[]> {
-  if (useInMemoryMode()) {
-    let rows = Array.from(getMemStore().units.values())
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map((u) => structuredClone(u));
-    if (!filter) return rows;
-    return rows.filter((u) => {
-      if (filter.volumeId && u.volumeId !== filter.volumeId) return false;
-      if (filter.chapterId && u.chapterId !== filter.chapterId) return false;
-      if (filter.domainTag && u.domainTag !== filter.domainTag) return false;
-      if (filter.verificationStatus && u.verificationStatus !== filter.verificationStatus) return false;
-      if (filter.lifecycleStatus && u.lifecycleStatus !== filter.lifecycleStatus) return false;
-      if (filter.sourceUploadHash && u.sourceUploadHash !== filter.sourceUploadHash) return false;
-      if (filter.ingestBatchId && u.ingestBatchId !== filter.ingestBatchId) return false;
-      return true;
-    });
-  }
+  return runWithSqlFallback(
+    () => {
+      const conditions: SQL[] = [];
+      if (filter?.volumeId) conditions.push(eq(masterKnowledgeUnits.volumeId, filter.volumeId));
+      if (filter?.chapterId) conditions.push(eq(masterKnowledgeUnits.chapterId, filter.chapterId));
+      if (filter?.domainTag) conditions.push(eq(masterKnowledgeUnits.domainTag, filter.domainTag));
+      if (filter?.verificationStatus) {
+        conditions.push(eq(masterKnowledgeUnits.verificationStatus, filter.verificationStatus));
+      }
+      if (filter?.lifecycleStatus) {
+        conditions.push(eq(masterKnowledgeUnits.lifecycleStatus, filter.lifecycleStatus));
+      }
+      if (filter?.sourceUploadHash) {
+        conditions.push(eq(masterKnowledgeUnits.sourceUploadHash, filter.sourceUploadHash));
+      }
+      if (filter?.ingestBatchId) {
+        conditions.push(eq(masterKnowledgeUnits.ingestBatchId, filter.ingestBatchId));
+      }
 
-  const conditions: SQL[] = [];
-  if (filter?.volumeId) conditions.push(eq(masterKnowledgeUnits.volumeId, filter.volumeId));
-  if (filter?.chapterId) conditions.push(eq(masterKnowledgeUnits.chapterId, filter.chapterId));
-  if (filter?.domainTag) conditions.push(eq(masterKnowledgeUnits.domainTag, filter.domainTag));
-  if (filter?.verificationStatus) {
-    conditions.push(eq(masterKnowledgeUnits.verificationStatus, filter.verificationStatus));
-  }
-  if (filter?.lifecycleStatus) {
-    conditions.push(eq(masterKnowledgeUnits.lifecycleStatus, filter.lifecycleStatus));
-  }
-  if (filter?.sourceUploadHash) {
-    conditions.push(eq(masterKnowledgeUnits.sourceUploadHash, filter.sourceUploadHash));
-  }
-  if (filter?.ingestBatchId) {
-    conditions.push(eq(masterKnowledgeUnits.ingestBatchId, filter.ingestBatchId));
-  }
-
-  if (conditions.length > 0) {
-    return db
-      .select()
-      .from(masterKnowledgeUnits)
-      .where(and(...conditions))
-      .orderBy(asc(masterKnowledgeUnits.createdAt));
-  }
-  return db
-    .select()
-    .from(masterKnowledgeUnits)
-    .orderBy(asc(masterKnowledgeUnits.createdAt));
+      if (conditions.length > 0) {
+        return db
+          .select()
+          .from(masterKnowledgeUnits)
+          .where(and(...conditions))
+          .orderBy(asc(masterKnowledgeUnits.createdAt));
+      }
+      return db
+        .select()
+        .from(masterKnowledgeUnits)
+        .orderBy(asc(masterKnowledgeUnits.createdAt));
+    },
+    () => {
+      const rows = Array.from(getMemStore().units.values())
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((u) => structuredClone(u));
+      if (!filter) return rows;
+      return rows.filter((u) => {
+        if (filter.volumeId && u.volumeId !== filter.volumeId) return false;
+        if (filter.chapterId && u.chapterId !== filter.chapterId) return false;
+        if (filter.domainTag && u.domainTag !== filter.domainTag) return false;
+        if (filter.verificationStatus && u.verificationStatus !== filter.verificationStatus) return false;
+        if (filter.lifecycleStatus && u.lifecycleStatus !== filter.lifecycleStatus) return false;
+        if (filter.sourceUploadHash && u.sourceUploadHash !== filter.sourceUploadHash) return false;
+        if (filter.ingestBatchId && u.ingestBatchId !== filter.ingestBatchId) return false;
+        return true;
+      });
+    },
+    'listMasterKnowledgeUnits'
+  );
 }
 
 export async function getMasterKnowledgeUnitById(id: string): Promise<MasterKnowledgeUnitRow | null> {
-  if (useInMemoryMode()) {
-    const found = getMemStore().units.get(id);
-    return found ? structuredClone(found) : null;
-  }
-  const rows = await db
-    .select()
-    .from(masterKnowledgeUnits)
-    .where(eq(masterKnowledgeUnits.id, id))
-    .limit(1);
-  return rows[0] ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const rows = await db
+        .select()
+        .from(masterKnowledgeUnits)
+        .where(eq(masterKnowledgeUnits.id, id))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    () => {
+      const found = getMemStore().units.get(id);
+      return found ? structuredClone(found) : null;
+    },
+    'getMasterKnowledgeUnitById'
+  );
 }
 
 export async function createMasterKnowledgeUnit(
@@ -574,12 +649,17 @@ export async function createMasterKnowledgeUnit(
     updatedAt: now,
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().units.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterKnowledgeUnits).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterKnowledgeUnits).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().units.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterKnowledgeUnit'
+  );
 }
 
 export async function updateMasterKnowledgeUnit(
@@ -611,41 +691,48 @@ export async function updateMasterKnowledgeUnit(
       ? countMasterWords(patch.cleanText)
       : patch.wordCount;
 
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.units.get(id);
-    if (!existing) return null;
-    const updated: MasterKnowledgeUnitRow = {
-      ...existing,
-      ...patch,
-      wordCount: computedWordCount ?? existing.wordCount,
-      updatedAt: now,
-    };
-    store.units.set(id, structuredClone(updated));
-    return structuredClone(updated);
-  }
-
-  const [updated] = await db
-    .update(masterKnowledgeUnits)
-    .set({
-      ...patch,
-      ...(computedWordCount !== undefined ? { wordCount: computedWordCount } : {}),
-      updatedAt: now,
-    })
-    .where(eq(masterKnowledgeUnits.id, id))
-    .returning();
-  return updated ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterKnowledgeUnits)
+        .set({
+          ...patch,
+          ...(computedWordCount !== undefined ? { wordCount: computedWordCount } : {}),
+          updatedAt: now,
+        })
+        .where(eq(masterKnowledgeUnits.id, id))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.units.get(id);
+      if (!existing) return null;
+      const updated: MasterKnowledgeUnitRow = {
+        ...existing,
+        ...patch,
+        wordCount: computedWordCount ?? existing.wordCount,
+        updatedAt: now,
+      };
+      store.units.set(id, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'updateMasterKnowledgeUnit'
+  );
 }
 
 export async function deleteMasterKnowledgeUnit(id: string): Promise<boolean> {
-  if (useInMemoryMode()) {
-    return getMemStore().units.delete(id);
-  }
-  const deleted = await db
-    .delete(masterKnowledgeUnits)
-    .where(eq(masterKnowledgeUnits.id, id))
-    .returning();
-  return deleted.length > 0;
+  return runWithSqlFallback(
+    async () => {
+      const deleted = await db
+        .delete(masterKnowledgeUnits)
+        .where(eq(masterKnowledgeUnits.id, id))
+        .returning();
+      return deleted.length > 0;
+    },
+    () => getMemStore().units.delete(id),
+    'deleteMasterKnowledgeUnit'
+  );
 }
 
 // ============================================================================
@@ -666,37 +753,47 @@ export async function createMasterUnitRevision(
     createdAt: new Date(),
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().revisions.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterUnitRevisions).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterUnitRevisions).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().revisions.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterUnitRevision'
+  );
 }
 
 export async function listMasterUnitRevisions(
   ingestBatchId?: string
 ): Promise<MasterUnitRevisionRow[]> {
-  if (useInMemoryMode()) {
-    let rows = Array.from(getMemStore().revisions.values());
-    if (ingestBatchId) {
-      rows = rows.filter((r) => r.ingestBatchId === ingestBatchId);
-    }
-    return rows
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map((r) => structuredClone(r));
-  }
-  if (ingestBatchId) {
-    return db
-      .select()
-      .from(masterUnitRevisions)
-      .where(eq(masterUnitRevisions.ingestBatchId, ingestBatchId))
-      .orderBy(desc(masterUnitRevisions.createdAt));
-  }
-  return db
-    .select()
-    .from(masterUnitRevisions)
-    .orderBy(desc(masterUnitRevisions.createdAt));
+  return runWithSqlFallback(
+    () => {
+      if (ingestBatchId) {
+        return db
+          .select()
+          .from(masterUnitRevisions)
+          .where(eq(masterUnitRevisions.ingestBatchId, ingestBatchId))
+          .orderBy(desc(masterUnitRevisions.createdAt));
+      }
+      return db
+        .select()
+        .from(masterUnitRevisions)
+        .orderBy(desc(masterUnitRevisions.createdAt));
+    },
+    () => {
+      let rows = Array.from(getMemStore().revisions.values());
+      if (ingestBatchId) {
+        rows = rows.filter((r) => r.ingestBatchId === ingestBatchId);
+      }
+      return rows
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((r) => structuredClone(r));
+    },
+    'listMasterUnitRevisions'
+  );
 }
 
 export async function rollbackIngestBatch(ingestBatchId: string): Promise<{
@@ -828,21 +925,26 @@ export async function takedownBySourceUploadHash(sourceUploadHash: string): Prom
 // ============================================================================
 
 export async function listMasterConflicts(status?: string): Promise<MasterConflictRow[]> {
-  if (useInMemoryMode()) {
-    let rows = Array.from(getMemStore().conflicts.values());
-    if (status) rows = rows.filter((c) => c.status === status);
-    return rows
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map((c) => structuredClone(c));
-  }
-  if (status) {
-    return db
-      .select()
-      .from(masterConflicts)
-      .where(eq(masterConflicts.status, status))
-      .orderBy(desc(masterConflicts.createdAt));
-  }
-  return db.select().from(masterConflicts).orderBy(desc(masterConflicts.createdAt));
+  return runWithSqlFallback(
+    () => {
+      if (status) {
+        return db
+          .select()
+          .from(masterConflicts)
+          .where(eq(masterConflicts.status, status))
+          .orderBy(desc(masterConflicts.createdAt));
+      }
+      return db.select().from(masterConflicts).orderBy(desc(masterConflicts.createdAt));
+    },
+    () => {
+      let rows = Array.from(getMemStore().conflicts.values());
+      if (status) rows = rows.filter((c) => c.status === status);
+      return rows
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((c) => structuredClone(c));
+    },
+    'listMasterConflicts'
+  );
 }
 
 export async function createMasterConflict(
@@ -866,12 +968,17 @@ export async function createMasterConflict(
     updatedAt: now,
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().conflicts.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterConflicts).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterConflicts).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().conflicts.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterConflict'
+  );
 }
 
 export async function resolveMasterConflict(
@@ -881,33 +988,36 @@ export async function resolveMasterConflict(
   conditionContext?: string
 ): Promise<MasterConflictRow | null> {
   const now = new Date();
-  let conflict: MasterConflictRow | null = null;
-
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.conflicts.get(conflictId);
-    if (!existing) return null;
-    conflict = {
-      ...existing,
-      status: resolution,
-      resolutionNote: resolutionNote ?? existing.resolutionNote,
-      conditionContext: conditionContext ?? existing.conditionContext,
-      updatedAt: now,
-    };
-    store.conflicts.set(conflictId, structuredClone(conflict));
-  } else {
-    const [updated] = await db
-      .update(masterConflicts)
-      .set({
+  const conflict = await runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterConflicts)
+        .set({
+          status: resolution,
+          ...(resolutionNote !== undefined ? { resolutionNote } : {}),
+          ...(conditionContext !== undefined ? { conditionContext } : {}),
+          updatedAt: now,
+        })
+        .where(eq(masterConflicts.id, conflictId))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.conflicts.get(conflictId);
+      if (!existing) return null;
+      const updated: MasterConflictRow = {
+        ...existing,
         status: resolution,
-        ...(resolutionNote !== undefined ? { resolutionNote } : {}),
-        ...(conditionContext !== undefined ? { conditionContext } : {}),
+        resolutionNote: resolutionNote ?? existing.resolutionNote,
+        conditionContext: conditionContext ?? existing.conditionContext,
         updatedAt: now,
-      })
-      .where(eq(masterConflicts.id, conflictId))
-      .returning();
-    conflict = updated ?? null;
-  }
+      };
+      store.conflicts.set(conflictId, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'resolveMasterConflict'
+  );
 
   if (!conflict) return null;
 
@@ -973,113 +1083,135 @@ export async function enqueueMasterIngestJob(input: {
     completedAt: null,
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().jobs.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterIngestJobs).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterIngestJobs).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().jobs.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'enqueueMasterIngestJob'
+  );
 }
 
 export async function listMasterIngestJobs(limit = 50): Promise<MasterIngestJobRow[]> {
-  if (useInMemoryMode()) {
-    return Array.from(getMemStore().jobs.values())
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, limit)
-      .map((j) => structuredClone(j));
-  }
-  return db
-    .select()
-    .from(masterIngestJobs)
-    .orderBy(desc(masterIngestJobs.createdAt))
-    .limit(limit);
+  return runWithSqlFallback(
+    () =>
+      db
+        .select()
+        .from(masterIngestJobs)
+        .orderBy(desc(masterIngestJobs.createdAt))
+        .limit(limit),
+    () =>
+      Array.from(getMemStore().jobs.values())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((j) => structuredClone(j)),
+    'listMasterIngestJobs'
+  );
 }
 
 export async function getMasterIngestJobById(id: string): Promise<MasterIngestJobRow | null> {
-  if (useInMemoryMode()) {
-    const found = getMemStore().jobs.get(id);
-    return found ? structuredClone(found) : null;
-  }
-  const rows = await db
-    .select()
-    .from(masterIngestJobs)
-    .where(eq(masterIngestJobs.id, id))
-    .limit(1);
-  return rows[0] ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const rows = await db
+        .select()
+        .from(masterIngestJobs)
+        .where(eq(masterIngestJobs.id, id))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    () => {
+      const found = getMemStore().jobs.get(id);
+      return found ? structuredClone(found) : null;
+    },
+    'getMasterIngestJobById'
+  );
 }
 
 export async function claimNextQueuedMasterIngestJob(): Promise<MasterIngestJobRow | null> {
   const now = new Date();
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const candidates = Array.from(store.jobs.values())
-      .filter((j) => j.status === 'queued')
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-    const next = candidates[0];
-    if (!next) return null;
-    const claimed: MasterIngestJobRow = {
-      ...next,
-      status: 'processing',
-      attempts: next.attempts + 1,
-      startedAt: now,
-      updatedAt: now,
-    };
-    store.jobs.set(claimed.id, structuredClone(claimed));
-    return structuredClone(claimed);
-  }
+  return runWithSqlFallback(
+    async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const queuedRows = await db
+          .select()
+          .from(masterIngestJobs)
+          .where(eq(masterIngestJobs.status, 'queued'))
+          .orderBy(asc(masterIngestJobs.createdAt))
+          .limit(1);
+        const next = queuedRows[0];
+        if (!next) return null;
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const queuedRows = await db
-      .select()
-      .from(masterIngestJobs)
-      .where(eq(masterIngestJobs.status, 'queued'))
-      .orderBy(asc(masterIngestJobs.createdAt))
-      .limit(1);
-    const next = queuedRows[0];
-    if (!next) return null;
-
-    const [claimed] = await db
-      .update(masterIngestJobs)
-      .set({
+        const [claimed] = await db
+          .update(masterIngestJobs)
+          .set({
+            status: 'processing',
+            attempts: next.attempts + 1,
+            startedAt: now,
+            updatedAt: now,
+          })
+          .where(and(eq(masterIngestJobs.id, next.id), eq(masterIngestJobs.status, 'queued')))
+          .returning();
+        if (claimed) return claimed;
+      }
+      return null;
+    },
+    () => {
+      const store = getMemStore();
+      const candidates = Array.from(store.jobs.values())
+        .filter((j) => j.status === 'queued')
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const next = candidates[0];
+      if (!next) return null;
+      const claimed: MasterIngestJobRow = {
+        ...next,
         status: 'processing',
         attempts: next.attempts + 1,
         startedAt: now,
         updatedAt: now,
-      })
-      .where(and(eq(masterIngestJobs.id, next.id), eq(masterIngestJobs.status, 'queued')))
-      .returning();
-    if (claimed) return claimed;
-  }
-  return null;
+      };
+      store.jobs.set(claimed.id, structuredClone(claimed));
+      return structuredClone(claimed);
+    },
+    'claimNextQueuedMasterIngestJob'
+  );
 }
 
 export async function completeMasterIngestJob(jobId: string): Promise<MasterIngestJobRow | null> {
   const now = new Date();
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const existing = store.jobs.get(jobId);
-    if (!existing) return null;
-    const updated: MasterIngestJobRow = {
-      ...existing,
-      status: 'completed',
-      lastError: null,
-      completedAt: now,
-      updatedAt: now,
-    };
-    store.jobs.set(jobId, structuredClone(updated));
-    return structuredClone(updated);
-  }
-  const [updated] = await db
-    .update(masterIngestJobs)
-    .set({
-      status: 'completed',
-      lastError: null,
-      completedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(masterIngestJobs.id, jobId))
-    .returning();
-  return updated ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterIngestJobs)
+        .set({
+          status: 'completed',
+          lastError: null,
+          completedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(masterIngestJobs.id, jobId))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const existing = store.jobs.get(jobId);
+      if (!existing) return null;
+      const updated: MasterIngestJobRow = {
+        ...existing,
+        status: 'completed',
+        lastError: null,
+        completedAt: now,
+        updatedAt: now,
+      };
+      store.jobs.set(jobId, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'completeMasterIngestJob'
+  );
 }
 
 /**
@@ -1097,28 +1229,32 @@ export async function failMasterIngestJob(
   const now = new Date();
   const nextStatus = existing.attempts >= existing.maxAttempts ? 'dlq' : 'queued';
 
-  if (useInMemoryMode()) {
-    const store = getMemStore();
-    const updated: MasterIngestJobRow = {
-      ...existing,
-      status: nextStatus,
-      lastError: errorMessage.slice(0, 1000),
-      updatedAt: now,
-    };
-    store.jobs.set(jobId, structuredClone(updated));
-    return structuredClone(updated);
-  }
-
-  const [updated] = await db
-    .update(masterIngestJobs)
-    .set({
-      status: nextStatus,
-      lastError: errorMessage.slice(0, 1000),
-      updatedAt: now,
-    })
-    .where(eq(masterIngestJobs.id, jobId))
-    .returning();
-  return updated ?? null;
+  return runWithSqlFallback(
+    async () => {
+      const [updated] = await db
+        .update(masterIngestJobs)
+        .set({
+          status: nextStatus,
+          lastError: errorMessage.slice(0, 1000),
+          updatedAt: now,
+        })
+        .where(eq(masterIngestJobs.id, jobId))
+        .returning();
+      return updated ?? null;
+    },
+    () => {
+      const store = getMemStore();
+      const updated: MasterIngestJobRow = {
+        ...existing,
+        status: nextStatus,
+        lastError: errorMessage.slice(0, 1000),
+        updatedAt: now,
+      };
+      store.jobs.set(jobId, structuredClone(updated));
+      return structuredClone(updated);
+    },
+    'failMasterIngestJob'
+  );
 }
 
 export async function createMasterIngestLog(
@@ -1144,26 +1280,34 @@ export async function createMasterIngestLog(
     createdAt: new Date(),
   };
 
-  if (useInMemoryMode()) {
-    getMemStore().logs.set(row.id, structuredClone(row));
-    return structuredClone(row);
-  }
-  const [inserted] = await db.insert(masterIngestLogs).values(row).returning();
-  return inserted;
+  return runWithSqlFallback(
+    async () => {
+      const [inserted] = await db.insert(masterIngestLogs).values(row).returning();
+      return inserted;
+    },
+    () => {
+      getMemStore().logs.set(row.id, structuredClone(row));
+      return structuredClone(row);
+    },
+    'createMasterIngestLog'
+  );
 }
 
 export async function listMasterIngestLogs(limit = 50): Promise<MasterIngestLogRow[]> {
-  if (useInMemoryMode()) {
-    return Array.from(getMemStore().logs.values())
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, limit)
-      .map((l) => structuredClone(l));
-  }
-  return db
-    .select()
-    .from(masterIngestLogs)
-    .orderBy(desc(masterIngestLogs.createdAt))
-    .limit(limit);
+  return runWithSqlFallback(
+    () =>
+      db
+        .select()
+        .from(masterIngestLogs)
+        .orderBy(desc(masterIngestLogs.createdAt))
+        .limit(limit),
+    () =>
+      Array.from(getMemStore().logs.values())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((l) => structuredClone(l)),
+    'listMasterIngestLogs'
+  );
 }
 
 // ============================================================================

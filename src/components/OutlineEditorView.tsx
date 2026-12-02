@@ -390,27 +390,27 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
         showLivePreview ? 'max-w-7xl' : 'max-w-4xl'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] dark:border-[#263142] pb-4">
         <div className="space-y-1">
-          <p className="text-xs font-bold text-[#1E3A5F]">
+          <p className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
             مرحله ۳ از ۵ · تأیید و ویرایش ساختار فصل‌بندی
           </p>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816]">
+          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
             چیدمان فصل‌ها پیش از صفحه‌آرایی و کادربندی کتاب
           </h2>
-          <p className="text-xs sm:text-sm text-[#57534E] leading-6">
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A8B3C5] leading-6">
             در این مرحله فقط روی نظم، نام‌گذاری و ادغام فصل‌ها تمرکز کنید. تغییرات شما به‌طور خودکار در حافظه مرورگر و سرور ذخیره موقت می‌شوند.
           </p>
 
           {/* Subtle Auto-Save Status Line (Unboxed Text, Zero-Pill Discipline) */}
           <div className="pt-1 flex flex-wrap items-center gap-2 text-[11.5px]" aria-live="polite">
             {autoSaveStatus === 'syncing_cloud' || saving ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E3A5F]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>در حال همگام‌سازی خودکار تغییرات با سرور...</span>
               </span>
             ) : autoSaveStatus === 'offline_local' ? (
-              <span className="inline-flex items-center gap-1.5 font-bold text-[#9A3412]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#9A3412] dark:text-[#FCA5A5]">
                 <CloudOff className="h-3.5 w-3.5" />
                 <span>
                   حالت آفلاین / قطعی ارتباط — تغییرات در مرورگر ذخیره موقت شد
@@ -426,7 +426,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                 </span>
               </span>
             ) : autoSaveStatus === 'saved_cloud' ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#14532D]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#14532D] dark:text-[#6EE7B7]">
                 <Cloud className="h-3.5 w-3.5" />
                 <span>
                   ذخیره خودکار در سرور انجام شد
@@ -434,7 +434,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                 </span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[#78716C]">
+              <span className="inline-flex items-center gap-1.5 text-[#78716C] dark:text-[#8E9BB0]">
                 <Cloud className="h-3.5 w-3.5" />
                 <span>ذخیره خودکار (Auto-Save) برای این مرحله فعال است</span>
               </span>
@@ -450,8 +450,8 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
             title="تولید آنی ساختار اولیه فصل‌ها بر اساس فایل‌های استخراج‌شده و عناوین درختی بدون انتظار برای بازبینی کامل"
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
               showQuickDraft
-                ? 'border-[#14532D] bg-[#14532D] text-white'
-                : 'border-[#9CC3AD] bg-[#EFF7F2] text-[#14532D] hover:bg-[#E2F0E8]'
+                ? 'border-[#14532D] dark:border-[#2D7A52] bg-[#14532D] dark:bg-[#1D6B40] text-white'
+                : 'border-[#9CC3AD] bg-[#EFF7F2] dark:bg-[#1C2532] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E2F0E8] dark:hover:bg-[#232E3E]'
             }`}
           >
             <Zap className="h-4 w-4" />
@@ -464,14 +464,14 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
             aria-pressed={showLivePreview}
             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               showLivePreview
-                ? 'border-[#1E3A5F] bg-[#EEF3F8] text-[#1E3A5F]'
-                : 'border-[#D6D0C4] bg-white text-[#44403C] hover:bg-[#F5F3EE]'
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E]'
             }`}
           >
             {showLivePreview ? (
               <EyeOff className="h-4 w-4" />
             ) : (
-              <Eye className="h-4 w-4 text-[#1E3A5F]" />
+              <Eye className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             )}
             <span>{showLivePreview ? 'بستن پیش‌نمایش آنی' : 'نمایش پیش‌نمایش آنی'}</span>
           </button>
@@ -479,9 +479,9 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
           <button
             type="button"
             onClick={handleAddChapter}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-3.5 py-2 text-xs font-semibold text-[#1A1816] hover:bg-[#F5F3EE] cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer whitespace-nowrap"
           >
-            <Plus className="h-4 w-4 text-[#1E3A5F]" />
+            <Plus className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             افزودن فصل جدید
           </button>
 
@@ -490,7 +490,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
               type="button"
               onClick={handleManualSave}
               disabled={saving || autoSaveStatus === 'syncing_cloud'}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3.5 py-2 text-xs font-semibold text-[#1E3A5F] hover:bg-[#E1EBF5] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3.5 py-2 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E1EBF5] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               {saving || autoSaveStatus === 'syncing_cloud' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -503,7 +503,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
 
       {/* Unsynced Crash / Disconnect Recovery Banner */}
       {recoverableDraft && (
-        <div className="rounded-xl border border-[#DFC690] bg-[#FFFDF6] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-[#DFC690] bg-[#FFFDF6] dark:bg-[#161D27] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 text-xs text-[#744005]">
             <History className="h-4 w-4 shrink-0 mt-0.5 text-[#92580E]" />
             <div className="space-y-0.5 leading-5">
@@ -532,7 +532,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
             <button
               type="button"
               onClick={handleDiscardDraft}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DFC690] bg-white px-3 py-1.5 text-xs font-semibold text-[#744005] hover:bg-[#FAF0D4] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#DFC690] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-semibold text-[#744005] hover:bg-[#FAF0D4] dark:hover:bg-[#3A2C14] cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>حذف پیش‌نویس</span>
@@ -575,12 +575,12 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
 
       {/* Dual-Mode Validation Domain Bar (Gate 1 Configuration) */}
       {onChangeValidationDomain && (
-        <div className="rounded-xl border border-[#DCE5F0] bg-[#F4F7FB] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#F4F7FB] dark:bg-[#152030] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="text-xs font-extrabold text-[#1E3A5F]">
+            <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
               دروازه ۱ · پروفایل تخصصی اعتبارسنجی و ویراستاری کتاب
             </div>
-            <p className="text-[11px] text-[#475569]">
+            <p className="text-[11px] text-[#475569] dark:text-[#A8B3C5]">
               {validationDomain === 'ecu_winols'
                 ? 'حالت تخصصی ECU / WinOLS: کنترل دقیق آدرس‌های هگز، کدهای DTC، جداول محور RPM×Load، واحدها و هشدارهای ایمنی'
                 : 'حالت متون فنی و آموزشی عمومی فارسی: ممیزی کامل اعداد، واحدها، فرمول‌ها، جداول و اصطلاحات بدون اعمال قیدهای ECU/WinOLS'}
@@ -592,8 +592,8 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
               onClick={() => onChangeValidationDomain('ecu_winols')}
               className={`rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
                 validationDomain === 'ecu_winols'
-                  ? 'border-[#14532D] bg-[#14532D] text-white'
-                  : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]'
+                  ? 'border-[#14532D] dark:border-[#2D7A52] bg-[#14532D] dark:bg-[#1D6B40] text-white'
+                  : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
               }`}
             >
               تخصصی ECU / WinOLS
@@ -603,8 +603,8 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
               onClick={() => onChangeValidationDomain('general_persian_technical')}
               className={`rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
                 validationDomain === 'general_persian_technical'
-                  ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                  : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]'
+                  ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                  : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
               }`}
             >
               عمومی فارسی و فنی
@@ -656,24 +656,24 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                     }
                     setDragIdx(null);
                   }}
-                  className={`rounded-xl border bg-white p-3.5 sm:p-4 transition-colors ${
+                  className={`rounded-xl border bg-white dark:bg-[#161D27] p-3.5 sm:p-4 transition-colors ${
                     dragIdx === idx
-                      ? 'border-[#1E3A5F] bg-[#F2F6FA] opacity-80'
+                      ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F2F6FA] dark:bg-[#161D27] opacity-80'
                       : isFocused
-                        ? 'border-[#1E3A5F] bg-[#FCFDFE]'
-                        : 'border-[#E2DDD3] hover:border-[#C5BEB0]'
+                        ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#FCFDFE] dark:bg-[#161D27]'
+                        : 'border-[#E2DDD3] dark:border-[#263142] hover:border-[#C5BEB0]'
                   }`}
                 >
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex items-center gap-2.5 flex-1 min-w-0">
                   <span
-                    className="cursor-grab text-[#8C857B] hover:text-[#1E3A5F] shrink-0"
+                    className="cursor-grab text-[#8C857B] dark:text-[#7D8A9E] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] shrink-0"
                     title="برای جابه‌جایی بکشید"
                   >
                     <GripVertical className="h-4 w-4" />
                   </span>
 
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#EEF3F8] text-xs font-bold tabular-nums text-[#1E3A5F]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#EEF3F8] dark:bg-[#172436] text-xs font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(idx + 1)}
                   </span>
 
@@ -684,9 +684,9 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                       onFocus={() => setFocusedNodeId(node.id)}
                       onChange={(e) => handleRename(node.id, e.target.value)}
                       aria-label={`عنوان فصل ${idx + 1}`}
-                      className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-bold text-[#1A1816] hover:border-[#E2DDD3] focus:border-[#1E3A5F] focus:bg-[#FAF9F6] focus:outline-none"
+                      className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:border-[#E2DDD3] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-[#FAF9F6] dark:focus:bg-[#161D27] focus:outline-none"
                     />
-                    <div className="flex flex-wrap items-center gap-2 px-1.5 text-[11px] text-[#78716C]">
+                    <div className="flex flex-wrap items-center gap-2 px-1.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
                       <span>{toPersianDigits(unitCount)} واحد محتوایی یکتا</span>
                       {node.summary && (
                         <>
@@ -697,7 +697,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                       {node.webEnrichmentJson && (
                         <>
                           <span>·</span>
-                          <span className="font-semibold text-[#5B21B6]">
+                          <span className="font-semibold text-[#5B21B6] dark:text-[#C4B5FD]">
                             دارای باکس تکمیلی وب (جستجوی گوگل)
                           </span>
                         </>
@@ -713,7 +713,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                     disabled={isGrounding}
                     onClick={() => onEnrichNodeWithGoogle(node.id)}
                     title="افزودن باکس اطلاعات تکمیلی ایزوله از جستجوی گوگل"
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#D7CBE6] bg-[#F7F4FA] px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] hover:bg-[#ECE5F5] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#ECE5F5] dark:hover:bg-[#2D2145] disabled:opacity-50 cursor-pointer"
                   >
                     {isGrounding ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -728,7 +728,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                       type="button"
                       onClick={() => handleMergeWithPrevious(idx)}
                       title="ادغام بدون افت در فصل بالایی"
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E2DDD3] bg-[#FAF9F6] px-2 py-1 text-[11px] font-medium text-[#57534E] hover:bg-[#EFECE4] hover:text-[#1E3A5F] cursor-pointer"
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[11px] font-medium text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] cursor-pointer"
                     >
                       <Merge className="h-3.5 w-3.5" />
                       <span className="hidden lg:inline">ادغام با بالا</span>
@@ -740,7 +740,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                     disabled={idx === 0}
                     onClick={() => reorder(idx, idx - 1)}
                     aria-label="انتقال فصل به بالا"
-                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#57534E] hover:bg-[#F5F3EE] disabled:opacity-30 cursor-pointer"
+                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] disabled:opacity-30 cursor-pointer"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -749,7 +749,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                     disabled={idx === draft.length - 1}
                     onClick={() => reorder(idx, idx + 1)}
                     aria-label="انتقال فصل به پایین"
-                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#57534E] hover:bg-[#F5F3EE] disabled:opacity-30 cursor-pointer"
+                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] disabled:opacity-30 cursor-pointer"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -763,7 +763,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
                         ? 'حداقل یک فصل باید در ساختار کتاب باقی بماند'
                         : 'حذف این فصل و انتقال خودکار تمام مطالب آن به فصل اول (بدون اتلاف)'
                     }
-                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#9A3412] hover:bg-[#FFF5F2] disabled:opacity-30 cursor-pointer"
+                    className="flex h-9 w-8 items-center justify-center rounded-md text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FFF5F2] dark:hover:bg-[#232E3E] disabled:opacity-30 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -775,8 +775,8 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
       </ul>
 
       {/* Primary Approval CTA */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-4 sm:p-5">
-        <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#1E3A5F]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-4 sm:p-5">
+        <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#1E3A5F] dark:text-[#7EB3F5]">
           <Sparkles className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">گام بعدی: مرحله ۴ — صفحه‌آرایی، کادربندی رنگی و پیش‌نمایش</div>
@@ -790,7 +790,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
           type="button"
           onClick={handleApprove}
           disabled={finalizing || saving || draft.length === 0}
-          className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#162C49] transition-colors shadow-sm disabled:opacity-60 cursor-pointer shrink-0"
+          className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] transition-colors shadow-sm disabled:opacity-60 cursor-pointer shrink-0"
         >
           {finalizing ? (
             <>

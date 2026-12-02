@@ -6,6 +6,7 @@ import type {
   WinolsMapActionEntry,
   WinolsMapGoogleCoverage,
 } from '../lib/winolsMapGuide';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface WinolsRpmLoadScatterPlotProps {
   entries: WinolsMapActionEntry[];
@@ -29,6 +30,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
   selectedMapId,
   onSelectMap,
 }) => {
+  const { isDark } = useTheme();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const onSelectRef = useRef(onSelectMap);
   onSelectRef.current = onSelectMap;
@@ -67,7 +69,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .append('g')
       .attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
 
-    // Subtle warm plot background
+    // Subtle plot background
     root
       .append('rect')
       .attr('x', 0)
@@ -75,8 +77,8 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('width', innerW)
       .attr('height', innerH)
       .attr('rx', 6)
-      .attr('fill', '#FCFBF8')
-      .attr('stroke', '#E2DDD3')
+      .attr('fill', isDark ? '#131922' : '#FCFBF8')
+      .attr('stroke', isDark ? '#263142' : '#E2DDD3')
       .attr('stroke-width', 1);
 
     // Calibration Gridlines (X = RPM every 1000, Y = Load every 25%)
@@ -93,7 +95,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('x2', (d) => xScale(d))
       .attr('y1', 0)
       .attr('y2', innerH)
-      .attr('stroke', '#EAE5DB')
+      .attr('stroke', isDark ? '#1E293B' : '#EAE5DB')
       .attr('stroke-dasharray', '3,3')
       .attr('stroke-width', 1);
 
@@ -107,7 +109,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('x2', innerW)
       .attr('y1', (d) => yScale(d))
       .attr('y2', (d) => yScale(d))
-      .attr('stroke', '#EAE5DB')
+      .attr('stroke', isDark ? '#1E293B' : '#EAE5DB')
       .attr('stroke-dasharray', '3,3')
       .attr('stroke-width', 1);
 
@@ -118,8 +120,8 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('y', yScale(100))
       .attr('width', innerW)
       .attr('height', yScale(75) - yScale(100))
-      .attr('fill', '#1E3A5F')
-      .attr('fill-opacity', 0.035);
+      .attr('fill', isDark ? '#7EB3F5' : '#1E3A5F')
+      .attr('fill-opacity', isDark ? 0.08 : 0.035);
 
     root
       .append('text')
@@ -128,7 +130,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('text-anchor', 'start')
       .attr('font-size', 9.5)
       .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-      .attr('fill', '#94A3B8')
+      .attr('fill', isDark ? '#7D8A9E' : '#94A3B8')
       .text('WOT / High Load');
 
     // D3 X-Axis (RPM)
@@ -143,11 +145,11 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('transform', `translate(0,${innerH})`)
       .call(xAxis);
 
-    xAxisG.select('.domain').attr('stroke', '#C8C1B4');
-    xAxisG.selectAll('.tick line').attr('stroke', '#C8C1B4');
+    xAxisG.select('.domain').attr('stroke', isDark ? '#334155' : '#C8C1B4');
+    xAxisG.selectAll('.tick line').attr('stroke', isDark ? '#334155' : '#C8C1B4');
     xAxisG
       .selectAll('.tick text')
-      .attr('fill', '#57534E')
+      .attr('fill', isDark ? '#A8B3C5' : '#57534E')
       .attr('font-size', 10.5)
       .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace');
 
@@ -160,7 +162,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('text-anchor', 'middle')
       .attr('font-size', 11)
       .attr('font-weight', 700)
-      .attr('fill', '#1E3A5F')
+      .attr('fill', isDark ? '#7EB3F5' : '#1E3A5F')
       .text('دور موتور (RPM)');
 
     // D3 Y-Axis (Load %)
@@ -171,11 +173,11 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .tickSizeOuter(0);
 
     const yAxisG = root.append('g').call(yAxis);
-    yAxisG.select('.domain').attr('stroke', '#C8C1B4');
-    yAxisG.selectAll('.tick line').attr('stroke', '#C8C1B4');
+    yAxisG.select('.domain').attr('stroke', isDark ? '#334155' : '#C8C1B4');
+    yAxisG.selectAll('.tick line').attr('stroke', isDark ? '#334155' : '#C8C1B4');
     yAxisG
       .selectAll('.tick text')
-      .attr('fill', '#57534E')
+      .attr('fill', isDark ? '#A8B3C5' : '#57534E')
       .attr('font-size', 10.5)
       .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace');
 
@@ -189,7 +191,7 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
       .attr('text-anchor', 'middle')
       .attr('font-size', 11)
       .attr('font-weight', 700)
-      .attr('fill', '#1E3A5F')
+      .attr('fill', isDark ? '#7EB3F5' : '#1E3A5F')
       .text('بار موتور (Load %)');
 
     // Operating Range Rectangles behind Scatter Points
@@ -347,14 +349,29 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
         .attr('width', pillW)
         .attr('height', pillH)
         .attr('rx', 4)
-        .attr('fill', d.coverage.hasGoogleEnrichment ? '#ECFDF5' : '#FFFFFF')
+        .attr(
+          'fill',
+          d.coverage.hasGoogleEnrichment
+            ? isDark
+              ? '#112A1E'
+              : '#ECFDF5'
+            : isDark
+              ? '#1C2532'
+              : '#FFFFFF'
+        )
         .attr(
           'stroke',
           d.entry.id === selectedMapId
-            ? '#1E3A5F'
+            ? isDark
+              ? '#7EB3F5'
+              : '#1E3A5F'
             : d.coverage.hasGoogleEnrichment
-              ? '#86EFAC'
-              : '#CBD5E1'
+              ? isDark
+                ? '#1E4D36'
+                : '#86EFAC'
+              : isDark
+                ? '#334155'
+                : '#CBD5E1'
         )
         .attr('stroke-width', d.entry.id === selectedMapId ? 1.5 : 1);
 
@@ -365,14 +382,23 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
         .attr('font-size', 10)
         .attr('font-weight', 800)
         .attr('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace')
-        .attr('fill', d.coverage.hasGoogleEnrichment ? '#14532D' : '#334155')
+        .attr(
+          'fill',
+          d.coverage.hasGoogleEnrichment
+            ? isDark
+              ? '#6EE7B7'
+              : '#14532D'
+            : isDark
+              ? '#E8ECF2'
+              : '#334155'
+        )
         .text(label);
     });
-  }, [data, selectedMapId]);
+  }, [data, selectedMapId, isDark]);
 
   return (
     <div className="space-y-2">
-      <div dir="ltr" className="relative w-full overflow-x-auto rounded-md border border-[#E2DDD3] bg-white p-2">
+      <div dir="ltr" className="relative w-full overflow-x-auto rounded-md border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-2">
         <svg
           ref={svgRef}
           direction="ltr"
@@ -386,33 +412,33 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
         {hoveredItem && (
           <div
             dir="rtl"
-            className="pointer-events-none absolute top-3 left-3 z-10 max-w-[230px] rounded-lg border border-[#D8D2C5] bg-white/95 px-3 py-2 shadow-md text-[11px] space-y-1"
+            className="pointer-events-none absolute top-3 left-3 z-10 max-w-[230px] rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white/95 dark:bg-[#161D27]/95 px-3 py-2 shadow-md text-[11px] space-y-1"
           >
             <div className="flex items-center justify-between gap-2">
-              <span dir="ltr" className="font-mono font-extrabold text-[#1E3A5F]">
+              <span dir="ltr" className="font-mono font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {hoveredItem.entry.mapCode}
               </span>
               {hoveredItem.coverage.hasGoogleEnrichment ? (
-                <span className="inline-flex items-center gap-1 rounded-sm bg-[#DCFCE7] px-1.5 py-0.5 text-[10px] font-bold text-[#14532D]">
+                <span className="inline-flex items-center gap-1 rounded-sm bg-[#DCFCE7] dark:bg-[#153526] px-1.5 py-0.5 text-[10px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
                   <CheckCircle2 className="h-3 w-3" />
                   تکمیل‌شده با گوگل
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-sm bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-bold text-[#475569]">
+                <span className="inline-flex items-center gap-1 rounded-sm bg-[#F1F5F9] dark:bg-[#1C2532] px-1.5 py-0.5 text-[10px] font-bold text-[#475569] dark:text-[#A8B3C5]">
                   فقط منبع فایل
                 </span>
               )}
             </div>
-            <div className="font-bold text-[#1A1816]">{hoveredItem.entry.mapNameFa}</div>
-            <div className="text-[10.5px] text-[#57534E] tabular-nums">
+            <div className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">{hoveredItem.entry.mapNameFa}</div>
+            <div className="text-[10.5px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
               محدوده:{' '}
-              <span dir="ltr" className="font-mono text-[#1A1816]">
+              <span dir="ltr" className="font-mono text-[#1A1816] dark:text-[#E8ECF2]">
                 {hoveredItem.coverage.plotRpmMin}–{hoveredItem.coverage.plotRpmMax} RPM ·{' '}
                 {hoveredItem.coverage.plotLoadMin}–{hoveredItem.coverage.plotLoadMax}% Load
               </span>
             </div>
             {hoveredItem.coverage.hasGoogleEnrichment && (
-              <div className="flex items-center gap-1 text-[10px] text-[#14532D]">
+              <div className="flex items-center gap-1 text-[10px] text-[#14532D] dark:text-[#6EE7B7]">
                 <Globe className="h-3 w-3 shrink-0" />
                 <span>
                   فصل {hoveredItem.coverage.matchedChapterNumbers.map(toPersianDigits).join('، ')}
@@ -426,18 +452,18 @@ export const WinolsRpmLoadScatterPlot: React.FC<WinolsRpmLoadScatterPlotProps> =
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#57534E]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#57534E] dark:text-[#A8B3C5]">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#14532D]">
-            <span className="inline-block h-3 w-3 rounded-full bg-[#15803D] border border-[#14532D]" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#14532D] dark:text-[#6EE7B7]">
+            <span className="inline-block h-3 w-3 rounded-full bg-[#15803D] border border-[#14532D] dark:border-[#2D7A52]" />
             تکمیل‌شده با جستجوی گوگل در فایل ورد
           </span>
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#475569]">
-            <span className="inline-block h-3 w-3 rounded-full bg-white border-2 border-[#475569]" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#475569] dark:text-[#A8B3C5]">
+            <span className="inline-block h-3 w-3 rounded-full bg-white dark:bg-[#161D27] border-2 border-[#475569]" />
             فقط منبع جزوه ورودی (بدون توضیح گوگل)
           </span>
         </div>
-        <span className="text-[10px] text-[#78716C]">
+        <span className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">
           روی هر نقطه کلیک کنید تا جدول ۲بعدی آن نقشه باز شود
         </span>
       </div>

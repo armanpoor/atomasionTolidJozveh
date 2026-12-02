@@ -1,12 +1,12 @@
 {
-  "projectId": "proverbial-hill-rg33w",
-  "appId": "1:135603891753:web:292670292c8f1d8bc5f638",
-  "apiKey": "AIzaSyBTnJv91MN7OGXqGZ7LslB91sp8v_y9tTQ",
-  "authDomain": "proverbial-hill-rg33w.firebaseapp.com",
+  "projectId": "gen-lang-client-0447167102",
+  "appId": "1:1033514840121:web:fa30a0209d13200285dde8",
+  "apiKey": "AIzaSyBiE3E8a82KRHyJf7Q9PAhjReMV_Dm0zXg",
+  "authDomain": "gen-lang-client-0447167102.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-atomasiontolidjo-58d92e8f-d523-4dfb-9801-d5c22ad890d3",
-  "storageBucket": "proverbial-hill-rg33w.firebasestorage.app",
-  "messagingSenderId": "135603891753",
+  "storageBucket": "gen-lang-client-0447167102.firebasestorage.app",
+  "messagingSenderId": "1033514840121",
   "measurementId": "",
-  "oAuthClientId": "135603891753-jrp8v4843ruskrdt96hc1qs45jajmgg9.apps.googleusercontent.com",
+  "oAuthClientId": "1033514840121-sq8pd9qdn8fmbn1jdatk4m2qjc384qjf.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

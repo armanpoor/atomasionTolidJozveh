@@ -22,7 +22,7 @@
  *    - `rejected_non_automotive`: Rejects the file immediately at 0 LLM tokens with a clear explanation.
  */
 
-import { SourceFileFormat } from './bookTypes.ts';
+import type { SourceFileFormat } from './bookTypes.ts';
 import { toPersianDigits } from './formatParsers.ts';
 import { normalizePersianAutomotiveTranscript } from './masterEncyclopedia/smartClusteringAndHealthMonitor.ts';
 

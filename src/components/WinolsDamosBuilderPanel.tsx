@@ -348,17 +348,17 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
   return (
     <div className="space-y-4">
       {/* Top Bar: ECU Base Preset + Byte Order + Export Controls */}
-      <div className="rounded-lg border border-[#D8D2C5] bg-white p-4 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] pb-3">
+      <div className="rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-4 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] pb-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <FileCode2 className="h-4 w-4 text-[#1E3A5F]" />
-              <h4 className="text-xs sm:text-sm font-extrabold text-[#1A1816]">
+              <FileCode2 className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+              <h4 className="text-xs sm:text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 خروجی استاندارد DAMOS / ASAP2 (.a2l) سازگار با WinOLS 2.24
               </h4>
             </div>
-            <p className="text-[11px] text-[#57534E] leading-5">
-              WinOLS 2.24 فایل‌های <span dir="ltr" className="font-mono font-bold text-[#1E3A5F]">ASAP2 v1.51 (.a2l)</span> را به‌صورت بومی ایمپورت می‌کند و سپس با دو کلیک می‌توانید در خود WinOLS خروجی <span dir="ltr" className="font-mono font-bold">.kp</span> بگیرید.
+            <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">
+              WinOLS 2.24 فایل‌های <span dir="ltr" className="font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">ASAP2 v1.51 (.a2l)</span> را به‌صورت بومی ایمپورت می‌کند و سپس با دو کلیک می‌توانید در خود WinOLS خروجی <span dir="ltr" className="font-mono font-bold">.kp</span> بگیرید.
             </p>
           </div>
 
@@ -367,7 +367,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               type="button"
               onClick={handleDownloadA2l}
               disabled={maps.length === 0}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#1E3A5F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               دانلود DAMOS (.a2l)
@@ -376,16 +376,16 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               type="button"
               onClick={handleDownloadCsvMapPack}
               disabled={maps.length === 0}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] bg-white px-3 py-1.5 text-xs font-bold text-[#1A1816] hover:bg-[#FAF9F6] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] dark:border-[#3B4A61] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#14532D]" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7]" />
               دانلود CSV Map Pack
             </button>
             <button
               type="button"
               onClick={() => void handleDownloadZipBundle()}
               disabled={maps.length === 0 || exportingZip}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#14532D] bg-[#ECFDF5] px-3 py-1.5 text-xs font-bold text-[#14532D] hover:bg-[#DCFCE7] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#14532D] dark:border-[#2D7A52] bg-[#ECFDF5] dark:bg-[#112A1E] px-3 py-1.5 text-xs font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#DCFCE7] dark:hover:bg-[#173A29] disabled:opacity-50 cursor-pointer"
             >
               {exportingZip ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -400,7 +400,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
         {/* ECU Working Area Base + Byte Order + Validation Metrics */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-end">
           <div className="md:col-span-5 space-y-1">
-            <label className="block text-[11px] font-bold text-[#44403C]">
+            <label className="block text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6]">
               ناحیه کاری پایه ایسیو (Working Area Base)
             </label>
             <select
@@ -412,7 +412,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                 const preset = SIEMENS_WORKING_AREA_PRESETS.find((p) => p.baseHex === nextBase);
                 if (preset) setByteOrder(preset.defaultByteOrder);
               }}
-              className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-2 text-xs font-semibold text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+              className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
             >
               {SIEMENS_WORKING_AREA_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.baseHex}>
@@ -423,10 +423,10 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
           </div>
 
           <div className="md:col-span-3 space-y-1">
-            <label className="block text-[11px] font-bold text-[#44403C]">
+            <label className="block text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6]">
               ترتیب بایت (Byte Order)
             </label>
-            <div className="flex rounded-md border border-[#D6D0C4] bg-[#FAF9F6] p-0.5">
+            <div className="flex rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-0.5">
               {(['HiLo', 'LoHi'] as const).map((ord) => (
                 <button
                   key={ord}
@@ -434,8 +434,8 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                   onClick={() => setByteOrder(ord)}
                   className={`flex-1 rounded py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
                     byteOrder === ord
-                      ? 'bg-[#1E3A5F] text-white'
-                      : 'text-[#57534E] hover:text-[#1A1816]'
+                      ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                      : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                   }`}
                 >
                   {ord === 'HiLo' ? 'HiLo (25504)' : 'LoHi (Intel)'}
@@ -445,12 +445,12 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
           </div>
 
           <div className="md:col-span-4 flex flex-wrap items-center justify-end gap-2 text-[11px] tabular-nums">
-            <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1.5 font-bold text-[#14532D]">
+            <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] dark:border-[#1E4D36] bg-[#ECFDF5] dark:bg-[#112A1E] px-2.5 py-1.5 font-bold text-[#14532D] dark:text-[#6EE7B7]">
               <CheckCircle2 className="h-3.5 w-3.5" />
               {toPersianDigits(a2lPreviewBuild.validation.readyWithAddressCount)} هگز تاییدشده
             </span>
             {a2lPreviewBuild.validation.placeholderAddressCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1.5 font-bold text-[#92400E]">
+              <span className="inline-flex items-center gap-1 rounded border border-[#FCD34D] dark:border-[#6B4F1A] bg-[#FFFBEB] dark:bg-[#2A2010] px-2.5 py-1.5 font-bold text-[#92400E] dark:text-[#FCD34D]">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {toPersianDigits(a2lPreviewBuild.validation.placeholderAddressCount)} نیازمند آدرس
               </span>
@@ -459,7 +459,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
         </div>
 
         {statusNotice && (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-[#BBF7D0] bg-[#F2FBF5] px-3 py-2 text-[11.5px] font-semibold text-[#14532D]">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-[#BBF7D0] dark:border-[#1E4D36] bg-[#F2FBF5] dark:bg-[#161D27] px-3 py-2 text-[11.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7]">
             <span>{statusNotice}</span>
             <button
               type="button"
@@ -473,23 +473,23 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
       </div>
 
       {/* Siemens FCE6 Pointer / Hex Axis Calculator */}
-      <div className="rounded-lg border border-[#D8D2C5] bg-white p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] pb-2">
+      <div className="rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] dark:border-[#222D3D] pb-2">
           <div className="flex items-center gap-2">
-            <Calculator className="h-4 w-4 text-[#1E3A5F]" />
+            <Calculator className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <div>
-              <h5 className="text-xs font-extrabold text-[#1A1816]">
+              <h5 className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 ماشین‌حساب محوریابی هگزادسیمال زیمنس (الگوریتم FCE6 / FC66)
               </h5>
-              <p className="text-[11px] text-[#57534E]">
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
                 محاسبه سریع آدرس نهایی محورها (مثلاً <span dir="ltr" className="font-mono">14000 + FDA = 0x14FDA</span>) و تولید ۴ الگوی جستجوی اشاره‌گر در بافر WinOLS
               </p>
             </div>
           </div>
           {activeSelectedMap && (
-            <span className="text-[11px] text-[#57534E]">
+            <span className="text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
               نقشه فعال:{' '}
-              <strong dir="ltr" className="font-mono text-[#1E3A5F]">
+              <strong dir="ltr" className="font-mono text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {activeSelectedMap.mapCode}
               </strong>
             </span>
@@ -498,7 +498,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-end">
           <div className="md:col-span-2 space-y-1">
-            <label className="block text-[11px] font-bold text-[#44403C]">پایه (Base Hex)</label>
+            <label className="block text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6]">پایه (Base Hex)</label>
             <input
               type="text"
               dir="ltr"
@@ -506,12 +506,12 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               value={calcBaseInput}
               onChange={(e) => setCalcBaseInput(e.target.value)}
               placeholder="14000"
-              className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 font-mono text-xs font-bold text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+              className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 font-mono text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
             />
           </div>
 
           <div className="md:col-span-2 space-y-1">
-            <label className="block text-[11px] font-bold text-[#44403C]">افست (Offset Hex)</label>
+            <label className="block text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6]">افست (Offset Hex)</label>
             <input
               type="text"
               dir="ltr"
@@ -519,28 +519,28 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               value={calcOffsetInput}
               onChange={(e) => setCalcOffsetInput(e.target.value)}
               placeholder="FDA"
-              className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 font-mono text-xs font-bold text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+              className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 font-mono text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
             />
           </div>
 
-          <div className="md:col-span-4 rounded-md border border-[#E2DDD3] bg-[#FAF9F6] px-3 py-2 space-y-1">
+          <div className="md:col-span-4 rounded-md border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 space-y-1">
             {fce6Result.valid ? (
               <>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#57534E]">آدرس نهایی (Ctrl+G):</span>
-                  <span dir="ltr" className="font-mono text-xs font-extrabold text-[#1E3A5F] tabular-nums">
+                  <span className="text-[#57534E] dark:text-[#A8B3C5]">آدرس نهایی (Ctrl+G):</span>
+                  <span dir="ltr" className="font-mono text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
                     {fce6Result.finalAddressHex}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="text-[#57534E]">الگوهای جستجوی FCE6:</span>
-                  <span dir="ltr" className="font-mono font-bold text-[#14532D] tabular-nums">
+                  <span className="text-[#57534E] dark:text-[#A8B3C5]">الگوهای جستجوی FCE6:</span>
+                  <span dir="ltr" className="font-mono font-bold text-[#14532D] dark:text-[#6EE7B7] tabular-nums">
                     {fce6Result.searchPatterns.join(' · ')}
                   </span>
                 </div>
               </>
             ) : (
-              <p className="text-[11px] text-[#9A2E1A]">{fce6Result.formulaText}</p>
+              <p className="text-[11px] text-[#9A2E1A] dark:text-[#FCA5A5]">{fce6Result.formulaText}</p>
             )}
           </div>
 
@@ -549,7 +549,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               type="button"
               disabled={!fce6Result.valid || !selectedConfigId}
               onClick={() => handleApplyCalcToSelected('map')}
-              className="rounded-md border border-[#1E3A5F]/40 bg-[#F5F8FC] px-2.5 py-1.5 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#E5EFF9] disabled:opacity-40 cursor-pointer"
+              className="rounded-md border border-[#1E3A5F]/40 dark:border-[#7EB3F5]/45 bg-[#F5F8FC] dark:bg-[#152030] px-2.5 py-1.5 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E5EFF9] dark:hover:bg-[#1F314A] disabled:opacity-40 cursor-pointer"
             >
               ثبت روی شروع نقشه
             </button>
@@ -557,7 +557,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               type="button"
               disabled={!fce6Result.valid || !selectedConfigId}
               onClick={() => handleApplyCalcToSelected('axisX')}
-              className="rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#44403C] hover:bg-[#FAF9F6] disabled:opacity-40 cursor-pointer"
+              className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] disabled:opacity-40 cursor-pointer"
             >
               محور X
             </button>
@@ -565,7 +565,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
               type="button"
               disabled={!fce6Result.valid || !selectedConfigId}
               onClick={() => handleApplyCalcToSelected('axisY')}
-              className="rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#44403C] hover:bg-[#FAF9F6] disabled:opacity-40 cursor-pointer"
+              className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] disabled:opacity-40 cursor-pointer"
             >
               محور Y
             </button>
@@ -574,13 +574,13 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
       </div>
 
       {/* Interactive Editable DAMOS Map Table */}
-      <div className="rounded-lg border border-[#D8D2C5] bg-white overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] bg-[#FAF9F6] px-4 py-2.5">
+      <div className="rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold text-[#1E3A5F]">
+            <span className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
               جدول مشخصات فنی نقشه‌ها برای خروجی A2L (قابل ویرایش مستقیم)
             </span>
-            <span className="text-[11px] text-[#57534E] tabular-nums">
+            <span className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
               ({toPersianDigits(maps.length)} نقشه)
             </span>
           </div>
@@ -588,15 +588,15 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
             <button
               type="button"
               onClick={() => setShowA2lPreview((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-md border border-[#C8C1B4] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1A1816] hover:bg-[#F3F0E8] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-[#C8C1B4] dark:border-[#3B4A61] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F3F0E8] dark:hover:bg-[#232E3E] cursor-pointer"
             >
-              <Code2 className="h-3.5 w-3.5 text-[#1E3A5F]" />
+              <Code2 className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
               {showA2lPreview ? 'بستن پیش‌نمایش A2L' : 'پیش‌نمایش کد A2L'}
             </button>
             <button
               type="button"
               onClick={handleAddCustomMap}
-              className="inline-flex items-center gap-1 rounded-md border border-[#1E3A5F] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               افزودن نقشه سفارشی
@@ -607,7 +607,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-right text-[11px]">
             <thead>
-              <tr className="bg-[#1E3A5F] text-white">
+              <tr className="bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
                 <th className="px-2.5 py-2 font-bold">کد نقشه</th>
                 <th className="px-2.5 py-2 font-bold">آدرس هگز (Start)</th>
                 <th className="px-2.5 py-2 font-bold">ابعاد (C×R)</th>
@@ -627,12 +627,12 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                   <tr
                     key={m.id}
                     onClick={() => setSelectedConfigId(m.id)}
-                    className={`border-t border-[#E2DDD3] transition-colors ${
+                    className={`border-t border-[#E2DDD3] dark:border-[#263142] transition-colors ${
                       isSelected
-                        ? 'bg-[#EEF3F8]'
+                        ? 'bg-[#EEF3F8] dark:bg-[#172436]'
                         : idx % 2 === 1
-                          ? 'bg-[#FAF9F6]'
-                          : 'bg-white'
+                          ? 'bg-[#FAF9F6] dark:bg-[#0D1117]'
+                          : 'bg-white dark:bg-[#161D27]'
                     }`}
                   >
                     <td className="px-2.5 py-1.5">
@@ -641,9 +641,9 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         dir="ltr"
                         value={m.mapCode}
                         onChange={(e) => updateMapField(m.id, 'mapCode', e.target.value)}
-                        className="w-28 rounded border border-transparent bg-transparent px-1 py-0.5 font-mono text-[11px] font-bold text-[#1E3A5F] hover:border-[#D6D0C4] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                        className="w-28 rounded border border-transparent bg-transparent px-1 py-0.5 font-mono text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:border-[#D6D0C4] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
                       />
-                      <div dir="rtl" className="truncate max-w-[155px] text-[10px] text-[#57534E] text-right">
+                      <div dir="rtl" className="truncate max-w-[155px] text-[10px] text-[#57534E] dark:text-[#A8B3C5] text-right">
                         {m.nameFa}
                       </div>
                     </td>
@@ -656,8 +656,8 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         placeholder="0x1A9EE"
                         className={`w-24 rounded border px-1.5 py-1 font-mono text-[11px] font-bold focus:outline-none ${
                           m.addressVerified
-                            ? 'border-[#BBF7D0] bg-[#F2FBF5] text-[#14532D]'
-                            : 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
+                            ? 'border-[#BBF7D0] dark:border-[#1E4D36] bg-[#F2FBF5] dark:bg-[#161D27] text-[#14532D] dark:text-[#6EE7B7]'
+                            : 'border-[#FCD34D] dark:border-[#6B4F1A] bg-[#FFFBEB] dark:bg-[#2A2010] text-[#92400E] dark:text-[#FCD34D]'
                         }`}
                       />
                     </td>
@@ -669,7 +669,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                           max={64}
                           value={m.columns}
                           onChange={(e) => updateMapField(m.id, 'columns', Number(e.target.value) || 1)}
-                          className="w-11 rounded border border-[#D6D0C4] bg-white px-1 py-0.5 text-center text-[11px]"
+                          className="w-11 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1 py-0.5 text-center text-[11px]"
                         />
                         <span>×</span>
                         <input
@@ -678,7 +678,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                           max={64}
                           value={m.rows}
                           onChange={(e) => updateMapField(m.id, 'rows', Number(e.target.value) || 1)}
-                          className="w-11 rounded border border-[#D6D0C4] bg-white px-1 py-0.5 text-center text-[11px]"
+                          className="w-11 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1 py-0.5 text-center text-[11px]"
                         />
                       </div>
                     </td>
@@ -687,7 +687,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         dir="ltr"
                         value={m.dataOrg}
                         onChange={(e) => updateMapField(m.id, 'dataOrg', e.target.value as WinolsDataOrg)}
-                        className="rounded border border-[#D6D0C4] bg-white px-1.5 py-1 font-mono text-[11px]"
+                        className="rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1.5 py-1 font-mono text-[11px]"
                       >
                         <option value="8bit">8-bit</option>
                         <option value="16bit">16-bit</option>
@@ -709,7 +709,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         dir="ltr"
                         value={m.factor}
                         onChange={(e) => updateMapField(m.id, 'factor', Number(e.target.value) || 1)}
-                        className="w-24 rounded border border-[#D6D0C4] bg-white px-1.5 py-1 font-mono text-[11px]"
+                        className="w-24 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1.5 py-1 font-mono text-[11px]"
                       />
                     </td>
                     <td className="px-2 py-1.5">
@@ -719,7 +719,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         dir="ltr"
                         value={m.offset}
                         onChange={(e) => updateMapField(m.id, 'offset', Number(e.target.value) || 0)}
-                        className="w-18 rounded border border-[#D6D0C4] bg-white px-1.5 py-1 font-mono text-[11px]"
+                        className="w-18 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1.5 py-1 font-mono text-[11px]"
                       />
                     </td>
                     <td className="px-2 py-1.5">
@@ -730,7 +730,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         value={m.axisX?.addressHex || ''}
                         onChange={(e) => updateAxisHex(m.id, 'axisX', e.target.value)}
                         placeholder="0x14FDA"
-                        className="w-20 rounded border border-[#D6D0C4] bg-white px-1.5 py-1 font-mono text-[11px] disabled:bg-[#F3F0E8] disabled:text-[#A8A29E]"
+                        className="w-20 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1.5 py-1 font-mono text-[11px] disabled:bg-[#F3F0E8] disabled:text-[#A8A29E]"
                       />
                     </td>
                     <td className="px-2 py-1.5">
@@ -741,7 +741,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                         value={m.axisY?.addressHex || ''}
                         onChange={(e) => updateAxisHex(m.id, 'axisY', e.target.value)}
                         placeholder="0x14078"
-                        className="w-20 rounded border border-[#D6D0C4] bg-white px-1.5 py-1 font-mono text-[11px] disabled:bg-[#F3F0E8] disabled:text-[#A8A29E]"
+                        className="w-20 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-1.5 py-1 font-mono text-[11px] disabled:bg-[#F3F0E8] disabled:text-[#A8A29E]"
                       />
                     </td>
                     <td className="px-2 py-1.5 text-center">
@@ -752,7 +752,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
                           handleRemoveMap(m.id);
                         }}
                         aria-label={`حذف ${m.mapCode}`}
-                        className="p-1 text-[#78716C] hover:text-[#9A2E1A] cursor-pointer"
+                        className="p-1 text-[#78716C] dark:text-[#8E9BB0] hover:text-[#9A2E1A] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -767,7 +767,7 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
 
       {/* Collapsible Live ASAP2 (.a2l) Code Preview */}
       {showA2lPreview && (
-        <div className="rounded-lg border border-[#D8D2C5] bg-[#1A1D21] text-[#E6EDF3] overflow-hidden">
+        <div className="rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-[#1A1D21] text-[#E6EDF3] overflow-hidden">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[11px]">
             <span dir="ltr" className="font-mono font-bold text-[#93C5FD]">
               {a2lPreviewBuild.fileName} (ASAP2_VERSION 1 51)
@@ -792,29 +792,29 @@ export const WinolsDamosBuilderPanel: React.FC<WinolsDamosBuilderPanelProps> = (
 
       {/* WinOLS 2.24 Import Instructions & Safety Warnings */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-lg border border-[#D8D2C5] bg-white p-3.5 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1E3A5F]">
+        <div className="lg:col-span-7 rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-3.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
             <Info className="h-4 w-4" />
             راهنمای ۴ مرحله‌ای ایمپورت در WinOLS 2.24 و خروجی گرفتن .kp
           </div>
-          <ol className="list-decimal pr-4 space-y-1 text-[11.5px] leading-5 text-[#292524]">
+          <ol className="list-decimal pr-4 space-y-1 text-[11.5px] leading-5 text-[#292524] dark:text-[#DCE3EE]">
             <li>
               دامپ اورجینال (<span dir="ltr" className="font-mono">.bin</span>) را در WinOLS 2.24 باز کنید (در بردهای فلش‌دار <span dir="ltr" className="font-mono">Line Swapping = Yes</span>؛ در بردهای No-Flash مبنای <span dir="ltr" className="font-mono">0x68000</span> بدون Line Swapping).
             </li>
             <li>
-              از منوی بالا مسیر <strong dir="ltr" className="font-mono text-[#1E3A5F]">Project → Ex- &amp; Import → Import DAMOS / A2L</strong> را انتخاب و فایل <span dir="ltr" className="font-mono">.a2l</span> دانلودشده را وارد کنید.
+              از منوی بالا مسیر <strong dir="ltr" className="font-mono text-[#1E3A5F] dark:text-[#7EB3F5]">Project → Ex- &amp; Import → Import DAMOS / A2L</strong> را انتخاب و فایل <span dir="ltr" className="font-mono">.a2l</span> دانلودشده را وارد کنید.
             </li>
             <li>
               آدرس‌ها، فاکتورها و محورها به‌صورت خودکار در پنجره <strong>My Maps</strong> چیده می‌شوند.
             </li>
             <li>
-              برای ذخیره به فرمت اختصاصی Map Pack (<span dir="ltr" className="font-mono">.kp</span>)، در خود WinOLS 2.24 مسیر <strong dir="ltr" className="font-mono text-[#1E3A5F]">Project → Ex- &amp; Import → Export Map Pack</strong> را اجرا کنید.
+              برای ذخیره به فرمت اختصاصی Map Pack (<span dir="ltr" className="font-mono">.kp</span>)، در خود WinOLS 2.24 مسیر <strong dir="ltr" className="font-mono text-[#1E3A5F] dark:text-[#7EB3F5]">Project → Ex- &amp; Import → Export Map Pack</strong> را اجرا کنید.
             </li>
           </ol>
         </div>
 
-        <div className="lg:col-span-5 rounded-lg border border-[#E8C5B8] bg-[#FFF8F6] p-3.5 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A3412]">
+        <div className="lg:col-span-5 rounded-lg border border-[#E8C5B8] bg-[#FFF8F6] dark:bg-[#161D27] p-3.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A3412] dark:text-[#FCA5A5]">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             هشدارهای ممیزی داموس و چک‌سام
           </div>

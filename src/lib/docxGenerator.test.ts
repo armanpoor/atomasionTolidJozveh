@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
-import { DEFAULT_DOCX_CONFIG, ParsedBook } from './bookTypes.ts';
+import { DEFAULT_DOCX_CONFIG, type ParsedBook } from './bookTypes.ts';
 import { generateDocxUint8Array } from './docxGenerator.ts';
 
 function buildFixtureBook(): ParsedBook {

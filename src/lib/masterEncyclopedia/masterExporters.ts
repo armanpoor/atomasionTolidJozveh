@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
   MasterChapterRow,
   MasterKnowledgeUnitRow,
@@ -6,13 +8,27 @@ import type {
 import {
   STRICT_NULL_DISPLAY_FA,
   formatStrictNullableField,
+  getAutomotiveDomainDefinition,
   normalizeRemapMapRecord,
 } from './automotiveDomainEngine.ts';
 import type { StrictCalibrationMapSpec } from './ecuBinaryAnalyzer.ts';
 import { stripBase64ImagesFromMarkdown } from './multimodalExtractors.ts';
-import { parseMarkdownDocument } from '../formatParsers.ts';
+import { parseMarkdownDocument, toPersianDigits } from '../formatParsers.ts';
 import { generateDocxUint8Array } from '../docxGenerator.ts';
-import { DEFAULT_DOCX_CONFIG } from '../bookTypes.ts';
+import {
+  DEFAULT_DOCX_CONFIG,
+  type ChapterNode,
+  type CheatSheetEntry,
+  type ContentBlock,
+  type EmbeddedImageBlock,
+  type FigureBlock,
+  type ParsedBook,
+  type SectionNode,
+  type TableBlock,
+  type TableIndexEntry,
+  type VolumeNode,
+} from '../bookTypes.ts';
+import { enrichBookPedagogyForDocx } from './docxPedagogyEnricher.ts';
 
 // Unicode Left-to-Right Isolate (LRI) and Pop Directional Isolate (PDI)
 export const UNICODE_LRI = '\u2066';
@@ -47,6 +63,868 @@ export function applyMarkdownBidiIsolates(markdown: string): string {
   }
 
   return out.join('\n');
+}
+
+export function buildSafeVolumeDocxFileName(volume: {
+  volumeNumber: number;
+  title: string;
+}): string {
+  const padded = String(Math.max(1, volume.volumeNumber || 1)).padStart(2, '0');
+  const strippedTitle = String(volume.title || '')
+    .replace(/^(?:جلد|مجلد)\s*[۰-۹0-9]+\s*[:：\-—]?\s*/i, '')
+    .trim();
+  const slug = strippedTitle
+    .replace(/[^\u0600-\u06FFA-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+  return slug ? `جلد_${padded}_${slug}.docx` : `جلد_${padded}_مرجع_تخصصی_خودرو.docx`;
+}
+
+export interface LocalAssetImagePayload {
+  dataUrl: string;
+  mimeType: 'image/png' | 'image/jpeg';
+  widthPx?: number;
+  heightPx?: number;
+}
+
+export type LocalAssetLoader = (assetSrc: string) => LocalAssetImagePayload | null;
+
+function readImageDimensions(
+  bytes: Buffer,
+  mimeType: 'image/png' | 'image/jpeg'
+): { widthPx?: number; heightPx?: number } {
+  try {
+    if (
+      mimeType === 'image/png' &&
+      bytes.length >= 24 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
+      return {
+        widthPx: bytes.readUInt32BE(16),
+        heightPx: bytes.readUInt32BE(20),
+      };
+    }
+    if (mimeType === 'image/jpeg' && bytes.length >= 16 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 9 < bytes.length) {
+        if (bytes[offset] !== 0xff) {
+          offset += 1;
+          continue;
+        }
+        const marker = bytes[offset + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          return {
+            heightPx: bytes.readUInt16BE(offset + 5),
+            widthPx: bytes.readUInt16BE(offset + 7),
+          };
+        }
+        if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+          offset += 2;
+        } else {
+          const segLen = bytes.readUInt16BE(offset + 2);
+          if (segLen < 2) break;
+          offset += 2 + segLen;
+        }
+      }
+    }
+  } catch {
+    // ignore malformed header
+  }
+  return {};
+}
+
+export function loadPublicImageAsDataUrl(assetSrc: string): LocalAssetImagePayload | null {
+  try {
+    if (!assetSrc || typeof assetSrc !== 'string') return null;
+    const cleanRel = assetSrc.replace(/^\/+/, '');
+    const publicRoot = path.resolve(process.cwd(), 'public');
+    const resolved = path.resolve(publicRoot, cleanRel);
+    if (!resolved.startsWith(publicRoot + path.sep)) return null;
+    if (!fs.existsSync(resolved)) return null;
+    const lower = resolved.toLowerCase();
+    const mimeType: 'image/png' | 'image/jpeg' | null = lower.endsWith('.png')
+      ? 'image/png'
+      : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+        ? 'image/jpeg'
+        : null;
+    if (!mimeType) return null;
+    const bytes = fs.readFileSync(resolved);
+    if (!bytes || bytes.length === 0) return null;
+    const dims = readImageDimensions(bytes, mimeType);
+    return {
+      dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}`,
+      mimeType,
+      ...dims,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface ChapterStructureAuditItem {
+  id: string;
+  orderIndex: number;
+  pedagogicalRank: number;
+  title: string;
+  shortSummary: string | null;
+  unitsCount: number;
+  wordCount: number;
+  estimatedPages: number;
+  hasRichVisuals: boolean;
+  isOutlineOnly: boolean;
+}
+
+export interface VolumeStructureAuditItem {
+  id: string;
+  volumeNumber: number;
+  title: string;
+  automotiveDomain: string;
+  domainLabelFa: string;
+  status: string;
+  docxFileName: string;
+  chaptersCount: number;
+  populatedChaptersCount: number;
+  outlineOnlyChaptersCount: number;
+  unitsCount: number;
+  wordCount: number;
+  estimatedPages: number;
+  imagesCount: number;
+  visualPayloadsCount: number;
+  warningsFa: string[];
+  chapters: ChapterStructureAuditItem[];
+}
+
+export interface EncyclopediaStructureAuditReport {
+  generatedAt: string;
+  totalVolumes: number;
+  totalChapters: number;
+  populatedChapters: number;
+  outlineOnlyChapters: number;
+  totalUnits: number;
+  totalWords: number;
+  totalEstimatedPages: number;
+  totalImages: number;
+  totalVisualPayloads: number;
+  missingVolumeNumbers: number[];
+  volumes: VolumeStructureAuditItem[];
+}
+
+export function auditAllEncyclopediaVolumesStructure(params: {
+  volumes: MasterVolumeRow[];
+  chapters: MasterChapterRow[];
+  units: MasterKnowledgeUnitRow[];
+}): EncyclopediaStructureAuditReport {
+  const sortedVolumes = [...params.volumes].sort((a, b) => a.volumeNumber - b.volumeNumber);
+  const activeUnits = params.units.filter(
+    (u) => u.lifecycleStatus === 'active' && u.verificationStatus !== 'rejected'
+  );
+
+  const volumeNumbers = new Set(sortedVolumes.map((v) => v.volumeNumber));
+  const missingVolumeNumbers: number[] = [];
+  if (sortedVolumes.length > 0) {
+    const maxNum = Math.max(...sortedVolumes.map((v) => v.volumeNumber));
+    for (let n = 1; n <= maxNum; n++) {
+      if (!volumeNumbers.has(n)) missingVolumeNumbers.push(n);
+    }
+  }
+
+  let totalChapters = 0;
+  let populatedChapters = 0;
+  let outlineOnlyChapters = 0;
+  let totalUnits = 0;
+  let totalWords = 0;
+  let totalEstimatedPages = 0;
+  let totalImages = 0;
+  let totalVisualPayloads = 0;
+
+  const volumesAudit: VolumeStructureAuditItem[] = sortedVolumes.map((vol) => {
+    const volChapters = params.chapters
+      .filter((c) => c.volumeId === vol.id)
+      .sort((a, b) => a.pedagogicalRank - b.pedagogicalRank || a.orderIndex - b.orderIndex);
+
+    let volWords = 0;
+    let volUnitsCount = 0;
+    let volPopulated = 0;
+    let volOutlineOnly = 0;
+    let volImages = 0;
+    let volVisualPayloads = 0;
+
+    const chapterItems: ChapterStructureAuditItem[] = volChapters.map((ch) => {
+      const chUnits = activeUnits.filter((u) => u.chapterId === ch.id);
+      const chWords = chUnits.reduce((sum, u) => {
+        const w =
+          u.wordCount ||
+          u.cleanText
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean).length;
+        return sum + w;
+      }, 0);
+
+      let chVisualCount = 0;
+      for (const u of chUnits) {
+        const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+        if (Array.isArray(meta.figureAssets)) {
+          volImages += meta.figureAssets.length;
+          chVisualCount += meta.figureAssets.length;
+        }
+        if (Array.isArray(meta.calibrationComparisons)) {
+          volImages += meta.calibrationComparisons.length * 2;
+          chVisualCount += meta.calibrationComparisons.length;
+        }
+        if (Array.isArray(meta.visualPayloads)) {
+          volVisualPayloads += meta.visualPayloads.length;
+          chVisualCount += meta.visualPayloads.length;
+        }
+      }
+
+      const effectiveWords = Math.max(ch.wordCount || 0, chWords);
+      const isOutlineOnly = chUnits.length === 0;
+      if (isOutlineOnly) volOutlineOnly += 1;
+      else volPopulated += 1;
+
+      volWords += effectiveWords;
+      volUnitsCount += chUnits.length;
+
+      const estPages = isOutlineOnly
+        ? 1
+        : Math.max(1, Math.round(effectiveWords / 250) + (chVisualCount > 0 ? Math.ceil(chVisualCount * 0.5) : 0));
+
+      return {
+        id: ch.id,
+        orderIndex: ch.orderIndex,
+        pedagogicalRank: ch.pedagogicalRank,
+        title: ch.title,
+        shortSummary: ch.shortSummary,
+        unitsCount: chUnits.length,
+        wordCount: effectiveWords,
+        estimatedPages: estPages,
+        hasRichVisuals: chVisualCount > 0,
+        isOutlineOnly,
+      };
+    });
+
+    const effectiveVolWords = Math.max(vol.wordCount || 0, volWords);
+    const estVolPages = Math.max(
+      chapterItems.length > 0 ? chapterItems.length : 1,
+      Math.round(effectiveVolWords / 250) + Math.ceil(volImages * 0.4)
+    );
+
+    const warningsFa: string[] = [];
+    if (volChapters.length === 0) {
+      warningsFa.push('این جلد هنوز فصل تعریف‌شده ندارد.');
+    } else if (volPopulated === 0) {
+      warningsFa.push(`تمامی ${volChapters.length} فصل این جلد در مرحله سرفصل پایه (آماده مشارکت تیم) هستند.`);
+    } else if (volOutlineOnly > 0) {
+      warningsFa.push(`${volOutlineOnly} فصل از ${volChapters.length} فصل هنوز فاقد بند متنی است و در نسخه Word به صورت کارت سرفصل ثبت می‌شود.`);
+    }
+
+    totalChapters += volChapters.length;
+    populatedChapters += volPopulated;
+    outlineOnlyChapters += volOutlineOnly;
+    totalUnits += volUnitsCount;
+    totalWords += effectiveVolWords;
+    totalEstimatedPages += estVolPages;
+    totalImages += volImages;
+    totalVisualPayloads += volVisualPayloads;
+
+    const domainDef = getAutomotiveDomainDefinition(vol.automotiveDomain as never);
+
+    return {
+      id: vol.id,
+      volumeNumber: vol.volumeNumber,
+      title: vol.title,
+      automotiveDomain: vol.automotiveDomain,
+      domainLabelFa: domainDef?.titleFa || vol.automotiveDomain,
+      status: vol.status,
+      docxFileName: buildSafeVolumeDocxFileName(vol),
+      chaptersCount: volChapters.length,
+      populatedChaptersCount: volPopulated,
+      outlineOnlyChaptersCount: volOutlineOnly,
+      unitsCount: volUnitsCount,
+      wordCount: effectiveVolWords,
+      estimatedPages: estVolPages,
+      imagesCount: volImages,
+      visualPayloadsCount: volVisualPayloads,
+      warningsFa,
+      chapters: chapterItems,
+    };
+  });
+
+  return {
+    generatedAt: new Date().toISOString(),
+    totalVolumes: sortedVolumes.length,
+    totalChapters,
+    populatedChapters,
+    outlineOnlyChapters,
+    totalUnits,
+    totalWords,
+    totalEstimatedPages,
+    totalImages,
+    totalVisualPayloads,
+    missingVolumeNumbers,
+    volumes: volumesAudit,
+  };
+}
+
+function demoteInternalH1Headings(markdown: string): string {
+  const lines = markdown.split(/\r?\n/);
+  let inFence = false;
+  return lines
+    .map((line) => {
+      if (line.trim().startsWith('```')) {
+        inFence = !inFence;
+        return line;
+      }
+      if (inFence) return line;
+      if (/^#\s+/.test(line)) {
+        return `#${line}`;
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+function buildVisualPayloadDocxBlocks(
+  payload: Record<string, unknown>,
+  seqPrefix: string
+): ContentBlock[] {
+  const blocks: ContentBlock[] = [];
+  const rendererType = String(payload.rendererType || '');
+  const data = (payload.data || {}) as Record<string, unknown>;
+
+  if (rendererType === 'native-spec-table') {
+    const titleFa = String(data.titleFa || 'جدول مشخصات مهندسی');
+    const disclaimerFa = typeof data.disclaimerFa === 'string' ? data.disclaimerFa : '';
+    const columns = Array.isArray(data.columns) && data.columns.length > 0
+      ? data.columns.map(String)
+      : ['پارامتر کالیبراسیون', 'مقدار فابریک (Stock)', 'مقدار ریمپ (Tuned)', 'واحد / دلتا', 'نکات ایمنی'];
+    const rawRows = Array.isArray(data.rows) ? (data.rows as Array<Record<string, unknown>>) : [];
+    if (rawRows.length > 0) {
+      const tableRows = rawRows.map((r) => {
+        const c0 = String(r.parameterFa ?? '—');
+        const c1 = String(r.stockValue ?? '—');
+        const c2 = String(r.tunedValue ?? '—');
+        const c3 = r.delta !== undefined ? String(r.delta) : String(r.unit ?? '—');
+        const c4 = String(r.safetyNoteFa ?? r.notesFa ?? '—');
+        const full = [c0, c1, c2, c3, c4];
+        return full.slice(0, columns.length);
+      });
+      blocks.push({
+        type: 'table',
+        id: `${seqPrefix}_spec_tbl`,
+        caption: titleFa,
+        headers: columns,
+        rows: tableRows,
+      });
+    }
+    if (disclaimerFa) {
+      blocks.push({
+        type: 'callout',
+        id: `${seqPrefix}_spec_warn`,
+        variant: 'warning',
+        title: 'نکته ایمنی جدول مرجع',
+        paragraphs: [disclaimerFa],
+      });
+    }
+  } else if (rendererType === 'native-winols') {
+    const mapCode = String(data.mapCode || 'WinOLS Map');
+    const hexAddress = String(data.hexAddress || STRICT_NULL_DISPLAY_FA);
+    const factorOffset = String(data.factorOffset || '—');
+    const unit = String(data.unit || '—');
+    const ecuPlatform = String(data.ecuPlatform || '—');
+    const disclaimerFa = String(data.safetyDisclaimerFa || '');
+    const rpmAxis = Array.isArray(data.rpmAxis) ? data.rpmAxis.map(String) : [];
+    const loadAxis = Array.isArray(data.loadAxis) ? data.loadAxis.map(String) : [];
+    const tunedMatrix = Array.isArray(data.tunedMatrix) ? (data.tunedMatrix as unknown[][]) : [];
+
+    blocks.push({
+      type: 'callout',
+      id: `${seqPrefix}_winols_meta`,
+      variant: 'engineering',
+      title: `جدول WinOLS: ${mapCode}`,
+      paragraphs: [
+        `**پلتفرم ECU:** ${ecuPlatform} · **آدرس هگز:** ${hexAddress}`,
+        `**ضریب و آفست:** ${factorOffset} · **واحد:** ${unit}`,
+        ...(disclaimerFa ? [`**هشدار ایمنی:** ${disclaimerFa}`] : []),
+      ],
+    });
+
+    if (rpmAxis.length > 0 && tunedMatrix.length > 0) {
+      const headers = ['بار / RPM', ...rpmAxis.slice(0, 10)];
+      const rows = tunedMatrix.slice(0, 10).map((rowArr, idx) => [
+        loadAxis[idx] ?? `ردیف ${idx + 1}`,
+        ...(Array.isArray(rowArr) ? rowArr.slice(0, headers.length - 1).map((v) => String(v ?? '—')) : []),
+      ]);
+      blocks.push({
+        type: 'table',
+        id: `${seqPrefix}_winols_grid`,
+        caption: `ماتریس کالیبراسیون ${mapCode} (${unit})`,
+        headers,
+        rows,
+      });
+    }
+  } else if (rendererType === 'native-dyno') {
+    const stageLabel = String(data.stageLabel || 'منحنی داینو');
+    const vehicleModel = String(data.vehicleModel || '');
+    const ecuModel = String(data.ecuModel || '');
+    const peakStockHp = data.peakStockHp ?? '—';
+    const peakTunedHp = data.peakTunedHp ?? '—';
+    const peakStockTq = data.peakStockTorqueNm ?? '—';
+    const peakTunedTq = data.peakTunedTorqueNm ?? '—';
+    const points = Array.isArray(data.points) ? (data.points as Array<Record<string, unknown>>) : [];
+
+    blocks.push({
+      type: 'callout',
+      id: `${seqPrefix}_dyno_sum`,
+      variant: 'engineering',
+      title: `گزارش تست داینو: ${stageLabel}`,
+      paragraphs: [
+        `**خودرو / ECU:** ${[vehicleModel, ecuModel].filter(Boolean).join(' · ') || 'ثبت‌نشده'}`,
+        `**حداکثر توان:** ${peakStockHp} HP (فابریک) ← **${peakTunedHp} HP** (تیون‌شده)`,
+        `**حداکثر گشتاور:** ${peakStockTq} Nm (فابریک) ← **${peakTunedTq} Nm** (تیون‌شده)`,
+      ],
+    });
+
+    if (points.length > 0) {
+      blocks.push({
+        type: 'table',
+        id: `${seqPrefix}_dyno_pts`,
+        caption: `داده نقاط منحنی داینو — ${stageLabel}`,
+        headers: ['دور موتور (RPM)', 'توان فابریک (HP)', 'توان تیون (HP)', 'گشتاور فابریک (Nm)', 'گشتاور تیون (Nm)', 'AFR تیون'],
+        rows: points.slice(0, 14).map((pt) => [
+          String(pt.rpm ?? '—'),
+          String(pt.stockHp ?? '—'),
+          String(pt.tunedHp ?? '—'),
+          String(pt.stockTorqueNm ?? '—'),
+          String(pt.tunedTorqueNm ?? '—'),
+          String(pt.tunedAfr ?? '—'),
+        ]),
+      });
+    }
+  } else if (rendererType === 'native-mermaid' || rendererType === 'sanitized-svg') {
+    const titleFa = String(data.titleFa || data.title || 'نمودار فرآیند مهندسی');
+    const descriptionFa = typeof data.descriptionFa === 'string' ? data.descriptionFa : '';
+    const mermaidCode = typeof data.mermaidCode === 'string' ? data.mermaidCode : '';
+    const nodeLabels: string[] = [];
+    if (mermaidCode) {
+      const rx = /\["([^"]+)"\]/g;
+      let m: RegExpExecArray | null;
+      while ((m = rx.exec(mermaidCode)) !== null) {
+        const clean = m[1].replace(/<br\s*\/?>/gi, ' — ').trim();
+        if (clean) nodeLabels.push(`• ${clean}`);
+      }
+    }
+    blocks.push({
+      type: 'callout',
+      id: `${seqPrefix}_diag`,
+      variant: 'project',
+      title: `دیاگرام و فلوچارت: ${titleFa}`,
+      paragraphs: [
+        ...(descriptionFa ? [descriptionFa] : []),
+        ...(nodeLabels.length > 0 ? nodeLabels.slice(0, 12) : ['گراف فنی این بخش در نسخه تعاملی وب به صورت وکتور با کیفیت بالا قابل مشاهده است.']),
+      ],
+    });
+  }
+
+  return blocks;
+}
+
+export function buildParsedBookForEncyclopedia(params: {
+  volumes: MasterVolumeRow[];
+  chapters: MasterChapterRow[];
+  units: MasterKnowledgeUnitRow[];
+  volumeId?: string;
+  assetLoader?: LocalAssetLoader;
+}): ParsedBook {
+  const targetVolumes = (params.volumeId
+    ? params.volumes.filter((v) => v.id === params.volumeId)
+    : params.volumes.filter((v) => v.status === 'published')
+  ).sort((a, b) => a.volumeNumber - b.volumeNumber);
+
+  const activeVerified = params.units.filter(
+    (u) => u.lifecycleStatus === 'active' && u.verificationStatus !== 'rejected'
+  );
+  const loadAsset: LocalAssetLoader = params.assetLoader ?? loadPublicImageAsDataUrl;
+
+  const isSingleVolume = Boolean(params.volumeId && targetVolumes.length === 1);
+  const singleVol = isSingleVolume ? targetVolumes[0] : null;
+  const bookTitle = singleVol ? singleVol.title : 'دایرةالمعارف مرجع جامع مهندسی و عیب‌یابی خودرو';
+  const domainLabel = singleVol
+    ? getAutomotiveDomainDefinition(singleVol.automotiveDomain as never)?.titleFa || ''
+    : '';
+  const bookSubtitle = singleVol
+    ? `${domainLabel ? `${domainLabel} · ` : ''}نسخه صفحه‌آرایی‌شده مهندسی (راست‌چین کامل با ایزولاسیون BiDi داده‌های فنی)`
+    : 'مجموعه جامع مراجع مهندسی، عیب‌یابی، سخت‌افزار ECU و کالیبراسیون WinOLS';
+
+  const volumesNodes: VolumeNode[] = [];
+  const chaptersNodes: ChapterNode[] = [];
+  const tableIndex: TableIndexEntry[] = [];
+  const cheatSheets: CheatSheetEntry[] = [];
+  const glossaryEntries: Array<{ term: string; definition: string; chapters: number[] }> = [];
+  const sourceFileSet = new Set<string>();
+  let totalWords = 0;
+  let globalChapterCounter = 0;
+  let imgSeq = 0;
+
+  for (const vol of targetVolumes) {
+    volumesNodes.push({
+      id: vol.id,
+      index: vol.volumeNumber,
+      title: vol.title,
+      subtitle: vol.description || undefined,
+    });
+
+    const volChapters = params.chapters
+      .filter((c) => c.volumeId === vol.id)
+      .sort((a, b) => a.pedagogicalRank - b.pedagogicalRank || a.orderIndex - b.orderIndex);
+
+    for (const ch of volChapters) {
+      globalChapterCounter += 1;
+      const chUnits = activeVerified
+        .filter((u) => u.chapterId === ch.id)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+      const introBlocks: ContentBlock[] = [];
+      const sections: SectionNode[] = [];
+      const contributorSet = new Set<string>();
+      const chSourceSet = new Set<string>();
+      let chWordCount = 0;
+
+      if (ch.shortSummary?.trim()) {
+        introBlocks.push({
+          type: 'callout',
+          id: `ch_summary_${ch.id}`,
+          variant: 'concept',
+          title: 'چکیده و هدف مهندسی فصل',
+          paragraphs: [ch.shortSummary.trim()],
+        });
+      }
+
+      if (chUnits.length === 0) {
+        introBlocks.push({
+          type: 'callout',
+          id: `ch_outline_${ch.id}`,
+          variant: 'project',
+          title: 'ساختار و وضعیت تکمیل فصل',
+          paragraphs: [
+            'سرفصل رسمی این فصل در کتاب مرجع تعریف شده و آماده دریافت مستندات فنی، جداول مهندسی و فایل‌های کالیبراسیون تیم است.',
+          ],
+        });
+      } else {
+        for (let uIdx = 0; uIdx < chUnits.length; uIdx++) {
+          const u = chUnits[uIdx];
+          const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+          const contributorName = String(
+            meta.contributorDisplayName || meta.contributorEmail || 'تیم مهندسی خودرو'
+          );
+          contributorSet.add(contributorName);
+          const srcName = String(meta.sourceFileName || '').trim();
+          if (srcName) {
+            chSourceSet.add(srcName);
+            sourceFileSet.add(srcName);
+          }
+
+          chWordCount +=
+            u.wordCount ||
+            u.cleanText
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean).length;
+
+          // 1. Embed local high-resolution technical figures cleanly (e.g. Vol 4 hardware photos & Vol 1–9 diagrams)
+          if (Array.isArray(meta.figureAssets)) {
+            for (const rawFig of meta.figureAssets as Array<Record<string, unknown>>) {
+              const src = String(rawFig.src || '');
+              const caption = String(rawFig.captionFa || rawFig.altFa || 'تصویر مرجع سخت‌افزار');
+              const connectionFa =
+                typeof rawFig.connectionFa === 'string' ? rawFig.connectionFa.trim() : '';
+              const inspectionGuideFa =
+                typeof rawFig.inspectionGuideFa === 'string' ? rawFig.inspectionGuideFa.trim() : '';
+              const loaded = loadAsset(src);
+              if (loaded) {
+                const imgBlock: EmbeddedImageBlock = {
+                  type: 'image',
+                  id: `fig_${ch.id}_${++imgSeq}`,
+                  dataUrl: loaded.dataUrl,
+                  mimeType: loaded.mimeType,
+                  caption,
+                  widthPx: loaded.widthPx,
+                  heightPx: loaded.heightPx,
+                };
+                const targetArr =
+                  sections.length > 0 ? sections[sections.length - 1].blocks : introBlocks;
+                targetArr.push(imgBlock);
+
+                if (connectionFa || inspectionGuideFa) {
+                  targetArr.push({
+                    type: 'callout',
+                    id: `fig_guide_${ch.id}_${imgSeq}`,
+                    variant: 'concept',
+                    title: 'راهنمای بررسی تصویر و پیوند با متن',
+                    paragraphs: [
+                      ...(connectionFa ? [connectionFa] : []),
+                      ...(inspectionGuideFa ? [`**چه چیزهایی را در تصویر ببینید:** ${inspectionGuideFa}`] : []),
+                    ],
+                  });
+                }
+              }
+            }
+          }
+
+          // 2. Parse Markdown content into structured Sections & Blocks
+          const { cleanMarkdown } = stripBase64ImagesFromMarkdown(u.cleanText);
+          const preparedUnitMd = `# سرمقاله\n\n${demoteInternalH1Headings(cleanMarkdown.trim())}`;
+          const parsedUnit = parseMarkdownDocument(preparedUnitMd, srcName || `${ch.id}.md`);
+
+          for (const parsedCh of parsedUnit.chapters) {
+            for (const b of parsedCh.introBlocks) {
+              if (sections.length > 0) {
+                sections[sections.length - 1].blocks.push(b);
+              } else {
+                introBlocks.push(b);
+              }
+            }
+            for (const sec of parsedCh.sections) {
+              sections.push({
+                ...sec,
+                id: `${u.id}_${sec.id}`,
+                numberLabel: sec.numberLabel || toPersianDigits(sections.length + 1),
+              });
+            }
+          }
+          for (const g of parsedUnit.glossary || []) {
+            glossaryEntries.push({
+              term: g.term,
+              definition: g.definition,
+              chapters: [globalChapterCounter],
+            });
+          }
+
+          // 3. Embed Valeo J34 (or other calibration) Before/After screenshot pairs!
+          if (Array.isArray(meta.calibrationComparisons)) {
+            for (const rawPair of meta.calibrationComparisons as Array<Record<string, unknown>>) {
+              const mapName = String(rawPair.mapName || 'جدول کالیبراسیون');
+              const dimensions = String(rawPair.dimensions || '');
+              const summaryFa = String(rawPair.summaryFa || '');
+              const safetyWarningFa =
+                typeof rawPair.safetyWarningFa === 'string' ? rawPair.safetyWarningFa : '';
+
+              const pairSectionBlocks: ContentBlock[] = [];
+              if (summaryFa || safetyWarningFa) {
+                pairSectionBlocks.push({
+                  type: 'callout',
+                  id: `pair_info_${ch.id}_${++imgSeq}`,
+                  variant: safetyWarningFa ? 'warning' : 'engineering',
+                  title: `تحلیل کالیبراسیون: ${mapName} (${dimensions})`,
+                  paragraphs: [
+                    ...(summaryFa ? [summaryFa] : []),
+                    ...(safetyWarningFa ? [`**هشدار:** ${safetyWarningFa}`] : []),
+                  ],
+                });
+              }
+
+              const beforeImg = loadAsset(String(rawPair.beforeImagePath || ''));
+              if (beforeImg) {
+                pairSectionBlocks.push({
+                  type: 'image',
+                  id: `pair_before_${ch.id}_${++imgSeq}`,
+                  dataUrl: beforeImg.dataUrl,
+                  mimeType: beforeImg.mimeType,
+                  caption: String(rawPair.beforeCaptionFa || `${mapName} — قبل از تغییر (ORI)`),
+                  widthPx: beforeImg.widthPx,
+                  heightPx: beforeImg.heightPx,
+                });
+              }
+              const afterImg = loadAsset(String(rawPair.afterImagePath || ''));
+              if (afterImg) {
+                pairSectionBlocks.push({
+                  type: 'image',
+                  id: `pair_after_${ch.id}_${++imgSeq}`,
+                  dataUrl: afterImg.dataUrl,
+                  mimeType: afterImg.mimeType,
+                  caption: String(rawPair.afterCaptionFa || `${mapName} — بعد از تغییر / Diff`),
+                  widthPx: afterImg.widthPx,
+                  heightPx: afterImg.heightPx,
+                });
+              }
+
+              if (pairSectionBlocks.length > 0) {
+                sections.push({
+                  id: `sec_pair_${u.id}_${imgSeq}`,
+                  numberLabel: toPersianDigits(sections.length + 1),
+                  title: `مقایسه تصویری ${mapName} (${dimensions})`,
+                  originalTitle: mapName,
+                  blocks: pairSectionBlocks,
+                });
+              }
+            }
+          }
+
+          // 4. Convert declarative A2UI Visual Payloads into crisp Word Tables & Callouts
+          if (Array.isArray(meta.visualPayloads)) {
+            for (let vIdx = 0; vIdx < meta.visualPayloads.length; vIdx++) {
+              const vp = meta.visualPayloads[vIdx] as Record<string, unknown>;
+              const vpBlocks = buildVisualPayloadDocxBlocks(vp, `${u.id}_vp${vIdx}`);
+              if (vpBlocks.length > 0) {
+                if (sections.length > 0) {
+                  sections[sections.length - 1].blocks.push(...vpBlocks);
+                } else {
+                  introBlocks.push(...vpBlocks);
+                }
+              }
+            }
+          }
+
+          // 4.5 Render grounded WEB_SEARCH technical figure placement guides
+          if (Array.isArray(meta.webFigures)) {
+            for (let wfIdx = 0; wfIdx < meta.webFigures.length; wfIdx++) {
+              const wf = meta.webFigures[wfIdx] as Record<string, unknown>;
+              const figBlock: FigureBlock = {
+                type: 'figure',
+                id: `webf_${u.id}_${wfIdx}`,
+                imageStrategy: 'WEB_SEARCH',
+                caption: String(wf.caption || 'تصویر مرجع تکمیلی'),
+                description: String(wf.description || ''),
+                searchQuery: typeof wf.searchQuery === 'string' ? wf.searchQuery : undefined,
+                sourceTitle: typeof wf.sourceTitle === 'string' ? wf.sourceTitle : undefined,
+                sourceUri: typeof wf.sourceUri === 'string' ? wf.sourceUri : undefined,
+              };
+              if (sections.length > 0) {
+                sections[sections.length - 1].blocks.push(figBlock);
+              } else {
+                introBlocks.push(figBlock);
+              }
+            }
+          }
+
+          // 5. Render Cross-References cleanly at end of chapter/unit
+          if (Array.isArray(meta.crossReferences) && meta.crossReferences.length > 0) {
+            const refLines = (meta.crossReferences as Array<Record<string, unknown>>).map((r) => {
+              const lbl = String(r.labelFa || r.targetLabelFa || r.targetTitleFa || r.targetVolumeId || '');
+              const reason = String(r.relationFa || r.reasonFa || r.descriptionFa || '');
+              return `↗ **${lbl}**${reason ? ` — ${reason}` : ''}`;
+            });
+            const xrefBox: ContentBlock = {
+              type: 'callout',
+              id: `xref_${u.id}`,
+              variant: 'revision',
+              title: 'ارجاعات متقابل دانشنامه‌ای',
+              paragraphs: refLines,
+            };
+            if (sections.length > 0) {
+              sections[sections.length - 1].blocks.push(xrefBox);
+            } else {
+              introBlocks.push(xrefBox);
+            }
+          }
+        }
+      }
+
+      totalWords += Math.max(ch.wordCount || 0, chWordCount);
+
+      const effectiveSourceLabel =
+        Array.from(chSourceSet).slice(0, 3).join('، ') || vol.title;
+
+      chaptersNodes.push({
+        id: ch.id,
+        chapterNumber: globalChapterCounter,
+        title: ch.title,
+        volumeIndex: vol.volumeNumber,
+        volumeTitle: vol.title,
+        meta: [
+          { label: 'جلد مرجع', value: vol.title },
+          {
+            label: 'حجم و وضعیت',
+            value:
+              chUnits.length > 0
+                ? `${toPersianDigits(chUnits.length)} واحد تأییدشده · حدود ${toPersianDigits(Math.max(ch.wordCount || 0, chWordCount))} کلمه`
+                : 'فصل ساختاریافته پایه (آماده تکمیل تیم)',
+          },
+          {
+            label: 'مؤلف و مشارکت‌کننده',
+            value:
+              Array.from(contributorSet).slice(0, 3).join('، ') ||
+              'حسین روستا (hossein.roosta.90@gmail.com)',
+          },
+          ...(chSourceSet.size > 0
+            ? [{ label: 'منبع فنی مبنا', value: Array.from(chSourceSet).slice(0, 4).join('، ') }]
+            : []),
+        ],
+        introBlocks,
+        sections,
+        sourceFileName: effectiveSourceLabel,
+      });
+    }
+  }
+
+  const allSourceNames = Array.from(sourceFileSet);
+  const displaySources =
+    allSourceNames.length > 0
+      ? allSourceNames.slice(0, 6)
+      : [singleVol ? singleVol.title : 'دایرةالمعارف مرجع خودرو'];
+
+  const rawBook: ParsedBook = {
+    title: bookTitle,
+    subtitle: bookSubtitle,
+    editionNote: `مجموعه ${toPersianDigits(totalWords)} کلمه · تهیه و تدوین در استودیو مرجع تخصصی خودرو`,
+    sourceFiles: displaySources,
+    volumes: volumesNodes,
+    chapters: chaptersNodes,
+    footnotes: [],
+    glossary: glossaryEntries.slice(0, 350),
+    tableIndex: [],
+    cheatSheets: [],
+    visualSuggestions: [],
+    sourceMapRows: [],
+  };
+
+  // Pedagogically enrich every populated chapter cleanly (Q&A, checklists, scenarios, tables, figure guides, readable breaks)
+  const enrichedBook = enrichBookPedagogyForDocx(rawBook);
+
+  // Recompute authoritative Table Index & Master Cheat Sheet after enrichment
+  for (const ch of enrichedBook.chapters) {
+    const allBlocks: ContentBlock[] = [
+      ...ch.introBlocks,
+      ...ch.sections.flatMap((s) => s.blocks),
+    ];
+    let chTableSeq = 0;
+    const chapterHighlights: string[] = [];
+    for (const blk of allBlocks) {
+      if (blk.type === 'table') {
+        chTableSeq += 1;
+        const tblNum = `${toPersianDigits(ch.chapterNumber)}-${toPersianDigits(chTableSeq)}`;
+        tableIndex.push({
+          tableNumber: tblNum,
+          caption: (blk as TableBlock).caption || `جدول ${tblNum}`,
+          chapterNumber: ch.chapterNumber,
+          chapterTitle: ch.title,
+          sectionTitle: ch.title,
+        });
+      } else if (blk.type === 'callout' && blk.variant === 'warning' && chapterHighlights.length < 2) {
+        const text = blk.paragraphs.join(' ').trim();
+        if (text) chapterHighlights.push(text.slice(0, 220));
+      }
+    }
+    if (chapterHighlights.length > 0) {
+      cheatSheets.push({
+        id: `cs_${ch.id}`,
+        chapterNumber: ch.chapterNumber,
+        chapterTitle: ch.title,
+        title: ch.title,
+        highlights: chapterHighlights,
+      });
+    }
+  }
+
+  return {
+    ...enrichedBook,
+    tableIndex,
+    cheatSheets,
+  };
 }
 
 export function compileEncyclopediaToMarkdown(params: {
@@ -114,29 +992,31 @@ export function compileEncyclopediaToMarkdown(params: {
 }
 
 /**
- * Compiles verified Master Encyclopedia volumes/chapters into a real RTL Persian `.docx`
- * whose LTR technical runs carry explicit `<w:rtl w:val="0"/>` via `enforceRtlOoxmlIntegrity`.
+ * Compiles verified Master Encyclopedia volumes/chapters directly into a polished RTL Persian `.docx`
+ * with embedded high-resolution figures, Valeo J34 before/after screenshots, RTL tables,
+ * architectural cover page, pre-rendered RTL Table of Contents, and `<w:rtl w:val="0"/>` BiDi runs.
  */
 export async function compileEncyclopediaToDocxBuffer(params: {
   volumes: MasterVolumeRow[];
   chapters: MasterChapterRow[];
   units: MasterKnowledgeUnitRow[];
   volumeId?: string;
+  assetLoader?: LocalAssetLoader;
 }): Promise<Uint8Array> {
-  const markdown = compileEncyclopediaToMarkdown(params);
-  const title =
-    params.volumeId && params.volumes.find((v) => v.id === params.volumeId)?.title
-      ? params.volumes.find((v) => v.id === params.volumeId)!.title
-      : 'دایرةالمعارف مرجع جامع مهندسی خودرو';
-
-  const parsed = parseMarkdownDocument(markdown, title);
-  parsed.title = title;
-  parsed.subtitle = 'نسخه مرجع چندجلدی · راست‌چین استاندارد با ایزولاسیون BiDi داده‌های فنی';
+  const parsed = buildParsedBookForEncyclopedia(params);
+  const isSingleVolume = Boolean(params.volumeId);
 
   return generateDocxUint8Array(parsed, {
     ...DEFAULT_DOCX_CONFIG,
     includeCoverPage: true,
     includeAutoToc: true,
+    includeVolumeDividers: !isSingleVolume,
+    includeChapterMetaCards: true,
+    includeVisualSuggestions: false,
+    includeMasterCheatSheet: parsed.cheatSheets.length > 0,
+    includeListOfTables: parsed.tableIndex.length > 0,
+    includeGlossary: parsed.glossary.length > 0,
+    includeFootnotesSection: parsed.footnotes.length > 0,
     includeHeadersAndFooters: true,
   });
 }

@@ -177,13 +177,64 @@ export function detectTnmMemoryArchitecture(
   ecuFamilies: string[] = []
 ): TnmMemoryArchitectureProfile {
   const joinedEcu = ecuFamilies.join(' ').toUpperCase();
-  const isSiemensNoFlash = /NO[-\s]?FLASH|CIZ|CIU|CGX|XUP|9B00/i.test(joinedEcu);
-  const isEf7Siemens = /CBAR|CBIR|CVR|EF7.*SIEMENS|SIEMENS.*EF7/i.test(joinedEcu);
+  const isSiemensVdo44Pin = /\b(5WP4\.?11|M29F400FB|C1|C2|C3|CI4|CI5|SIMK42|SIM2K-341)\b/i.test(joinedEcu);
+  const isSiemensConti48Pin = /\b(M29F400BB|CI6|CI7|CI8|CIO|CIP|CIR|CID|SIM2K-34VR|SIM2K-48VR|EMS3132|CR1|CR2|CR3|CEE|CBM\s*E4|C4E|CIX34|CIX48|CCX|CBR)\b/i.test(joinedEcu);
+  const isSiemensNoFlash = /NO[-\s]?FLASH|\b(CGD|S100|CIZ|CIU|CGX|CGS|XUP|9B00)\b/i.test(joinedEcu);
+  const isKesensSpc56 = /\b(LZNF|SPC56|SSAT|KESENS)\b/i.test(joinedEcu);
+  const isValeoJ34 = /\b(J34|J34P|9661960880|VALEO\s*J34)\b/i.test(joinedEcu);
+  const isPiroozS48 = /\b(S48|SAX500)\b/i.test(joinedEcu);
+  const isEf7Siemens = /CBAR|CBIR|CVR|EF7.*SIEMENS|SIEMENS.*EF7|\b(CIZ|CIU)\b/i.test(joinedEcu);
+
+  if (isKesensSpc56 && (byteLength === 0 || byteLength === 1024 * 1024 || byteLength === 1536 * 1024 || byteLength === 512 * 1024)) {
+    const ceil = byteLength > 0 ? byteLength - 1 : 0x17ffff;
+    return {
+      chipModel: 'STMicroelectronics/Freescale SPC56 32-bit MCU (Kesens LZNF / SSAT)',
+      architectureLabelFa:
+        'میکروکنترلر ۳۲ بیتی SPC56 طرح زیمنس چینی (Kesens LZNF / SSAT — هرگز دامپ زیمنس معمولی فلش نشود!)',
+      addressFloorHex: '0x00000',
+      addressCeilingHex: `0x${ceil.toString(16).toUpperCase()}`,
+      maxAddressNumeric: ceil,
+      recommendedWinOlsBaseOffsetHex: '0x00000',
+      typicalByteOrder: 'HiLo',
+      requiresWordAlignment16Bit: true,
+    };
+  }
+
+  if (isPiroozS48 && byteLength === 0) {
+    return {
+      chipModel: 'Sagem / Valeo CNG Architecture (S48 / SAX500 — Non-Siemens Protocol)',
+      architectureLabelFa:
+        'معماری ساژم/والئو (S48 پیروز شفق یا SAX500 تندر ۹۰ — زیمنس نیست؛ منحصراً با پروتکل ساژم برنامه‌ریزی شود)',
+      addressFloorHex: '0x00000',
+      addressCeilingHex: '0x3FFFF',
+      maxAddressNumeric: 0x3ffff,
+      recommendedWinOlsBaseOffsetHex: '0x08000',
+      typicalByteOrder: 'HiLo',
+      requiresWordAlignment16Bit: true,
+    };
+  }
 
   if (byteLength === 512 * 1024) {
+    if (isSiemensVdo44Pin) {
+      return {
+        chipModel: 'M29F400FB (44-pin PSOP External Flash — Siemens VDO 16-bit)',
+        architectureLabelFa:
+          'فلش خارجی ۴۴ پایه بزرگ M29F400FB (۵۱۲ کیلوبایت — زیمنس VDO نسل اول C1–C3 / CI4–CI5 / 5WP4.11 / SIMK42)',
+        addressFloorHex: '0x00000',
+        addressCeilingHex: '0x7FFFF',
+        maxAddressNumeric: 0x7ffff,
+        recommendedWinOlsBaseOffsetHex: '0x10000',
+        typicalByteOrder: 'LoHi',
+        requiresWordAlignment16Bit: true,
+      };
+    }
     return {
-      chipModel: 'AMD/Spansion AM29F400BB (512 KB External Flash)',
-      architectureLabelFa: 'فلش خارجی 29F400 (استاندارد ۵۱۲ کیلوبایت TNM — بوش ME7.4.4 / زیمنس S2000 / SIM2K)',
+      chipModel: isSiemensConti48Pin
+        ? 'M29F400BB (48-pin TSOP External Flash — Continental / Crouse Siemens)'
+        : 'AMD/Spansion AM29F400BB (512 KB External Flash)',
+      architectureLabelFa: isSiemensConti48Pin
+        ? 'فلش خارجی ۴۸ پایه ریز M29F400BB (۵۱۲ کیلوبایت — زیمنس کنتیننتال/کروز CI6–CI8 / SIM2K-34VR/48VR / CEE / CR1–CR3 / CCX)'
+        : 'فلش خارجی 29F400 (استاندارد ۵۱۲ کیلوبایت TNM — بوش ME7.4.4 / زیمنس S2000 / SIM2K)',
       addressFloorHex: '0x00000',
       addressCeilingHex: '0x7FFFF',
       maxAddressNumeric: 0x7ffff,
@@ -195,8 +246,16 @@ export function detectTnmMemoryArchitecture(
 
   if (byteLength === 832 * 1024 || byteLength === 851968) {
     return {
-      chipModel: 'STMicroelectronics ST10F273 / ST10F275 (832 KB Internal Flash)',
-      architectureLabelFa: 'میکروکنترلر ST10F273/275 (استاندارد ۸۳۲ کیلوبایت TNM — بوش ME7.4.5 / والئو J34P / زیمنس No-Flash)',
+      chipModel: isValeoJ34
+        ? 'STMicroelectronics ST10F273 / ST10F275 (832 KB Internal Flash — Valeo J34 / Calib 9661960880)'
+        : isSiemensNoFlash
+          ? 'Siemens Crouse No-Flash Internal MCU (CGD / CGE No-Flash / S100 — 9B00 Voltage Guard ≥12.5V)'
+          : 'STMicroelectronics ST10F273 / ST10F275 (832 KB Internal Flash)',
+      architectureLabelFa: isValeoJ34
+        ? 'میکروکنترلر ST10F273/275 (۸۳۲ کیلوبایت — والئو J34؛ توجه به باگ Pedal 1/2 و محورهای Spark در TNM ۱۴۰۴)'
+        : isSiemensNoFlash
+          ? 'معماری بدون فلش زیمنس کروز (CGD / CGE No-Flash / S100 — حساسیت شدید به افت ولتاژ زیر 12.5V و قفل 9B00)'
+          : 'میکروکنترلر ST10F273/275 (استاندارد ۸۳۲ کیلوبایت TNM — بوش ME7.4.5 / والئو J34P / زیمنس No-Flash)',
       addressFloorHex: '0x00000',
       addressCeilingHex: '0xCFFFF',
       maxAddressNumeric: 0xcffff,
@@ -223,7 +282,7 @@ export function detectTnmMemoryArchitecture(
     const ceil = Math.max(0xfffff, byteLength - 1);
     return {
       chipModel: 'Infineon TriCore TC1762 / TC1766 / TC1797 (Internal Program + Data Flash)',
-      architectureLabelFa: 'میکروکنترلر ۳۲ بیتی Infineon TriCore (بوش ME17.9.71 / MED17 / EDC17)',
+      architectureLabelFa: 'میکروکنترلر ۳۲ بیتی Infineon TriCore (بوش ME17.9.71 / MED17 / EDC17 / EZU / EasyU)',
       addressFloorHex: '0x000000',
       addressCeilingHex: `0x${ceil.toString(16).toUpperCase()}`,
       maxAddressNumeric: ceil,
@@ -235,7 +294,17 @@ export function detectTnmMemoryArchitecture(
 
   const fallbackCeil = byteLength > 0 ? byteLength - 1 : 0x7fffff;
   return {
-    chipModel: byteLength > 0 ? `Custom Dump (${byteLength} bytes)` : 'نامشخص / بدون دامپ باینری',
+    chipModel: isSiemensNoFlash
+      ? 'Siemens Crouse No-Flash Internal MCU (CGD / CGE No-Flash / S100)'
+      : isSiemensVdo44Pin
+        ? 'M29F400FB (44-pin PSOP — Siemens VDO)'
+        : isSiemensConti48Pin
+          ? 'M29F400BB (48-pin TSOP — Continental / Crouse)'
+          : isValeoJ34
+            ? 'ST10F273/275 (Valeo J34)'
+            : byteLength > 0
+              ? `Custom Dump (${byteLength} bytes)`
+              : 'نامشخص / بدون دامپ باینری',
     architectureLabelFa:
       byteLength > 0
         ? `دامپ باینری غیراستاندارد (${Math.round(byteLength / 1024)} کیلوبایت — نیازمند بررسی آدرس پایه در WinOLS 2.24)`
@@ -243,7 +312,7 @@ export function detectTnmMemoryArchitecture(
     addressFloorHex: '0x00000',
     addressCeilingHex: `0x${fallbackCeil.toString(16).toUpperCase()}`,
     maxAddressNumeric: fallbackCeil,
-    recommendedWinOlsBaseOffsetHex: '0x10000',
+    recommendedWinOlsBaseOffsetHex: isSiemensNoFlash ? '0x68000' : '0x10000',
     typicalByteOrder: 'LoHi',
     requiresWordAlignment16Bit: true,
   };

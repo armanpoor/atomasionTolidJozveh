@@ -210,6 +210,63 @@ export function buildProviderHeaders(config?: AiProviderConfig | null): Record<s
   return headers;
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function isApiNetworkError(err: unknown): boolean {
+  if (!err) return false;
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('load failed') ||
+    msg.includes('err_network') ||
+    msg.includes('fetch failed') ||
+    msg.includes('network request failed')
+  );
+}
+
+export async function apiFetchWithRetry(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  options?: { maxRetries?: number; contextLabelFa?: string }
+): Promise<Response> {
+  const maxRetries = options?.maxRetries ?? 2;
+  const contextLabelFa = options?.contextLabelFa || 'ارتباط با سرور';
+
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(input, init);
+      if (
+        (res.status === 502 || res.status === 503 || res.status === 504) &&
+        attempt < maxRetries
+      ) {
+        await delay(500 * Math.pow(2, attempt));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (isApiNetworkError(err) && attempt < maxRetries) {
+        await delay(500 * Math.pow(2, attempt));
+        continue;
+      }
+      if (isApiNetworkError(err)) {
+        throw new Error(
+          `اختلال ارتباط با سرور هنگام «${contextLabelFa}». در صورت فعال بودن VPN یا مسدودساز مرورگر (Brave Shields)، لطفاً پایداری اتصال را بررسی کرده و مجدداً تلاش کنید.`
+        );
+      }
+      throw err;
+    }
+  }
+
+  throw new Error(
+    `اختلال ارتباط با سرور هنگام «${contextLabelFa}». لطفاً اتصال شبکه را بررسی نمایید.`
+  );
+}
+
 export class ApiClient {
   constructor(
     private getToken: (forceRefresh?: boolean) => Promise<string>,
@@ -226,15 +283,19 @@ export class ApiClient {
     );
     const executeFetch = async (forceRefresh: boolean) => {
       const token = await this.getToken(forceRefresh);
-      return fetch(path, {
-        ...init,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          ...providerHeaders,
-          ...(init.headers || {}),
+      return apiFetchWithRetry(
+        path,
+        {
+          ...init,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            ...providerHeaders,
+            ...(init.headers || {}),
+          },
         },
-      });
+        { contextLabelFa: 'درخواست داده از سرور' }
+      );
     };
 
     let res = await executeFetch(false);
@@ -1145,11 +1206,21 @@ export class ApiClient {
     format: 'md' | 'docx' | 'csv' | 'a2l' | 'xdf' | 'json',
     volumeId?: string
   ): Promise<{ blob: Blob; fileName: string }> {
-    const token = await this.getToken();
     const qs = volumeId ? `?volumeId=${encodeURIComponent(volumeId)}` : '';
-    const res = await fetch(`/api/admin/encyclopedia/export/${format}${qs}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/admin/encyclopedia/export/${format}${qs}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دانلود خروجی دایرةالمعارف مرجع' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
     if (!res.ok) {
       let msg = `خطا در دانلود خروجی (${res.status})`;
       try {
@@ -1365,15 +1436,131 @@ export class ApiClient {
   }
 
   async fetchCollabPdfBlobUrl(assetId: string): Promise<string> {
-    const token = await this.getToken();
-    const res = await fetch(`/api/collab/library/pdf/${encodeURIComponent(assetId)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/library/pdf/${encodeURIComponent(assetId)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'بارگذاری پیش‌نمایش فایل PDF' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
     if (!res.ok) {
       throw new Error(`خطا در بارگذاری پیش‌نمایش PDF (کد ${res.status})`);
     }
     const blob = await res.blob();
     return URL.createObjectURL(blob);
+  }
+
+  getCollabLibraryStructureAudit() {
+    return this.request<{
+      audit: {
+        generatedAt: string;
+        totalVolumes: number;
+        totalChapters: number;
+        populatedChapters: number;
+        outlineOnlyChapters: number;
+        totalUnits: number;
+        totalWords: number;
+        totalEstimatedPages: number;
+        totalImages: number;
+        totalVisualPayloads: number;
+        missingVolumeNumbers: number[];
+        volumes: Array<{
+          id: string;
+          volumeNumber: number;
+          title: string;
+          automotiveDomain: string;
+          domainLabelFa: string;
+          status: string;
+          docxFileName: string;
+          chaptersCount: number;
+          populatedChaptersCount: number;
+          outlineOnlyChaptersCount: number;
+          unitsCount: number;
+          wordCount: number;
+          estimatedPages: number;
+          imagesCount: number;
+          visualPayloadsCount: number;
+          warningsFa: string[];
+          googleDoc: VolumeGoogleDocLink | null;
+          chapters: Array<{
+            id: string;
+            orderIndex: number;
+            pedagogicalRank: number;
+            title: string;
+            shortSummary: string | null;
+            unitsCount: number;
+            wordCount: number;
+            estimatedPages: number;
+            hasRichVisuals: boolean;
+            isOutlineOnly: boolean;
+          }>;
+        }>;
+      };
+      driveRootFolderId: string | null;
+      driveRootFolderName: string;
+    }>('/api/collab/library/structure-audit');
+  }
+
+  async downloadCollabVolumeDocx(
+    volumeId: string
+  ): Promise<{ bytes: Uint8Array; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/library/volumes/${encodeURIComponent(volumeId)}/docx`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'تولید و دریافت نسخه Word جزوه' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      let msg = `خطا در تولید فایل Word (کد ${res.status})`;
+      try {
+        const json = (await res.json()) as { error?: string };
+        if (json.error) msg = json.error;
+      } catch {
+        // ignore parse errors
+      }
+      throw new Error(msg);
+    }
+
+    const headerSuggested = res.headers.get('X-Suggested-Filename');
+    let fileName = `volume-${volumeId}.docx`;
+    if (headerSuggested) {
+      try {
+        fileName = decodeURIComponent(headerSuggested);
+      } catch {
+        fileName = headerSuggested;
+      }
+    } else {
+      const disp = res.headers.get('Content-Disposition') || '';
+      const utf8Match = disp.match(/filename\*=UTF-8''([^;]+)/i);
+      if (utf8Match?.[1]) {
+        try {
+          fileName = decodeURIComponent(utf8Match[1]);
+        } catch {
+          fileName = utf8Match[1];
+        }
+      }
+    }
+
+    const buf = await res.arrayBuffer();
+    return {
+      bytes: new Uint8Array(buf),
+      fileName,
+    };
   }
 
   linkCollabVolumeGoogleDoc(
@@ -1464,6 +1651,17 @@ export class ApiClient {
       }>;
       assetMatches: TeamUploadedAssetRecord[];
       contributionMatches: TeamContributionRecord[];
+      trapGuardrails?: Array<{
+        id: string;
+        kind: 'tool_bug' | 'fatal_brick_trap' | 'hardware_trap';
+        severity: 'critical' | 'high' | 'warning';
+        titleFa: string;
+        affectedCodes: string[];
+        summaryFa: string;
+        mitigationFa: string;
+        targetVolumeId: string;
+        targetChapterId: string;
+      }>;
     }>(`/api/collab/search?q=${encodeURIComponent(query)}`);
   }
 

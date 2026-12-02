@@ -119,8 +119,8 @@ export const AUTOMOTIVE_DOMAIN_TAXONOMY: readonly AutomotiveDomainDefinition[] =
     shortLabelFa: 'ابزار تست و داینو',
     pedagogicalOrder: 9,
     keywords: [
-      /\b(dyno|dynamometer|oscilloscope|multimeter|datalog|data\s*logging|wideband\s*afr|egt\s*probe|smoke\s*tester)\b/i,
-      /(داینو|داینومتر|اسیلوسکوپ|مولتی‌متر|دیتالاگ|دیتالاگینگ|تست\s*موتور)/i,
+      /\b(dyno|dynamometer|oscilloscope|multimeter|datalog|data\s*logging|wideband\s*afr|egt\s*probe|smoke\s*tester|inertia\s*dyno|eddy\s*current|coast-?down|smoothing\s*factor|sae\s*j1349|din\s*70020|iso\s*1585|5252|7023\.?5|7024|heat\s*soak|strapping|tire\s*slip|transport\s*delay|drivetrain\s*loss|moment\s*of\s*inertia)\b/i,
+      /(داینو|داینومتر|دینامومتر|اسیلوسکوپ|مولتی‌متر|دیتالاگ|دیتالاگینگ|تست\s*موتور|اینرسی|غلتک|ضریب\s*اصلاح|افت\s*انتقال\s*قدرت|تست\s*کوست\s*داون|تقاطع\s*۵۲۵۲|گراف\s*خوانی|نمودار\s*گشتاور|گشتاور\s*و\s*اسب\s*بخار)/i,
     ],
   },
   {
@@ -689,6 +689,11 @@ export const DEFAULT_CANONICAL_AUTOMOTIVE_ENTITIES: readonly CanonicalAutomotive
       'زیمنس کروز',
       'کانتیننتال',
       '5wp4.11',
+      'm29f400fb',
+      'm29f400bb',
+      'c1',
+      'c2',
+      'c3',
       'ci1',
       'ci2',
       'ci3',
@@ -701,10 +706,23 @@ export const DEFAULT_CANONICAL_AUTOMOTIVE_ENTITIES: readonly CanonicalAutomotive
       'cip',
       'cir',
       'cid',
+      'sim2k-34vr',
+      'sim2k-48vr',
+      'simk42',
+      'sim2k-341',
+      'ems3132',
+      'sax500',
+      'cim',
       'cge',
       'cee',
       'cbm e4',
       'c4e',
+      'cgk',
+      'cgt',
+      'cej',
+      'ceh',
+      'ce4',
+      'cef',
       'ciz',
       'ciu',
       'cgx',
@@ -716,20 +734,22 @@ export const DEFAULT_CANONICAL_AUTOMOTIVE_ENTITIES: readonly CanonicalAutomotive
       'cix34',
       'cix48',
       'ccx',
+      'ecmb',
       'cbr',
       'cbar',
       'cbir',
       'cvr',
       'ptp',
       'no-flash',
+      's100',
       '9b00',
       'pgm 10',
       's48',
       'زیمنس cg',
       'زیمنس ci',
     ],
-    relatedEngineCodes: ['XU7', 'XU7P', 'XUP', 'TU5', 'EF7', 'M15', 'M13', 'Z24'],
-    relatedVehicles: ['Peugeot 405', 'Peugeot Pars', 'Samand', 'Dena', 'Tiba', 'Saina', 'Quick', 'Pride', 'Zamyad'],
+    relatedEngineCodes: ['XU7', 'XU7P', 'XUP', 'TU5', 'EF7', 'M15', 'M13', 'Z24', 'K4M'],
+    relatedVehicles: ['Peugeot 405', 'Peugeot Pars', 'Samand', 'Dena', 'Tiba', 'Saina', 'Quick', 'Pride', 'Zamyad', 'Tondar 90', 'Arisan', 'Kia Rio'],
     domainTag: 'remap_tuning',
   },
   {
@@ -983,4 +1003,156 @@ export function resolveCanonicalAutomotiveEntity(
 ): CanonicalAutomotiveEntitySeed | null {
   return resolveCanonicalAutomotiveEntityFunnel(text)?.entity ?? null;
 }
+
+// ============================================================================
+// WORKSHOP TRAP & KNOWN TOOL-BUG REGISTRY (ضدبریک و باگ‌های شناخته‌شده ابزار)
+// ============================================================================
+
+export interface WorkshopTrapOrToolBugEntry {
+  id: string;
+  kind: 'tool_bug' | 'fatal_brick_trap' | 'hardware_trap';
+  severity: 'critical' | 'high' | 'warning';
+  titleFa: string;
+  affectedCodes: string[];
+  summaryFa: string;
+  mitigationFa: string;
+  targetVolumeId: string;
+  targetChapterId: string;
+}
+
+export const WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY: readonly WorkshopTrapOrToolBugEntry[] = [
+  {
+    id: 'bug-tnm-1404-valeo-j34-pedal',
+    kind: 'tool_bug',
+    severity: 'high',
+    titleFa: 'باگ شناخته‌شده TNM ۱۴۰۴ روی والئو Valeo J34 (جداول Pedal 1/2 و محورهای Spark 16×14)',
+    affectedCodes: ['J34', 'VALEO J34', '9661960880', 'TNM', 'PEDAL 1', 'PEDAL 2', 'SPARK ADVANCE'],
+    summaryFa:
+      'در نسخه ۱۴۰۴ نرم‌افزار TNM، جداول Pedal 1 و Pedal 2 معیوب بوده و هر دو به‌صورت یکسان نمایش داده می‌شوند (در حالی که دو جدول متفاوت هستند)؛ همچنین محورهای جدول Spark Advance 16×14 در TNM اشتباه نمایش داده می‌شوند.',
+    mitigationFa:
+      'برای ویرایش جداول پدال گاز J34 از WinOLS یا فایل آماده معتبر استفاده کنید؛ روی جدول Lambda Sensor 3 (16×11) در صورت نیاز به تغییر، حداکثر ۲ واحد کم کنید.',
+    targetVolumeId: 'vol-master-10-remap-tuning-winols',
+    targetChapterId: 'ch-remap-23-valeo-j34',
+  },
+  {
+    id: 'trap-siemens-ccx-manual-brick',
+    kind: 'fatal_brick_trap',
+    severity: 'critical',
+    titleFa: 'تله مرگبار CCX (ECMB / SIM2K-48VR / PGM 10): انتخاب دستی مدل باعث نابودی Bootloader و بریک می‌شود',
+    affectedCodes: ['CCX', 'ECMB', 'SIM2K-48VR', 'PGM 10', 'PGM10'],
+    summaryFa:
+      'در ایسیو دوگانه‌سوز CCX (و لیبل تجاری مشابه PGM 10)، انتخاب دستی مدل در پروگرامر هسته مرکزی (Bootloader) را تخریب کرده و ایسیو کاملاً Brick و خاموش می‌شود.',
+    mitigationFa:
+      'هرگز مدل را دستی انتخاب نکنید؛ منحصراً از گزینه Auto-Detect پروگرامر استفاده کرده و پیش از رایت بکاپ کامل بگیرید.',
+    targetVolumeId: 'vol-ref-04-ecu-fundamentals',
+    targetChapterId: 'ch-siemens-hw-evolution',
+  },
+  {
+    id: 'trap-siemens-noflash-9b00-voltage',
+    kind: 'fatal_brick_trap',
+    severity: 'critical',
+    titleFa: 'قفل 9B00 در ایسیوهای زیمنس بدون فلش (CGD / CGE No-Flash / S100) هنگام افت ولتاژ زیر 12.5V',
+    affectedCodes: ['9B00', 'NO-FLASH', 'CGD', 'CGE', 'S100'],
+    summaryFa:
+      'به‌دلیل ادغام کامل حافظه درون میکروکنترلر، افت ولتاژ باتری به زیر ۱۲.۵ ولت هنگام دانلود OBD باعث خطای قفل 9B00 و از کار افتادن ارتباط دیاگ می‌شود.',
+    mitigationFa:
+      'پیش از دانلود OBD حتماً استابلایزر/شارژر بالای 12.5V متصل کنید؛ در صورت بروز قفل 9B00، احیا فقط روی میز کار با JTAG / K-TAG / GPT ممکن است.',
+    targetVolumeId: 'vol-ref-04-ecu-fundamentals',
+    targetChapterId: 'ch-siemens-hw-evolution',
+  },
+  {
+    id: 'trap-lznf-1397-autoid-brick',
+    kind: 'tool_bug',
+    severity: 'critical',
+    titleFa: 'باگ Auto-ID دستگاه‌های آپدیت‌نشده روی LZNF تولید ۱۳۹۷ و قفل شدید SSAT (کسنس چینی)',
+    affectedCodes: ['LZNF', 'SPC56', 'SSAT', 'KESENS', 'کسنس'],
+    summaryFa:
+      'برخی دیاگ‌های قدیمی ایسیو چینی LZNF (پردازنده ۳۲ بیتی SPC56) را به اشتباه «زیمنس معمولی» شناسایی می‌کنند. دانلود فایل زیمنس روی LZNF یا SSAT میکروکنترلر را قفل یا از کار می‌اندازد.',
+    mitigationFa:
+      'پیش از هر دانلود، بررسی چشمی لیبل کاغذی (وجود کلمات Kesens / LZNF / SSAT) الزامی است و فقط از فایل اختصاصی همان خانواده استفاده شود.',
+    targetVolumeId: 'vol-master-10-remap-tuning-winols',
+    targetChapterId: 'ch-remap-24-siemens-iran-matrix',
+  },
+  {
+    id: 'trap-cge-1396-fake-label',
+    kind: 'hardware_trap',
+    severity: 'critical',
+    titleFa: 'بحران ۱۳۹۶ بردهای CGE: برچسب فلش‌دار روی برد واقعی No-Flash و حک قالب CGE روی سوکت SIM2K-34VR',
+    affectedCodes: ['CGE', 'SIM2K-34VR', '1396', '۱۳۹۶', 'C4E'],
+    summaryFa:
+      'در اواخر ۱۳۹۶ محموله‌ای از کروز با لیبل CGE فلش‌دار عرضه شد که جایگاه آی‌سی ۴۸ پایه آن خالی و No-Flash بود. همچنین کروز از قالب پلاستیکی سوکت CGE روی SIM2K-34VR استفاده کرده است.',
+    mitigationFa:
+      'به نوشته روی پلاستیک سوکت یا برچسب CGE بسنده نکنید؛ استعلام حافظه با Auto-Detect و بررسی برچسب E4 و کد ۴رقمی الزامی است. نام C4E در برخی منوها خطای نگارشی همان CBM E4 / CGE شبکه‌دار است.',
+    targetVolumeId: 'vol-master-10-remap-tuning-winols',
+    targetChapterId: 'ch-remap-24-siemens-iran-matrix',
+  },
+  {
+    id: 'trap-ciz-ciu-grey-cts',
+    kind: 'hardware_trap',
+    severity: 'high',
+    titleFa: 'خطای یکسره‌شدن فن در EF7 با ایسیو CIZ و سنسور دمای آب طوسی ۳ پین',
+    affectedCodes: ['CIZ', 'CIU', 'EF7'],
+    summaryFa:
+      'در برخی سمندهای EF7 مجهز به CIZ با سنسور دمای آب طوسی (۳ پین)، دانلود فایل CIZ پارامتر دما را به هم ریخته و باعث کارکرد یکسره فن می‌شود.',
+    mitigationFa:
+      'برای رفع یکسره‌شدن فن روی سنسور طوسی ۳ پین، به‌جای دامپ CIZ از دامپ CIU استفاده کنید.',
+    targetVolumeId: 'vol-ref-04-ecu-fundamentals',
+    targetChapterId: 'ch-siemens-hw-evolution',
+  },
+  {
+    id: 'trap-cee-calibration-speedometer',
+    kind: 'hardware_trap',
+    severity: 'high',
+    titleFa: 'قانون سه‌کد زیمنس: عدم تطابق شماره کالیبراسیون در CEE / CBM E4 عقربه کیلومتر را از کار می‌اندازد',
+    affectedCodes: ['CEE', 'CBM E4', 'C4E', 'CALIBRATION', 'BOOT REFERENCE', 'SOFTWARE REFERENCE'],
+    summaryFa:
+      'در ایسیوهای زیمنس عدم تطابق Boot Reference مانع استارت، عدم تطابق Software Reference باعث روشن شدن چک/بدکارکردن، و در خانواده شبکه‌دار CEE/CBM E4 عدم تطابق Calibration Number باعث قطعی کامل عقربه کیلومترشمار می‌شود.',
+    mitigationFa:
+      'پیش از دانلود، هر سه شناسه Boot Reference، Software Reference و Calibration Number را دقیقاً تطبیق دهید و در EZU/EasyU چک‌سام را اصلاح کنید.',
+    targetVolumeId: 'vol-master-10-remap-tuning-winols',
+    targetChapterId: 'ch-remap-24-siemens-iran-matrix',
+  },
+  {
+    id: 'trap-cix34-cix48-no-obd-rollback',
+    kind: 'hardware_trap',
+    severity: 'high',
+    titleFa: 'ایسیو وانت CIX34 / CIX48: ناپایداری و نبود دانلود بازگشتی مطمئن از پورت OBD',
+    affectedCodes: ['CIX34', 'CIX48', 'C34', 'C48', 'ZAMYAD', 'ARISAN'],
+    summaryFa:
+      'ایسیوهای وانت نیسان زامیاد و آریسان (CIX34 / CIX48) قابلیت دانلود بازگشتی مستقیم و پایدار از طریق پورت OBD را ندارند.',
+    mitigationFa:
+      'ایمن‌ترین روش، خام‌سازی (Virginize) و تعریف کلید مجدد یا برنامه‌ریزی مستقیم روی برد با برد کاتک (Catek) و K-TAG است.',
+    targetVolumeId: 'vol-master-10-remap-tuning-winols',
+    targetChapterId: 'ch-remap-24-siemens-iran-matrix',
+  },
+  {
+    id: 'trap-s48-not-siemens',
+    kind: 'hardware_trap',
+    severity: 'warning',
+    titleFa: 'افسانه زیمنس پیروز شفق (S48): این ایسیو زیمنس نیست و پروتکل ساژم/والئو دارد',
+    affectedCodes: ['S48', 'پیروز شفق'],
+    summaryFa:
+      'ایسیو گاز S48 ساخت پیروز شفق بر پایه معماری ساژم و والئو است و هرگز نباید با پروتکل زیمنس برنامه‌ریزی شود.',
+    mitigationFa:
+      'برای دانلود و عیب‌یابی ایسیو گاز S48 منحصراً پروتکل ساژم را انتخاب کنید.',
+    targetVolumeId: 'vol-ref-04-ecu-fundamentals',
+    targetChapterId: 'ch-siemens-hw-evolution',
+  },
+];
+
+export function matchWorkshopTrapsAndToolBugs(query: string): WorkshopTrapOrToolBugEntry[] {
+  const clean = (query || '').trim().toLowerCase();
+  if (!clean || clean.length < 2) return [];
+  const tokens = clean.split(/[\s,/\\-]+/).filter((t) => t.length >= 2);
+
+  return WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY.filter((entry) => {
+    const haystack = `${entry.titleFa} ${entry.summaryFa} ${entry.affectedCodes.join(' ')}`.toLowerCase();
+    if (haystack.includes(clean)) return true;
+    return entry.affectedCodes.some((code) => {
+      const lc = code.toLowerCase();
+      return lc === clean || tokens.some((tok) => lc === tok || (tok.length >= 3 && lc.includes(tok)));
+    });
+  });
+}
+
 

@@ -16,6 +16,7 @@
     "@google/genai": "^3.6.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/d3": "^7.4.3",
+    "@types/katex": "^0.16.8",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.1.1",
@@ -24,12 +25,15 @@
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
+    "echarts": "^6.1.0",
     "eslint": "^10.15.0",
     "express": "^4.21.2",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "jszip": "^3.10.2",
+    "katex": "^0.19.1",
     "lucide-react": "^0.546.0",
+    "mermaid": "^12.4.0",
     "motion": "^12.23.24",
     "pg": "^8.23.1",
     "react": "^19.0.1",
@@ -37,7 +41,8 @@
     "recharts": "^3.11.0",
     "unpdf": "^2.2.1",
     "vite": "^8.3.0",
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

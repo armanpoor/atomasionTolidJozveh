@@ -80,7 +80,7 @@ const QualityPieTooltip: React.FC<CustomPieTooltipProps> = ({ active, payload })
   return (
     <div
       dir="rtl"
-      className="rounded-lg border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-right text-[11px] shadow-md whitespace-nowrap z-50"
+      className="rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-right text-[11px] shadow-md whitespace-nowrap z-50"
     >
       <div className="flex items-center gap-1.5">
         <span
@@ -88,8 +88,8 @@ const QualityPieTooltip: React.FC<CustomPieTooltipProps> = ({ active, payload })
           style={{ backgroundColor: item.color }}
           aria-hidden="true"
         />
-        <span className="font-semibold text-[#1A1816]">{item.name}:</span>
-        <span className="font-extrabold tabular-nums text-[#1E3A5F]">
+        <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2]">{item.name}:</span>
+        <span className="font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
           {toPersianDigits(item.value)}٪
         </span>
       </div>
@@ -110,24 +110,24 @@ const ComparativePieTooltip: React.FC<ComparativeTooltipProps> = ({ active, payl
   return (
     <div
       dir="rtl"
-      className="max-w-xs rounded-xl border border-[#D6D0C4] bg-white p-3 text-right text-xs shadow-lg space-y-1.5 z-50"
+      className="max-w-xs rounded-xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] p-3 text-right text-xs shadow-lg space-y-1.5 z-50"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] dark:border-[#222D3D] pb-1.5">
         <div className="flex items-center gap-1.5">
           <span
             className="h-2.5 w-2.5 rounded-full shrink-0"
             style={{ backgroundColor: item.color }}
             aria-hidden="true"
           />
-          <span className="font-extrabold text-[#1A1816]">{item.name}</span>
+          <span className="font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">{item.name}</span>
         </div>
-        <span className="font-extrabold tabular-nums text-[#1E3A5F]">
+        <span className="font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
           {toPersianDigits(item.value)}
           {item.unit}
         </span>
       </div>
-      <p className="text-[11px] text-[#57534E] leading-5">{item.description}</p>
-      <div className="text-[10.5px] font-bold text-[#14532D]">
+      <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">{item.description}</p>
+      <div className="text-[10.5px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
         وضعیت: {item.statusLabelFa}
       </div>
     </div>
@@ -175,11 +175,11 @@ const DonutMetricColumn: React.FC<DonutMetricColumnProps> = ({
     <div className="p-4 flex flex-col justify-between gap-3">
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1816]">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
             {icon}
             <span className="truncate">{title}</span>
           </div>
-          <p className="text-[11px] text-[#78716C]">{subtitle}</p>
+          <p className="text-[11px] text-[#78716C] dark:text-[#8E9BB0]">{subtitle}</p>
         </div>
       </div>
 
@@ -218,7 +218,7 @@ const DonutMetricColumn: React.FC<DonutMetricColumnProps> = ({
             >
               {centerValueText}
             </span>
-            <span className="mt-1 text-[10px] font-medium text-[#78716C]">
+            <span className="mt-1 text-[10px] font-medium text-[#78716C] dark:text-[#8E9BB0]">
               {centerLabelText}
             </span>
           </div>
@@ -232,10 +232,10 @@ const DonutMetricColumn: React.FC<DonutMetricColumnProps> = ({
             {details.map((row) => (
               <div
                 key={row.label}
-                className="flex items-center justify-between gap-2 text-[#57534E]"
+                className="flex items-center justify-between gap-2 text-[#57534E] dark:text-[#A8B3C5]"
               >
                 <dt className="truncate">{row.label}</dt>
-                <dd className="font-bold text-[#1A1816] shrink-0">{row.value}</dd>
+                <dd className="font-bold text-[#1A1816] dark:text-[#E8ECF2] shrink-0">{row.value}</dd>
               </div>
             ))}
           </dl>
@@ -247,7 +247,7 @@ const DonutMetricColumn: React.FC<DonutMetricColumnProps> = ({
           <button
             type="button"
             onClick={onAction}
-            className="text-[11px] font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+            className="text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
           >
             {actionLabel}
           </button>
@@ -456,22 +456,22 @@ service cloud.firestore {
     <section
       data-testid="stage5-quality-dashboard"
       aria-label="داشبورد ممیزی کیفیت نهایی کتاب"
-      className="rounded-xl border border-[#E2DDD3] bg-white overflow-hidden space-y-0"
+      className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] overflow-hidden space-y-0"
     >
       {/* Compact Header Strip with Server-Sync Indicator and View Mode Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE4] bg-[#FAF9F6] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-3">
         <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-[#1E3A5F] shrink-0" />
-          <h3 className="text-xs sm:text-sm font-extrabold text-[#1A1816]">
+          <Activity className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />
+          <h3 className="text-xs sm:text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
             داشبورد ممیزی کیفیت نهایی و استاندارد WinOLS
           </h3>
           {serverMetrics ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-bold text-[#14532D]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] dark:bg-[#1C2532] px-2 py-0.5 text-[10px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
               <Server className="h-3 w-3" />
               داده‌های ارسالی سرور
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3F8] px-2 py-0.5 text-[10px] font-bold text-[#1E3A5F]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF3F8] dark:bg-[#172436] px-2 py-0.5 text-[10px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
               ارزیابی محلی کلاینت
             </span>
           )}
@@ -484,21 +484,21 @@ service cloud.firestore {
               disabled={fetchingServer}
               onClick={() => void handleRefreshServerMetrics()}
               title="بروزرسانی ممیزی کیفیت از سمت سرور"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D6D0C4] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`h-3 w-3 ${fetchingServer ? 'animate-spin' : ''}`} />
               <span>{fetchingServer ? 'در حال استعلام سرور...' : 'بروزرسانی سرور'}</span>
             </button>
           )}
 
-          <div className="inline-flex rounded-lg border border-[#D6D0C4] bg-white p-0.5">
+          <div className="inline-flex rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] p-0.5">
             <button
               type="button"
               onClick={() => setChartViewMode('comparative_pie')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                 chartViewMode === 'comparative_pie'
-                  ? 'bg-[#1E3A5F] text-white shadow-2xs'
-                  : 'text-[#57534E] hover:text-[#1A1816]'
+                  ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white shadow-2xs'
+                  : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
               }`}
             >
               <PieChartIcon className="h-3 w-3" />
@@ -509,8 +509,8 @@ service cloud.firestore {
               onClick={() => setChartViewMode('donuts')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                 chartViewMode === 'donuts'
-                  ? 'bg-[#1E3A5F] text-white shadow-2xs'
-                  : 'text-[#57534E] hover:text-[#1A1816]'
+                  ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white shadow-2xs'
+                  : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
               }`}
             >
               <Layers className="h-3 w-3" />
@@ -559,7 +559,7 @@ service cloud.firestore {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="text-center text-[11px] text-[#78716C] tabular-nums">
+              <div className="text-center text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                 {serverSyncTime ? (
                   <>
                     محاسبه‌شده بر پایه داده‌های سرور در تاریخ{' '}
@@ -578,7 +578,7 @@ service cloud.firestore {
               {comparativePieData.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-[#EBE7DF] bg-[#FAF9F6] p-3.5 space-y-1.5 transition-colors hover:bg-white hover:border-[#D6D0C4]"
+                  className="rounded-xl border border-[#EBE7DF] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5 space-y-1.5 transition-colors hover:bg-white dark:hover:bg-[#232E3E] hover:border-[#D6D0C4]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -587,7 +587,7 @@ service cloud.firestore {
                         style={{ backgroundColor: item.color }}
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-extrabold text-[#1A1816]">
+                      <span className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                         {item.name}
                       </span>
                     </div>
@@ -599,18 +599,18 @@ service cloud.firestore {
                       {item.unit}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#57534E] leading-5">
+                  <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">
                     {item.description}
                   </p>
-                  <div className="flex items-center justify-between pt-1 border-t border-[#EFECE4] text-[10.5px]">
-                    <span className="font-bold text-[#44403C]">
+                  <div className="flex items-center justify-between pt-1 border-t border-[#EFECE4] dark:border-[#222D3D] text-[10.5px]">
+                    <span className="font-bold text-[#44403C] dark:text-[#B8C4D6]">
                       {item.statusLabelFa}
                     </span>
                     {item.id === 'text_errors' && activeMetrics.openConflictsCount > 0 && onGoToStage2Audit && (
                       <button
                         type="button"
                         onClick={onGoToStage2Audit}
-                        className="font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                        className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                       >
                         رفع تناقض‌ها در مرحله ۲ ←
                       </button>
@@ -619,7 +619,7 @@ service cloud.firestore {
                       <button
                         type="button"
                         onClick={onGoToStage3Outline}
-                        className="font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                        className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                       >
                         اصلاح سرفصل‌ها در مرحله ۳ ←
                       </button>
@@ -628,7 +628,7 @@ service cloud.firestore {
                       <button
                         type="button"
                         onClick={onGoToStage4Winols}
-                        className="font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                        className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                       >
                         مشاهده میز کار WinOLS در مرحله ۴ ←
                       </button>
@@ -641,28 +641,28 @@ service cloud.firestore {
         </div>
       ) : (
         /* Secondary View Mode: 3-Column Donut Gauges with deep drill-down */
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#EFECE4]">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[#EFECE4] dark:divide-[#263142]">
           <DonutMetricColumn
             title="نرخ خطاهای متنی"
             subtitle="تناقض‌های باز، قرنطینه و افت پوشش"
-            icon={<AlertCircle className="h-3.5 w-3.5 text-[#9A2E1A] shrink-0" />}
+            icon={<AlertCircle className="h-3.5 w-3.5 text-[#9A2E1A] dark:text-[#FCA5A5] shrink-0" />}
             centerValueText={`${toPersianDigits(activeMetrics.textErrorRatePercent)}٪`}
             centerLabelText="نرخ خطا"
             centerValueColorClass={
               activeMetrics.textErrorRatePercent <= 2
-                ? 'text-[#14532D]'
+                ? 'text-[#14532D] dark:text-[#6EE7B7]'
                 : activeMetrics.textErrorRatePercent <= 10
-                  ? 'text-[#B45309]'
-                  : 'text-[#9A2E1A]'
+                  ? 'text-[#B45309] dark:text-[#FCD34D]'
+                  : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             data={errorPieData}
             statusLabelFa={activeMetrics.textErrorStatusLabelFa}
             statusToneClass={
               activeMetrics.textErrorRatePercent <= 2
-                ? 'text-[#14532D]'
+                ? 'text-[#14532D] dark:text-[#6EE7B7]'
                 : activeMetrics.textErrorRatePercent <= 10
-                  ? 'text-[#B45309]'
-                  : 'text-[#9A2E1A]'
+                  ? 'text-[#B45309] dark:text-[#FCD34D]'
+                  : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             details={[
               {
@@ -697,24 +697,24 @@ service cloud.firestore {
           <DonutMetricColumn
             title="انسجام سرفصل‌ها"
             subtitle="تطابق ساختار فهرست و فصل‌بندی نهایی"
-            icon={<BookCheck className="h-3.5 w-3.5 text-[#1E3A5F] shrink-0" />}
+            icon={<BookCheck className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />}
             centerValueText={`${toPersianDigits(activeMetrics.headingCohesionPercent)}٪`}
             centerLabelText="انسجام"
             centerValueColorClass={
               activeMetrics.headingCohesionPercent >= 85
-                ? 'text-[#1E3A5F]'
+                ? 'text-[#1E3A5F] dark:text-[#7EB3F5]'
                 : activeMetrics.headingCohesionPercent >= 65
-                  ? 'text-[#B45309]'
-                  : 'text-[#9A2E1A]'
+                  ? 'text-[#B45309] dark:text-[#FCD34D]'
+                  : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             data={cohesionPieData}
             statusLabelFa={activeMetrics.headingCohesionStatusLabelFa}
             statusToneClass={
               activeMetrics.headingCohesionPercent >= 85
-                ? 'text-[#1E3A5F]'
+                ? 'text-[#1E3A5F] dark:text-[#7EB3F5]'
                 : activeMetrics.headingCohesionPercent >= 65
-                  ? 'text-[#B45309]'
-                  : 'text-[#9A2E1A]'
+                  ? 'text-[#B45309] dark:text-[#FCD34D]'
+                  : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             details={[
               {
@@ -744,7 +744,7 @@ service cloud.firestore {
           <DonutMetricColumn
             title="تطبیق با استانداردهای WinOLS"
             subtitle="آدرس هگز، ماتریس RPM×بار و DAMOS"
-            icon={<Cpu className="h-3.5 w-3.5 text-[#14532D] shrink-0" />}
+            icon={<Cpu className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7] shrink-0" />}
             centerValueText={
               activeMetrics.winolsMode === 'general_domain_not_applicable'
                 ? 'عمومی'
@@ -757,23 +757,23 @@ service cloud.firestore {
             }
             centerValueColorClass={
               activeMetrics.winolsMode === 'general_domain_not_applicable'
-                ? 'text-[#475569]'
+                ? 'text-[#475569] dark:text-[#A8B3C5]'
                 : activeMetrics.winolsCompliancePercent >= 85
-                  ? 'text-[#14532D]'
+                  ? 'text-[#14532D] dark:text-[#6EE7B7]'
                   : activeMetrics.winolsCompliancePercent >= 60
-                    ? 'text-[#B45309]'
-                    : 'text-[#9A2E1A]'
+                    ? 'text-[#B45309] dark:text-[#FCD34D]'
+                    : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             data={winolsPieData}
             statusLabelFa={activeMetrics.winolsStatusLabelFa}
             statusToneClass={
               activeMetrics.winolsMode === 'general_domain_not_applicable'
-                ? 'text-[#475569]'
+                ? 'text-[#475569] dark:text-[#A8B3C5]'
                 : activeMetrics.winolsCompliancePercent >= 85
-                  ? 'text-[#14532D]'
+                  ? 'text-[#14532D] dark:text-[#6EE7B7]'
                   : activeMetrics.winolsCompliancePercent >= 60
-                    ? 'text-[#B45309]'
-                    : 'text-[#9A2E1A]'
+                    ? 'text-[#B45309] dark:text-[#FCD34D]'
+                    : 'text-[#9A2E1A] dark:text-[#FCA5A5]'
             }
             details={[
               {
@@ -800,22 +800,22 @@ service cloud.firestore {
       )}
 
       {/* Collapsible Step-by-Step Firestore Rules Deployment Guide */}
-      <div className="border-t border-[#EFECE4] bg-[#FAF9F6]">
+      <div className="border-t border-[#EFECE4] dark:border-[#222D3D] bg-[#FAF9F6] dark:bg-[#0D1117]">
         <button
           type="button"
           onClick={() => setRulesGuideOpen((v) => !v)}
-          className="w-full flex items-center justify-between p-3.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#F3F0E8] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between p-3.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F3F0E8] dark:hover:bg-[#232E3E] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-[#854D0E]" />
+            <ShieldAlert className="h-4 w-4 text-[#854D0E] dark:text-[#FCD34D]" />
             <span>راهنمای گام‌به‌گام رفع «محدودیت دسترسی» و انتشار قوانین Firestore</span>
           </div>
           {rulesGuideOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {rulesGuideOpen && (
-          <div className="p-4 sm:p-5 border-t border-[#EAE6DE] bg-white text-xs text-[#44403C] space-y-4 leading-6">
-            <div className="rounded-lg bg-[#FEF3F2] border border-[#F5C6CB] p-3 text-[#9A2E1A]">
+          <div className="p-4 sm:p-5 border-t border-[#EAE6DE] bg-white dark:bg-[#161D27] text-xs text-[#44403C] dark:text-[#B8C4D6] space-y-4 leading-6">
+            <div className="rounded-lg bg-[#FEF3F2] dark:bg-[#2D1616] border border-[#F5C6CB] dark:border-[#5C2626] p-3 text-[#9A2E1A] dark:text-[#FCA5A5]">
               <strong>چرا حساب فعلی محدودیت داشت؟</strong> هنگام ایمپورت یک پروژه از گیت‌هاب، شناسه پروژه فایربیس سازنده قبلی در تنظیمات باقی می‌ماند و توکن‌های خودکار سیستم به دلیل نداشتن دسترسی IAM Owner روی پروژه قبلی، با خطای <code>The caller does not have permission</code> مواجه می‌شوند. انتشار قوانین از طریق کنسول رسمی فایربیس با اکانت مالک، دائمی‌ترین و امن‌ترین راهکار است.
             </div>
 
@@ -826,7 +826,7 @@ service cloud.firestore {
                   href="https://console.firebase.google.com"
                   target="_blank"
                   rel="noreferrer"
-                  className="font-bold text-[#1E3A5F] underline inline-flex items-center gap-0.5"
+                  className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] underline inline-flex items-center gap-0.5"
                 >
                   console.firebase.google.com <ExternalLink className="h-3 w-3" />
                 </a>{' '}
@@ -847,18 +847,18 @@ service cloud.firestore {
             </ol>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] font-bold text-[#57534E]">
+              <span className="text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                 متن استاندارد امنیتی firestore.rules پروژه:
               </span>
               <button
                 type="button"
                 onClick={() => void handleCopyRules()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer"
               >
                 {copiedRules ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#14532D]" />
-                    <span className="text-[#14532D]">کپی شد!</span>
+                    <Check className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7]" />
+                    <span className="text-[#14532D] dark:text-[#6EE7B7]">کپی شد!</span>
                   </>
                 ) : (
                   <>
@@ -869,7 +869,7 @@ service cloud.firestore {
               </button>
             </div>
 
-            <pre className="max-h-40 overflow-y-auto rounded-lg border border-[#D6D0C4] bg-[#22272E] p-3 text-[11px] font-mono text-[#ADBAC7]" dir="ltr">
+            <pre className="max-h-40 overflow-y-auto rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#22272E] p-3 text-[11px] font-mono text-[#ADBAC7]" dir="ltr">
 {`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -889,7 +889,7 @@ service cloud.firestore {
 }`}
             </pre>
 
-            <p className="text-[11.5px] text-[#14532D] font-bold">
+            <p className="text-[11.5px] text-[#14532D] dark:text-[#6EE7B7] font-bold">
               ۶. در نهایت، دکمه آبی‌رنگ <strong>Publish (انتشار)</strong> را در بالای صفحه بزنید. پس از نمایش پیام سبز «Rules published successfully»، محدودیت دسترسی به کلی برطرف شده و پایگاه‌داده آماده همگام‌سازی ابری است.
             </p>
           </div>

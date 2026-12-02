@@ -49,21 +49,21 @@ const STATUS_STYLE: Record<
 > = {
   normal: {
     stroke: '#14532D',
-    text: 'text-[#14532D]',
-    bar: 'bg-[#14532D]',
-    track: 'bg-[#E7E3DA]',
+    text: 'text-[#14532D] dark:text-[#6EE7B7]',
+    bar: 'bg-[#14532D] dark:bg-[#1D6B40]',
+    track: 'bg-[#E7E3DA] dark:bg-[#1C2532]',
   },
   warning: {
     stroke: '#B45309',
-    text: 'text-[#B45309]',
+    text: 'text-[#B45309] dark:text-[#FCD34D]',
     bar: 'bg-[#B45309]',
-    track: 'bg-[#EDE3D5]',
+    track: 'bg-[#EDE3D5] dark:bg-[#2D1616]',
   },
   critical: {
     stroke: '#9A3412',
-    text: 'text-[#9A3412]',
-    bar: 'bg-[#9A3412]',
-    track: 'bg-[#F0DDD9]',
+    text: 'text-[#9A3412] dark:text-[#FCA5A5]',
+    bar: 'bg-[#9A3412] dark:bg-[#B44118]',
+    track: 'bg-[#F0DDD9] dark:bg-[#2D1616]',
   },
 };
 
@@ -143,7 +143,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
   return (
     <section
       aria-label="نشانگر مصرف توکن و استعلام زنده سهمیه هوش مصنوعی"
-      className="rounded-xl border border-[#E2DDD3] bg-white p-3.5 space-y-2.5"
+      className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3.5 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-3">
         {/* Compact Semi-Circular Arc Gauge */}
@@ -194,8 +194,8 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
         {/* Summary Readout */}
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center justify-between gap-1">
-            <div className="flex items-center gap-1 text-[11.5px] font-bold text-[#1A1816] truncate">
-              <Gauge className="h-3.5 w-3.5 text-[#1E3A5F] shrink-0" />
+            <div className="flex items-center gap-1 text-[11.5px] font-bold text-[#1A1816] dark:text-[#E8ECF2] truncate">
+              <Gauge className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />
               <span className="truncate">سهمیه هوش مصنوعی</span>
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
@@ -205,7 +205,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
                 disabled={probing}
                 aria-label="استعلام زنده باقی‌مانده سهمیه"
                 title="استعلام زنده سهمیه از سرور"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#57534E] hover:bg-[#EEF3F8] hover:text-[#1E3A5F] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${probing ? 'animate-spin' : ''}`} />
               </button>
@@ -214,7 +214,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
                 onClick={() => setInfoOpen(true)}
                 aria-label="راهنمای محاسبه ساده توکن و سهمیه"
                 title="محاسبه ساده توکن و راهنمای سهمیه"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#57534E] hover:bg-[#EEF3F8] hover:text-[#1E3A5F] cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] cursor-pointer"
               >
                 <Info className="h-3.5 w-3.5" />
               </button>
@@ -222,7 +222,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[28px] shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer whitespace-nowrap"
               >
                 <span>{expanded ? 'بستن' : 'جزئیات'}</span>
                 {expanded ? (
@@ -234,15 +234,15 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#57534E] tabular-nums">
-            <span className="font-bold text-[#14532D]">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
+            <span className="font-bold text-[#14532D] dark:text-[#6EE7B7]">
               مانده: {formatCompactTokensFa(snapshot.remainingTokens)}
             </span>
             <span aria-hidden="true" className="text-[#CFC8B9]">·</span>
             <span>مصرف: {formatCompactTokensFa(snapshot.consumedTokens)}</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#78716C] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
             <span>{activeModelLabel}</span>
             <span aria-hidden="true" className="text-[#CFC8B9]">·</span>
             <span>{keySourceBadge}</span>
@@ -251,30 +251,30 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
       </div>
 
       {/* Live Probe Status Strip + Quick Provider Button */}
-      <div className="flex items-center justify-between gap-2 border-t border-[#EFECE4] pt-2 text-[10.5px]">
+      <div className="flex items-center justify-between gap-2 border-t border-[#EFECE4] dark:border-[#222D3D] pt-2 text-[10.5px]">
         <div className="flex items-center gap-1.5 min-w-0">
           {probing ? (
             <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1E3A5F] shrink-0" />
-              <span className="text-[#57534E] truncate">در حال استعلام زنده سهمیه...</span>
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />
+              <span className="text-[#57534E] dark:text-[#A8B3C5] truncate">در حال استعلام زنده سهمیه...</span>
             </>
           ) : activeProbe ? (
             <>
               {activeProbe.hasQuota ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D] shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7] shrink-0" />
               ) : (
-                <AlertCircle className="h-3.5 w-3.5 text-[#9A3412] shrink-0" />
+                <AlertCircle className="h-3.5 w-3.5 text-[#9A3412] dark:text-[#FCA5A5] shrink-0" />
               )}
               <span
                 className={`font-semibold truncate ${
-                  activeProbe.hasQuota ? 'text-[#14532D]' : 'text-[#9A3412]'
+                  activeProbe.hasQuota ? 'text-[#14532D] dark:text-[#6EE7B7]' : 'text-[#9A3412] dark:text-[#FCA5A5]'
                 }`}
               >
                 {activeProbe.statusLabelFa}
               </span>
             </>
           ) : (
-            <span className="text-[#78716C] truncate">
+            <span className="text-[#78716C] dark:text-[#8E9BB0] truncate">
               هر کلمه ≈ ۲ توکن · هر صفحه ≈ ۸۰۰ توکن
             </span>
           )}
@@ -283,7 +283,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
         <button
           type="button"
           onClick={onOpenProviderSettings}
-          className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer whitespace-nowrap"
         >
           <KeyRound className="h-3 w-3" />
           <span>ارائه‌دهنده / کلید</span>
@@ -292,8 +292,8 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
 
       {/* Expandable Simple Breakdown */}
       {expanded && (
-        <div className="border-t border-[#EFECE4] pt-2.5 space-y-2.5 text-[11px]">
-          <div className="rounded-lg border border-[#E5E0D6] bg-[#FAF9F6] px-2.5 py-2 text-[10.5px] leading-5 text-[#44403C] tabular-nums">
+        <div className="border-t border-[#EFECE4] dark:border-[#222D3D] pt-2.5 space-y-2.5 text-[11px]">
+          <div className="rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-[10.5px] leading-5 text-[#44403C] dark:text-[#B8C4D6] tabular-nums">
             <strong>فرمول ساده:</strong> هر کلمه فارسی ≈ <strong>۲ توکن</strong> و هر صفحه ورد ≈{' '}
             <strong>۸۰۰ توکن</strong>. سند فعلی شما حدود{' '}
             <strong>{formatCompactTokensFa(snapshot.estimatedDocumentTokens)} توکن</strong> (≈{' '}
@@ -302,40 +302,40 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
 
           <div className="grid grid-cols-2 gap-x-3 gap-y-2 tabular-nums">
             <div>
-              <div className="text-[10px] text-[#78716C]">باقی‌مانده این پروژه</div>
-              <div className="font-bold text-[#14532D] mt-0.5">
+              <div className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">باقی‌مانده این پروژه</div>
+              <div className="font-bold text-[#14532D] dark:text-[#6EE7B7] mt-0.5">
                 {formatCompactTokensFa(snapshot.remainingTokens)} (≈{' '}
                 {toPersianDigits(snapshot.remainingPagesEquivalent)} صفحه)
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] text-[#78716C]">درخواست‌های ثبت‌شده</div>
-              <div className="font-bold text-[#1A1816] mt-0.5">
+              <div className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">درخواست‌های ثبت‌شده</div>
+              <div className="font-bold text-[#1A1816] dark:text-[#E8ECF2] mt-0.5">
                 {toPersianDigits(snapshot.requestCount)} از {toPersianDigits(snapshot.softRequestCap)}
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] text-[#78716C]">ورودی / خروجی</div>
-              <div className="font-semibold text-[#44403C] mt-0.5">
+              <div className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">ورودی / خروجی</div>
+              <div className="font-semibold text-[#44403C] dark:text-[#B8C4D6] mt-0.5">
                 {formatCompactTokensFa(usage.promptTokens)} /{' '}
                 {formatCompactTokensFa(usage.outputTokens + usage.thinkingTokens)}
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] text-[#78716C]">
+              <div className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">
                 هزینه تخمینی {tierRouting.hardCostCapUsd ? `(سقف ${formatUsdClean(tierRouting.hardCostCapUsd)})` : ''}
               </div>
-              <div className="font-bold text-[#1A1816] mt-0.5 font-mono" dir="ltr">
+              <div className="font-bold text-[#1A1816] dark:text-[#E8ECF2] mt-0.5 font-mono" dir="ltr">
                 <span className="block text-right">{snapshot.formattedCostUsd}</span>
               </div>
             </div>
           </div>
 
           {((usage.savedTokensByOptimization || 0) > 0 || (usage.cachedCallsCount || 0) > 0) && (
-            <div className="rounded-lg border border-[#CBE0D2] bg-[#F2F7F4] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#14532D] tabular-nums">
+            <div className="rounded-lg border border-[#CBE0D2] bg-[#F2F7F4] dark:bg-[#112A1E] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7] tabular-nums">
               صرفه‌جویی بهینه‌ساز توکن: {formatCompactTokensFa(usage.savedTokensByOptimization || 0)} توکن
               {(usage.cachedCallsCount || 0) > 0
                 ? ` · ${toPersianDigits(usage.cachedCallsCount || 0)} پاسخ کش ۰ توکن`
@@ -348,7 +348,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
               type="button"
               onClick={() => void onRunLiveProbe()}
               disabled={probing}
-              className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] hover:bg-[#F2F7F4] cursor-pointer"
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#F2F7F4] dark:hover:bg-[#232E3E] cursor-pointer"
             >
               <RefreshCw className={`h-3 w-3 ${probing ? 'animate-spin' : ''}`} />
               <span>استعلام زنده مجدد</span>
@@ -356,7 +356,7 @@ export const AiQuotaGauge: React.FC<AiQuotaGaugeProps> = ({
             <button
               type="button"
               onClick={() => setInfoOpen(true)}
-              className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer whitespace-nowrap"
             >
               <Info className="h-3 w-3" />
               <span>محاسبه ساده و جزئیات</span>

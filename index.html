@@ -18,6 +18,26 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0D1117" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('studio-theme-mode');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0D1117' : '#F8F6F1');
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,7 +45,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F8F6F1] text-[#1A1816] antialiased selection:bg-[#1E3A5F]/15 selection:text-[#1E3A5F]">
+  <body class="bg-[#F8F6F1] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] antialiased selection:bg-[#1E3A5F]/15 dark:selection:bg-[#7EB3F5]/25 selection:text-[#1E3A5F] dark:selection:text-[#E8ECF2]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

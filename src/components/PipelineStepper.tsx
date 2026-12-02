@@ -58,17 +58,17 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
   return (
     <div
       data-testid="interactive-workflow-status-bar"
-      className="border-b border-[#E2DDD3] bg-white px-4 py-2.5 sm:px-6 space-y-2"
+      className="border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-2.5 sm:px-6 space-y-2"
     >
       {/* Top Completion Summary & Linear Progress Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="font-extrabold text-[#1E3A5F] whitespace-nowrap">
+          <span className="font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] whitespace-nowrap">
             نوار وضعیت تعاملی گردش کار
           </span>
-          <span className="text-[#57534E] tabular-nums whitespace-nowrap">
+          <span className="text-[#57534E] dark:text-[#A8B3C5] tabular-nums whitespace-nowrap">
             تکمیل‌شده:{' '}
-            <strong className="text-[#14532D]">
+            <strong className="text-[#14532D] dark:text-[#6EE7B7]">
               {toPersianDigits(completedCount)} از {toPersianDigits(BOOK_WORKFLOW_STAGES.length)}
             </strong>{' '}
             ({toPersianDigits(completedOverallPercent)}٪)
@@ -77,7 +77,7 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
 
         <div className="flex items-center gap-2.5">
           <div
-            className="hidden sm:block h-1.5 w-32 rounded-full bg-[#EFECE4] overflow-hidden"
+            className="hidden sm:block h-1.5 w-32 rounded-full bg-[#EFECE4] dark:bg-[#1F2937] overflow-hidden"
             role="progressbar"
             aria-valuenow={completedOverallPercent}
             aria-valuemin={0}
@@ -85,12 +85,12 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
             aria-label="درصد پیشرفت مراحل تکمیل‌شده"
           >
             <div
-              className="h-full bg-[#14532D] transition-all duration-300"
+              className="h-full bg-[#14532D] dark:bg-[#1D6B40] transition-all duration-300"
               style={{ width: `${completedOverallPercent}%` }}
             />
           </div>
           {statusMessage && isWorking && (
-            <span className="text-[11px] text-[#57534E] hidden md:inline truncate max-w-[240px]">
+            <span className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] hidden md:inline truncate max-w-[240px]">
               {statusMessage}
             </span>
           )}
@@ -98,7 +98,7 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
             progressPercent > 0 &&
             progressPercent < 100 &&
             isWorking && (
-              <span className="text-xs font-bold tabular-nums text-[#1E3A5F]">
+              <span className="text-xs font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {toPersianDigits(progressPercent)}٪
               </span>
             )}
@@ -106,16 +106,16 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
             <button
               type="button"
               onClick={onPauseToggle}
-              className="inline-flex min-h-[30px] items-center gap-1.5 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-semibold text-[#1A1816] hover:bg-[#EFECE4] cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[30px] items-center gap-1.5 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-[11px] font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer whitespace-nowrap shrink-0"
             >
               {isPaused ? (
                 <>
-                  <Play className="h-3 w-3 text-[#14532D]" />
+                  <Play className="h-3 w-3 text-[#14532D] dark:text-[#6EE7B7]" />
                   <span>ادامه پردازش</span>
                 </>
               ) : (
                 <>
-                  <Pause className="h-3 w-3 text-[#9A3412]" />
+                  <Pause className="h-3 w-3 text-[#9A3412] dark:text-[#FCA5A5]" />
                   <span>توقف موقت</span>
                 </>
               )}
@@ -152,12 +152,12 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
                 onClick={() => clickable && onSelectStageView?.(item.stage)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors border whitespace-nowrap ${
                   active
-                    ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white cursor-pointer shadow-xs'
+                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white cursor-pointer shadow-xs'
                     : done
-                      ? 'border-[#C7DDD0] bg-[#EEF6F0] text-[#14532D] hover:bg-[#E1F0E5] cursor-pointer'
+                      ? 'border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29] cursor-pointer'
                       : unlocked
-                        ? 'border-[#D6D0C4] bg-[#FAF9F6] text-[#1E3A5F] hover:bg-[#EFECE4] cursor-pointer'
-                        : 'border-transparent bg-[#F5F3EE] text-[#A8A29E] cursor-not-allowed'
+                        ? 'border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer'
+                        : 'border-transparent bg-[#F5F3EE] dark:bg-[#1C2532] text-[#A8A29E] dark:text-[#6B788E] cursor-not-allowed'
                 }`}
               >
                 {active && isWorking ? (
@@ -179,7 +179,7 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
                 {item.stage === 2 && openConflictsCount > 0 && (
                   <span
                     className={`rounded px-1 text-[10px] font-extrabold tabular-nums ${
-                      active ? 'bg-white text-[#9A3412]' : 'bg-[#9A3412] text-white'
+                      active ? 'bg-white dark:bg-[#161D27] text-[#9A3412] dark:text-[#FCA5A5]' : 'bg-[#9A3412] dark:bg-[#B44118] text-white'
                     }`}
                   >
                     {toPersianDigits(openConflictsCount)}
@@ -192,9 +192,9 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
       </ol>
 
       {/* Single-Responsibility Stage Scope Line */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EDE6] pt-1.5 text-[11px] text-[#57534E]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EDE6] pt-1.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
         <span>
-          <strong className="text-[#1E3A5F]">وظیفه این مرحله:</strong>{' '}
+          <strong className="text-[#1E3A5F] dark:text-[#7EB3F5]">وظیفه این مرحله:</strong>{' '}
           {activeMeta.singleResponsibilityFa}
         </span>
         <div className="flex items-center gap-3">
@@ -203,12 +203,12 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
               type="button"
               onClick={onToggleDashboardOverview}
               aria-expanded={showDashboardOverview}
-              className="font-bold text-[#1E3A5F] hover:underline cursor-pointer whitespace-nowrap"
+              className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer whitespace-nowrap"
             >
               {showDashboardOverview ? 'بستن داشبورد کلی' : 'نمایش داشبورد کلی پروژه‌ها'}
             </button>
           )}
-          <span className="text-[#78716C] tabular-nums whitespace-nowrap">
+          <span className="text-[#78716C] dark:text-[#8E9BB0] tabular-nums whitespace-nowrap">
             مرحله {toPersianDigits(activeStage)} از ۵
           </span>
         </div>

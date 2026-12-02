@@ -49,6 +49,7 @@ test('Anthropic presets expose Claude Opus 4.1, Claude Opus 4, and Claude Sonnet
 test('resolveCapabilityRoutingPlan supports 3-slot hybrid routing (Claude Opus + Perplexity Sonar + Groq Whisper)', () => {
   const hybridConfig = {
     ...DEFAULT_AI_PROVIDER_CONFIG,
+    deploymentPhase: 'phase2_open_multi_provider' as const,
     provider: 'anthropic' as const,
     providers: {
       ...DEFAULT_AI_PROVIDER_CONFIG.providers,

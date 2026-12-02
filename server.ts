@@ -409,12 +409,24 @@ async function startServer() {
 
   server.listen(port, host, () => {
     console.log(`Server listening on http://${host}:${port}`);
-    // Initialize Master Encyclopedia background worker after HTTP server is ready
+    // Initialize Master Encyclopedia background worker & dyno encyclopedia after HTTP server is ready
     void runEncyclopediaIsolated(
       'worker-bootstrap',
       async () => {
         registerMasterEncyclopediaWorkerProcessor();
         startMasterIngestWorker(15000);
+        const { ensureStarterRichContentIngested } = await import(
+          './src/lib/masterEncyclopedia/starterVolumesRichIngestor.ts'
+        );
+        await ensureStarterRichContentIngested();
+        const { ensureOfficialDynoEncyclopediaIngested } = await import(
+          './src/lib/masterEncyclopedia/dynoEncyclopediaIngestor.ts'
+        );
+        await ensureOfficialDynoEncyclopediaIngested();
+        const { ensureRemapAndProgrammersEncyclopediaIngested } = await import(
+          './src/lib/masterEncyclopedia/remapAndProgrammersIngestor.ts'
+        );
+        await ensureRemapAndProgrammersEncyclopediaIngested();
         return true;
       },
       false

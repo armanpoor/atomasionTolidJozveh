@@ -31,6 +31,8 @@ import type {
 } from '../lib/bookTypes';
 import { rasterizeSvgToPng, sanitizeSvgMarkup } from '../lib/diagramRenderer';
 import { toPersianDigits } from '../lib/formatParsers';
+import { DynoChartWidget } from './visual/DynoChartWidget';
+import { WinOlsMapWidget } from './visual/WinOlsMapWidget';
 
 interface AdaptiveVisualExhibitProps {
   block: AdaptiveVisualBlock;
@@ -86,43 +88,43 @@ function DynoInteractiveView({ payload }: { payload: DynoVisualPayload }) {
   return (
     <div className="space-y-4">
       {/* Precision Telemetry Readout Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 pb-4">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">اوج توان (ریمپ / فابریک)</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 dark:border-[#263142] pb-4">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">اوج توان (ریمپ / فابریک)</div>
           <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums" dir="ltr">
-            <span className="text-lg font-bold text-[#1E3A5F]">{payload.peakTunedHp}</span>
-            <span className="text-xs text-slate-500">HP</span>
-            <span className="text-[11px] font-semibold text-emerald-700">
+            <span className="text-lg font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{payload.peakTunedHp}</span>
+            <span className="text-xs text-slate-500 dark:text-[#8E9BB0]">HP</span>
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-[#6EE7B7]">
               +{hpGain} ({hpGainPct}%)
             </span>
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">اوج گشتاور (ریمپ / فابریک)</div>
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">اوج گشتاور (ریمپ / فابریک)</div>
           <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums" dir="ltr">
-            <span className="text-lg font-bold text-amber-700">{payload.peakTunedTorqueNm}</span>
-            <span className="text-xs text-slate-500">Nm</span>
-            <span className="text-[11px] font-semibold text-emerald-700">
+            <span className="text-lg font-bold text-amber-700 dark:text-[#FCD34D]">{payload.peakTunedTorqueNm}</span>
+            <span className="text-xs text-slate-500 dark:text-[#8E9BB0]">Nm</span>
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-[#6EE7B7]">
               +{tqGain} ({tqGainPct}%)
             </span>
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">قانون فیزیکی داینو</div>
-          <div className="mt-1 font-mono text-xs font-semibold text-slate-800 tabular-nums" dir="ltr">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">قانون فیزیکی داینو</div>
+          <div className="mt-1 font-mono text-xs font-semibold text-slate-800 dark:text-[#DCE3EE] tabular-nums" dir="ltr">
             HP = (Nm × RPM) / 7127
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 flex flex-col justify-between">
-          <div className="text-[11px] text-slate-500">لایه‌های فعال نمودار</div>
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5 flex flex-col justify-between">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">لایه‌های فعال نمودار</div>
           <div className="mt-1 flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowStock((v) => !v)}
               className={`px-2 py-1 text-[11px] font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
                 showStock
-                  ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                  : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                  ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                  : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               مقایسه فابریک
@@ -133,7 +135,7 @@ function DynoInteractiveView({ payload }: { payload: DynoVisualPayload }) {
               className={`px-2 py-1 text-[11px] font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
                 showAfr
                   ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                  : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               گراف AFR
@@ -238,9 +240,9 @@ function DynoInteractiveView({ payload }: { payload: DynoVisualPayload }) {
 
       {/* AFR Sub-Chart */}
       {showAfr && (
-        <div className="border-t border-slate-200 pt-3">
-          <div className="mb-1 flex items-center justify-between text-[11px] text-slate-600">
-            <span className="font-semibold text-emerald-800">
+        <div className="border-t border-slate-200 dark:border-[#263142] pt-3">
+          <div className="mb-1 flex items-center justify-between text-[11px] text-slate-600 dark:text-[#A8B3C5]">
+            <span className="font-semibold text-emerald-800 dark:text-[#6EE7B7]">
               زیرنمودار نسبت سوخت به هوا (Wideband AFR)
             </span>
             <span className="font-mono tabular-nums" dir="ltr">
@@ -335,17 +337,17 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
   return (
     <div className="space-y-4">
       {/* WinOLS Telemetry Header & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-mono tabular-nums" dir="ltr">
-          <span className="font-bold text-[#1E3A5F]">{payload.mapCode}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#263142] pb-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-[#A8B3C5] font-mono tabular-nums" dir="ltr">
+          <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{payload.mapCode}</span>
           <span aria-hidden="true">·</span>
-          <span className="font-bold text-amber-700">{payload.hexAddress}</span>
+          <span className="font-bold text-amber-700 dark:text-[#FCD34D]">{payload.hexAddress}</span>
           <span aria-hidden="true">·</span>
           <span>{payload.factorOffset}</span>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#1F2A3A] p-1">
             {(
               [
                 ['tuned', 'نسخه ریمپ'],
@@ -359,8 +361,8 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
                 onClick={() => setMatrixMode(m)}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   matrixMode === m
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                    : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
                 }`}
               >
                 {label}
@@ -372,8 +374,8 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
             onClick={() => setShow2DSlice((v) => !v)}
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
               show2DSlice
-                ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#232E3E]'
             }`}
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -383,28 +385,28 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
       </div>
 
       {/* Selected Cell Precision Inspector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-3 text-slate-700">
-          <span className="font-semibold text-slate-900">سلول انتخاب‌شده:</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-slate-700 dark:text-[#CBD5E1]">
+          <span className="font-semibold text-slate-900 dark:text-[#E8ECF2]">سلول انتخاب‌شده:</span>
           <span className="font-mono tabular-nums" dir="ltr">
             RPM = <strong>{payload.rpmAxis[selectedCell.c]}</strong> · Load ={' '}
             <strong>{payload.loadAxis[selectedCell.r]}%</strong>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums" dir="ltr">
-          <span className="text-slate-600">
+          <span className="text-slate-600 dark:text-[#A8B3C5]">
             Ori: <strong>{selStock}</strong>
           </span>
-          <span className="text-[#1E3A5F]">
+          <span className="text-[#1E3A5F] dark:text-[#7EB3F5]">
             Mod: <strong>{selTuned}</strong> {payload.unit}
           </span>
           <span
             className={`font-bold ${
               selDelta > 0
-                ? 'text-emerald-700'
+                ? 'text-emerald-700 dark:text-[#6EE7B7]'
                 : selDelta < 0
-                  ? 'text-rose-700'
-                  : 'text-slate-500'
+                  ? 'text-rose-700 dark:text-[#FDA4AF]'
+                  : 'text-slate-500 dark:text-[#8E9BB0]'
             }`}
           >
             Δ {selDelta > 0 ? `+${selDelta}` : selDelta} ({selDeltaPct > 0 ? `+${selDeltaPct}` : selDeltaPct}%)
@@ -417,7 +419,7 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
         <table className="w-full border-separate border-spacing-[2px] text-center font-mono text-xs tabular-nums">
           <thead>
             <tr>
-              <th className="px-2 py-1.5 text-[10.5px] font-bold text-slate-500 bg-slate-100 rounded">
+              <th className="px-2 py-1.5 text-[10.5px] font-bold text-slate-500 dark:text-[#8E9BB0] bg-slate-100 dark:bg-[#1F2A3A] rounded">
                 Load \ RPM
               </th>
               {payload.rpmAxis.map((rpm, cIdx) => (
@@ -425,8 +427,8 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
                   key={rpm}
                   className={`px-2 py-1.5 text-[11px] font-bold rounded ${
                     selectedCell.c === cIdx
-                      ? 'bg-[#1E3A5F] text-white'
-                      : 'bg-slate-100 text-slate-700'
+                      ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                      : 'bg-slate-100 dark:bg-[#1F2A3A] text-slate-700 dark:text-[#CBD5E1]'
                   }`}
                 >
                   {rpm}
@@ -442,8 +444,8 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
                   <td
                     className={`px-2 py-2 text-[11px] font-bold rounded ${
                       selectedCell.r === rIdx
-                        ? 'bg-[#1E3A5F] text-white'
-                        : 'bg-slate-100 text-slate-700'
+                        ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                        : 'bg-slate-100 dark:bg-[#1F2A3A] text-slate-700 dark:text-[#CBD5E1]'
                     }`}
                   >
                     {loadVal}%
@@ -496,12 +498,12 @@ function WinolsInteractiveView({ payload }: { payload: WinolsHeatmapPayload }) {
 
       {/* Optional Interactive 2D Profile Slice for Selected Load Row */}
       {show2DSlice && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <div className="mb-2 flex items-center justify-between text-xs text-slate-700">
-            <span className="font-bold text-[#1E3A5F]">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-white dark:bg-[#161D27] p-3">
+          <div className="mb-2 flex items-center justify-between text-xs text-slate-700 dark:text-[#CBD5E1]">
+            <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
               برش ۲بعدی WinOLS در بار {toPersianDigits(payload.loadAxis[selectedCell.r])}٪
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">
               برای تغییر ردیف بار، روی هر سلول جدول بالا کلیک کنید
             </span>
           </div>
@@ -545,10 +547,10 @@ function EcuPinoutInteractiveView({ payload }: { payload: EcuPinoutPayload }) {
 
   const railMeta: Record<EcuPinSpec['rail'], { labelFa: string; border: string; bg: string; badge: string }> = {
     power: { labelFa: 'تغذیه +12V', border: 'border-rose-300', bg: 'bg-rose-50/70', badge: 'bg-rose-700 text-white' },
-    ground: { labelFa: 'بدنه GND', border: 'border-slate-400', bg: 'bg-slate-100', badge: 'bg-slate-800 text-white' },
+    ground: { labelFa: 'بدنه GND', border: 'border-slate-400', bg: 'bg-slate-100 dark:bg-[#1F2A3A]', badge: 'bg-slate-800 text-white' },
     can_comm: { labelFa: 'شبکه CAN/K-Line', border: 'border-blue-300', bg: 'bg-blue-50/70', badge: 'bg-blue-700 text-white' },
-    sensor: { labelFa: 'سنسور ورودی', border: 'border-emerald-300', bg: 'bg-emerald-50/70', badge: 'bg-emerald-700 text-white' },
-    actuator: { labelFa: 'عملگر خروجی', border: 'border-amber-300', bg: 'bg-amber-50/70', badge: 'bg-amber-700 text-white' },
+    sensor: { labelFa: 'سنسور ورودی', border: 'border-emerald-300 dark:border-[#245E42]', bg: 'bg-emerald-50/70', badge: 'bg-emerald-700 text-white' },
+    actuator: { labelFa: 'عملگر خروجی', border: 'border-amber-300 dark:border-[#6B4F1A]', bg: 'bg-amber-50/70', badge: 'bg-amber-700 text-white' },
   };
 
   const visiblePins =
@@ -556,16 +558,16 @@ function EcuPinoutInteractiveView({ payload }: { payload: EcuPinoutPayload }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="text-xs font-mono font-bold text-[#1E3A5F]" dir="ltr">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#263142] pb-3">
+        <div className="text-xs font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
           {payload.ecuName}
         </div>
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#1F2A3A] p-1">
           <button
             type="button"
             onClick={() => setRailFilter('all')}
             className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap ${
-              railFilter === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              railFilter === 'all' ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs' : 'text-slate-600 dark:text-[#A8B3C5]'
             }`}
           >
             همه پایه‌ها
@@ -576,7 +578,7 @@ function EcuPinoutInteractiveView({ payload }: { payload: EcuPinoutPayload }) {
               type="button"
               onClick={() => setRailFilter(rail)}
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap ${
-                railFilter === rail ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                railFilter === rail ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs' : 'text-slate-600 dark:text-[#A8B3C5]'
               }`}
             >
               {railMeta[rail].labelFa}
@@ -595,16 +597,16 @@ function EcuPinoutInteractiveView({ payload }: { payload: EcuPinoutPayload }) {
               type="button"
               onClick={() => setSelectedPin(p)}
               className={`text-right rounded-lg border p-3 transition-colors cursor-pointer ${st.border} ${st.bg} ${
-                active ? 'ring-2 ring-[#1E3A5F]' : 'hover:bg-white'
+                active ? 'ring-2 ring-[#1E3A5F]' : 'hover:bg-white dark:hover:bg-[#232E3E]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-900">{p.label}</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-[#E8ECF2]">{p.label}</span>
                 <span className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold ${st.badge}`} dir="ltr">
                   {p.pin}
                 </span>
               </div>
-              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-600 font-mono tabular-nums" dir="ltr">
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-600 dark:text-[#A8B3C5] font-mono tabular-nums" dir="ltr">
                 <span>{p.voltageRange}</span>
                 <span className="truncate max-w-[140px]">{p.signalSpec}</span>
               </div>
@@ -614,13 +616,13 @@ function EcuPinoutInteractiveView({ payload }: { payload: EcuPinoutPayload }) {
       </div>
 
       {selectedPin && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="font-bold text-[#1E3A5F]">پایه {selectedPin.pin}:</span>{' '}
-            <span className="text-slate-800">{selectedPin.label}</span>{' '}
-            <span className="text-slate-500">({railMeta[selectedPin.rail].labelFa})</span>
+            <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">پایه {selectedPin.pin}:</span>{' '}
+            <span className="text-slate-800 dark:text-[#DCE3EE]">{selectedPin.label}</span>{' '}
+            <span className="text-slate-500 dark:text-[#8E9BB0]">({railMeta[selectedPin.rail].labelFa})</span>
           </div>
-          <div className="font-mono text-slate-700 tabular-nums" dir="ltr">
+          <div className="font-mono text-slate-700 dark:text-[#CBD5E1] tabular-nums" dir="ltr">
             {selectedPin.voltageRange} · {selectedPin.signalSpec}
           </div>
         </div>
@@ -641,15 +643,15 @@ function DiagnosticWaveformInteractiveView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="text-xs text-slate-700">
-          <span className="font-bold text-slate-900">{payload.sensorName}</span>
-          <span className="mx-2 text-slate-400">·</span>
-          <span className="font-mono font-bold text-rose-700" dir="ltr">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#263142] pb-3">
+        <div className="text-xs text-slate-700 dark:text-[#CBD5E1]">
+          <span className="font-bold text-slate-900 dark:text-[#E8ECF2]">{payload.sensorName}</span>
+          <span className="mx-2 text-slate-400 dark:text-[#7D8A9E]">·</span>
+          <span className="font-mono font-bold text-rose-700 dark:text-[#FDA4AF]" dir="ltr">
             DTC: {payload.dtcCodes.join(' / ')}
           </span>
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-[#1F2A3A] p-1">
           {(
             [
               ['both', 'مقایسه هم‌زمان'],
@@ -662,7 +664,7 @@ function DiagnosticWaveformInteractiveView({
               type="button"
               onClick={() => setTraceMode(m)}
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap ${
-                traceMode === m ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                traceMode === m ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs' : 'text-slate-600 dark:text-[#A8B3C5]'
               }`}
             >
               {label}
@@ -730,7 +732,7 @@ function DiagnosticWaveformInteractiveView({
         </ResponsiveContainer>
       </div>
 
-      <ol className="space-y-1.5 pr-4 text-xs text-slate-700 list-decimal">
+      <ol className="space-y-1.5 pr-4 text-xs text-slate-700 dark:text-[#CBD5E1] list-decimal">
         {payload.diagnosticSteps.map((step, idx) => (
           <li key={idx} className="leading-6">
             {step}
@@ -761,22 +763,22 @@ function AfrIgnitionInteractiveView({ payload }: { payload: AfrIgnitionPayload }
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-slate-200 pb-3">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-          <div className="text-[11px] text-slate-500">دور موتور انتخاب‌شده</div>
-          <div className="mt-1 font-mono text-base font-bold text-[#1E3A5F] tabular-nums" dir="ltr">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-slate-200 dark:border-[#263142] pb-3">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">دور موتور انتخاب‌شده</div>
+          <div className="mt-1 font-mono text-base font-bold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums" dir="ltr">
             {currentPt.rpm} RPM
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-          <div className="text-[11px] text-slate-500">آوانس ریمپ / حاشیه امن ناک</div>
-          <div className="mt-1 font-mono text-base font-bold text-emerald-700 tabular-nums" dir="ltr">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">آوانس ریمپ / حاشیه امن ناک</div>
+          <div className="mt-1 font-mono text-base font-bold text-emerald-700 dark:text-[#6EE7B7] tabular-nums" dir="ltr">
             {currentPt.tunedAdvanceDeg}° BTDC · Margin {knockMargin}°
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-          <div className="text-[11px] text-slate-500">وضعیت مخلوط سوخت (AFR)</div>
-          <div className="mt-1 text-xs font-bold text-slate-800">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">وضعیت مخلوط سوخت (AFR)</div>
+          <div className="mt-1 text-xs font-bold text-slate-800 dark:text-[#DCE3EE]">
             <span className="font-mono tabular-nums" dir="ltr">
               {currentPt.afr}:1
             </span>{' '}
@@ -787,7 +789,7 @@ function AfrIgnitionInteractiveView({ payload }: { payload: AfrIgnitionPayload }
 
       {/* Interactive RPM Scrubber */}
       <div className="flex items-center gap-3 text-xs">
-        <label htmlFor="afr-rpm-slider" className="shrink-0 font-semibold text-slate-700">
+        <label htmlFor="afr-rpm-slider" className="shrink-0 font-semibold text-slate-700 dark:text-[#CBD5E1]">
           بررسی نقطه کاری (RPM):
         </label>
         <input
@@ -799,7 +801,7 @@ function AfrIgnitionInteractiveView({ payload }: { payload: AfrIgnitionPayload }
           onChange={(e) => setSelectedIdx(Number(e.target.value))}
           className="flex-1 accent-[#1E3A5F] cursor-pointer"
         />
-        <span className="font-mono font-bold text-slate-700 tabular-nums" dir="ltr">
+        <span className="font-mono font-bold text-slate-700 dark:text-[#CBD5E1] tabular-nums" dir="ltr">
           {currentPt.rpm}
         </span>
       </div>
@@ -858,28 +860,28 @@ function NumericTelemetryInteractiveView({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 pb-4">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">بیشینه ({payload.primarySeriesLabel})</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-200 dark:border-[#263142] pb-4">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">بیشینه ({payload.primarySeriesLabel})</div>
           <div className="mt-1 flex items-baseline gap-1 font-mono tabular-nums" dir="ltr">
-            <span className="text-lg font-bold text-[#1E3A5F]">{payload.peakPrimary}</span>
-            <span className="text-xs text-slate-500">{payload.primaryUnit}</span>
+            <span className="text-lg font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{payload.peakPrimary}</span>
+            <span className="text-xs text-slate-500 dark:text-[#8E9BB0]">{payload.primaryUnit}</span>
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">میانگین / کمینه</div>
-          <div className="mt-1 font-mono text-sm font-bold text-slate-800 tabular-nums" dir="ltr">
-            {payload.avgPrimary} <span className="text-xs font-normal text-slate-500">/ {payload.minPrimary} {payload.primaryUnit}</span>
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">میانگین / کمینه</div>
+          <div className="mt-1 font-mono text-sm font-bold text-slate-800 dark:text-[#DCE3EE] tabular-nums" dir="ltr">
+            {payload.avgPrimary} <span className="text-xs font-normal text-slate-500 dark:text-[#8E9BB0]">/ {payload.minPrimary} {payload.primaryUnit}</span>
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">کلیدواژه‌های محرک پایتون</div>
-          <div className="mt-1 text-xs font-bold text-emerald-800 truncate">
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">کلیدواژه‌های محرک پایتون</div>
+          <div className="mt-1 text-xs font-bold text-emerald-800 dark:text-[#6EE7B7] truncate">
             {payload.matchedKeywords.join(' · ')}
           </div>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 flex flex-col justify-between">
-          <div className="text-[11px] text-slate-500">لایه‌های نمودار</div>
+        <div className="rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-2.5 flex flex-col justify-between">
+          <div className="text-[11px] text-slate-500 dark:text-[#8E9BB0]">لایه‌های نمودار</div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {payload.safeLimitValue !== undefined && (
               <button
@@ -888,7 +890,7 @@ function NumericTelemetryInteractiveView({
                 className={`px-2 py-1 text-[11px] font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
                   showLimit
                     ? 'border-rose-700 bg-rose-700 text-white'
-                    : 'border-slate-300 bg-white text-slate-600'
+                    : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-600 dark:text-[#A8B3C5]'
                 }`}
               >
                 حد ایمن
@@ -901,7 +903,7 @@ function NumericTelemetryInteractiveView({
                 className={`px-2 py-1 text-[11px] font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
                   showSecondary
                     ? 'border-amber-700 bg-amber-700 text-white'
-                    : 'border-slate-300 bg-white text-slate-600'
+                    : 'border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] text-slate-600 dark:text-[#A8B3C5]'
                 }`}
               >
                 سری دوم
@@ -1062,13 +1064,13 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
   return (
     <figure
       data-testid={`adaptive-visual-exhibit-${block.visualKind}`}
-      className="my-7 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+      className="my-7 overflow-hidden rounded-xl border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
     >
       {/* Top Instrument Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span className="font-semibold text-[#1E3A5F]">{kindLabelFa[block.visualKind]}</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-[#8E9BB0]">
+            <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">{kindLabelFa[block.visualKind]}</span>
             <span aria-hidden="true">·</span>
             <span>
               {block.renderedByPython
@@ -1078,11 +1080,11 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
             {block.groundedFromText && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-emerald-700 font-medium">مبتنی بر ارقام متن فصل</span>
+                <span className="text-emerald-700 dark:text-[#6EE7B7] font-medium">مبتنی بر ارقام متن فصل</span>
               </>
             )}
           </div>
-          <h5 className="mt-0.5 text-[14px] font-extrabold text-slate-900 leading-snug">
+          <h5 className="mt-0.5 text-[14px] font-extrabold text-slate-900 dark:text-[#E8ECF2] leading-snug">
             {block.title}
           </h5>
         </div>
@@ -1095,8 +1097,8 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
               onClick={() => setViewTab('interactive')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 viewTab === 'interactive'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                  : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -1107,8 +1109,8 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
               onClick={() => setViewTab('python_svg')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 viewTab === 'python_svg'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                  : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
               }`}
             >
               <ImageIcon className="h-3.5 w-3.5" />
@@ -1120,8 +1122,8 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
                 onClick={() => setViewTab('python_code')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   viewTab === 'python_code'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-[#161D27] text-slate-900 dark:text-[#E8ECF2] shadow-xs'
+                    : 'text-slate-600 dark:text-[#A8B3C5] hover:text-slate-900 dark:hover:text-[#E8ECF2]'
                 }`}
               >
                 <Code2 className="h-3.5 w-3.5" />
@@ -1135,7 +1137,7 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
             onClick={handleDownloadPng}
             disabled={downloadingPng}
             title="دانلود تصویر باکیفیت PNG از این نمودار"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             <span>PNG</span>
@@ -1144,14 +1146,43 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
       </div>
 
       {/* Main Stage Canvas */}
-      <div className="p-4 sm:p-5 bg-white">
+      <div className="p-4 sm:p-5 bg-white dark:bg-[#161D27]">
         {viewTab === 'interactive' && (
           <>
             {block.payload.kind === 'dyno_chart' && (
-              <DynoInteractiveView payload={block.payload} />
+              <DynoChartWidget
+                payload={{
+                  stageLabel: block.payload.stageLabel,
+                  peakTunedHp: block.payload.peakTunedHp,
+                  peakStockHp: block.payload.peakStockHp,
+                  peakTunedTorqueNm: block.payload.peakTunedTorqueNm,
+                  peakStockTorqueNm: block.payload.peakStockTorqueNm,
+                  torqueUnit: 'Nm',
+                  points: block.payload.points.map((p) => ({
+                    rpm: p.rpm,
+                    tunedHp: p.tunedHp,
+                    stockHp: p.stockHp,
+                    tunedTorqueNm: p.tunedTorqueNm,
+                    stockTorqueNm: p.stockTorqueNm,
+                    tunedAfr: p.tunedAfr,
+                    stockAfr: p.stockAfr,
+                  })),
+                }}
+              />
             )}
             {block.payload.kind === 'winols_heatmap' && (
-              <WinolsInteractiveView payload={block.payload} />
+              <WinOlsMapWidget
+                payload={{
+                  mapCode: block.payload.mapCode,
+                  hexAddress: block.payload.hexAddress,
+                  factorOffset: block.payload.factorOffset,
+                  unit: block.payload.unit,
+                  rpmAxis: block.payload.rpmAxis,
+                  loadAxis: block.payload.loadAxis,
+                  stockMatrix: block.payload.stockMatrix,
+                  tunedMatrix: block.payload.tunedMatrix,
+                }}
+              />
             )}
             {block.payload.kind === 'ecu_pinout' && (
               <EcuPinoutInteractiveView payload={block.payload} />
@@ -1171,7 +1202,7 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
         {viewTab === 'python_svg' && (
           <div className="space-y-2">
             <div
-              className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2 [&>svg]:h-auto [&>svg]:w-full"
+              className="overflow-hidden rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] p-2 [&>svg]:h-auto [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: sanitizeSvgMarkup(activeSvg) }}
             />
           </div>
@@ -1179,13 +1210,13 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
 
         {viewTab === 'python_code' && block.pythonScript && (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-[#A8B3C5]">
               <span>اسکریپت آماده اجرای پایتون (Matplotlib + NumPy)</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#232E3E] cursor-pointer whitespace-nowrap"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copied ? 'کپی شد' : 'کپی کد'}</span>
@@ -1193,7 +1224,7 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
                 <button
                   type="button"
                   onClick={handleDownloadPython}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#1E3A5F] bg-[#1E3A5F] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#162C49] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>دانلود فایل .py</span>
@@ -1211,12 +1242,12 @@ export function AdaptiveVisualExhibit({ block }: AdaptiveVisualExhibitProps) {
       </div>
 
       {/* Pedagogical Footer & Caption */}
-      <figcaption className="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5 space-y-1.5">
-        <div className="text-xs font-bold text-[#1E3A5F]">{block.caption}</div>
-        <p className="text-xs leading-6 text-slate-600">{block.pedagogicalTakeaway}</p>
+      <figcaption className="border-t border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-4 py-3 sm:px-5 space-y-1.5">
+        <div className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{block.caption}</div>
+        <p className="text-xs leading-6 text-slate-600 dark:text-[#A8B3C5]">{block.pedagogicalTakeaway}</p>
         {block.extractedMetrics && block.extractedMetrics.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
-            <span className="font-semibold text-slate-700">داده‌های استخراج‌شده از متن:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500 dark:text-[#8E9BB0]">
+            <span className="font-semibold text-slate-700 dark:text-[#CBD5E1]">داده‌های استخراج‌شده از متن:</span>
             {block.extractedMetrics.map((m, idx) => (
               <span key={idx} className="inline-flex items-center gap-2">
                 {idx > 0 && <span aria-hidden="true">·</span>}

@@ -46,8 +46,10 @@ import { ProjectChangeLogModal } from './components/ProjectChangeLogModal';
 import { GoogleWorkspaceModal } from './components/GoogleWorkspaceModal';
 import { PrintPreviewModal } from './components/PrintPreviewModal';
 import { MasterEncyclopediaAdminModal } from './components/MasterEncyclopediaAdminModal';
+import { SkillStudioModal } from './components/admin/SkillStudioModal';
 import { AdaptiveProjectProfileBanner } from './components/AdaptiveProjectProfileBanner';
 import { CollaborativeHubShell } from './components/collaborative/CollaborativeHubShell';
+import { ThemeToggleButton } from './components/ThemeToggleButton';
 import { ChapterSidebar, SelectedChapterKey } from './components/ChapterSidebar';
 import { QueuedUploadFile } from './components/FileDropzone';
 import { useHarnessRunner } from './hooks/useHarnessRunner';
@@ -62,10 +64,16 @@ import {
   AiModelId,
   ChatProposal,
   DEFAULT_DOCX_CONFIG,
+  DEFAULT_DRIVE_AUTO_SYNC_SETTINGS,
   DeepReviewReportDto,
   DocxExportConfig,
+  DriveAutoSyncSettings,
+  DriveAutoSyncTriggerEvent,
+  DriveSyncedFileRecord,
+  DriveSyncStatusSnapshot,
   FileRole,
   OutlineNodeDto,
+  ParsedBook,
   ProjectBundleDto,
   ProjectSummaryDto,
   ValidationDomain,
@@ -103,6 +111,16 @@ import {
   subscribeProjectLiveState,
   upsertProjectLiveState,
 } from './lib/firebase';
+import {
+  autoSyncWorkspaceFileToDrive,
+  DOCX_MIME_TYPE,
+  fetchProjectDriveSyncSummary,
+  isWorkspaceAuthExpiredError,
+  MARKDOWN_MIME_TYPE,
+  mergeDriveSyncedFileRecords,
+  normalizeDriveAutoSyncSettings,
+  shouldAutoSyncOnEvent,
+} from './lib/googleWorkspace';
 
 function makeSafeFileName(title: string, ext: 'docx' | 'md'): string {
   const safeBase = title
@@ -178,8 +196,17 @@ export default function App() {
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
   const [savingCheckpoint, setSavingCheckpoint] = useState(false);
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
+  const [skillStudioOpen, setSkillStudioOpen] = useState(false);
   const [googleWorkspaceModalOpen, setGoogleWorkspaceModalOpen] = useState(false);
-  const [googleWorkspaceInitialTab, setGoogleWorkspaceInitialTab] = useState<'import' | 'export'>('import');
+  const [googleWorkspaceInitialTab, setGoogleWorkspaceInitialTab] = useState<'import' | 'export' | 'settings'>('import');
+  const [driveSyncStatus, setDriveSyncStatus] = useState<DriveSyncStatusSnapshot>({
+    state: 'disconnected',
+    lastSyncedAt: null,
+    lastCheckedAt: null,
+  });
+  const [driveSyncedFiles, setDriveSyncedFiles] = useState<DriveSyncedFileRecord[]>([]);
+  const [checkingDriveStatus, setCheckingDriveStatus] = useState(false);
+  const [syncingNowToDrive, setSyncingNowToDrive] = useState(false);
   const [showDashboardOverview, setShowDashboardOverview] = useState(false);
   const [highlightedOutlineNodeId, setHighlightedOutlineNodeId] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -400,15 +427,43 @@ export default function App() {
             typeof savedSettings.aiModel === 'string' && savedSettings.aiModel.trim()
               ? savedSettings.aiModel.trim()
               : DEFAULT_DOCX_CONFIG.aiModel,
+          driveAutoSync: normalizeDriveAutoSyncSettings(
+            savedSettings.driveAutoSync || DEFAULT_DRIVE_AUTO_SYNC_SETTINGS
+          ),
           optimization: {
             ...DEFAULT_DOCX_CONFIG.optimization,
             ...(savedSettings.optimization || {}),
           },
         });
-        const savedReview = normalizeDeepReviewReport(
-          (b.project.checkpointJson as { lastDeepReview?: unknown } | null)?.lastDeepReview
-        );
+        const checkpoint = (b.project.checkpointJson || {}) as {
+          lastDeepReview?: unknown;
+          driveSyncStatus?: Partial<DriveSyncStatusSnapshot>;
+          driveSyncedFiles?: DriveSyncedFileRecord[];
+        };
+        const savedReview = normalizeDeepReviewReport(checkpoint.lastDeepReview);
         setDeepReviewReport(savedReview);
+        const persistedFiles = Array.isArray(checkpoint.driveSyncedFiles)
+          ? checkpoint.driveSyncedFiles
+          : [];
+        setDriveSyncedFiles(persistedFiles);
+        const persistedStatus = checkpoint.driveSyncStatus;
+        setDriveSyncStatus((prev) => ({
+          state: workspaceAccessToken
+            ? persistedStatus?.lastSyncedAt
+              ? 'synced'
+              : 'idle'
+            : 'disconnected',
+          lastSyncedAt: persistedStatus?.lastSyncedAt ?? null,
+          lastCheckedAt: prev.lastCheckedAt ?? persistedStatus?.lastCheckedAt ?? null,
+          lastSyncedFileName: persistedStatus?.lastSyncedFileName ?? persistedFiles[0]?.fileName ?? null,
+          lastSyncedFileUrl: persistedStatus?.lastSyncedFileUrl ?? persistedFiles[0]?.webViewLink ?? null,
+          lastFolderPath: persistedStatus?.lastFolderPath ?? persistedFiles[0]?.folderPath ?? null,
+          lastMessageFa: persistedStatus?.lastMessageFa ?? null,
+          lastError: null,
+          accountEmail: prev.accountEmail ?? persistedStatus?.accountEmail ?? null,
+          accountName: prev.accountName ?? persistedStatus?.accountName ?? null,
+          remoteFilesCount: prev.remoteFilesCount ?? persistedStatus?.remoteFilesCount ?? null,
+        }));
         const progress = computeWorkflowProgress({ bundle: b, queuedFilesCount: 0 });
         setActiveStage(progress.recommendedStage);
         markAutoSaved('project', b.project.updatedAt);
@@ -684,11 +739,21 @@ export default function App() {
             typeof savedSettings.aiModel === 'string' && savedSettings.aiModel.trim()
               ? savedSettings.aiModel.trim()
               : DEFAULT_DOCX_CONFIG.aiModel,
+          driveAutoSync: normalizeDriveAutoSyncSettings(
+            savedSettings.driveAutoSync || DEFAULT_DRIVE_AUTO_SYNC_SETTINGS
+          ),
           optimization: {
             ...DEFAULT_DOCX_CONFIG.optimization,
             ...(savedSettings.optimization || {}),
           },
         });
+        const restoredCheckpoint = (res.bundle.project.checkpointJson || {}) as {
+          driveSyncStatus?: Partial<DriveSyncStatusSnapshot>;
+          driveSyncedFiles?: DriveSyncedFileRecord[];
+        };
+        if (Array.isArray(restoredCheckpoint.driveSyncedFiles)) {
+          setDriveSyncedFiles(restoredCheckpoint.driveSyncedFiles);
+        }
         setSelectedView({ kind: 'cover' });
         const progress = computeWorkflowProgress({
           bundle: res.bundle,
@@ -1536,6 +1601,364 @@ export default function App() {
     [activeProjectId, api, markAutoSaving, markAutoSaved, markAutoSaveError]
   );
 
+  const refreshDriveSyncStatus = useCallback(
+    async (tokenOverride?: string) => {
+      const token = tokenOverride || workspaceAccessToken;
+      if (!token) {
+        setDriveSyncStatus((prev) => ({
+          ...prev,
+          state: 'disconnected',
+          lastError: null,
+        }));
+        return;
+      }
+      setCheckingDriveStatus(true);
+      try {
+        const summary = await fetchProjectDriveSyncSummary({ accessToken: token });
+        setDriveSyncStatus((prev) => {
+          const hasExistingFile = Boolean(prev.lastSyncedFileName && prev.lastSyncedAt);
+          return {
+            ...prev,
+            state: hasExistingFile || summary.latestRemoteFile ? 'synced' : 'idle',
+            lastCheckedAt: summary.checkedAt,
+            accountEmail: summary.email || prev.accountEmail || null,
+            accountName: summary.displayName || prev.accountName || null,
+            remoteFilesCount: summary.remoteFilesCount,
+            lastSyncedAt: prev.lastSyncedAt || summary.latestRemoteFile?.modifiedTime || null,
+            lastSyncedFileName:
+              prev.lastSyncedFileName || summary.latestRemoteFile?.name || null,
+            lastSyncedFileUrl:
+              prev.lastSyncedFileUrl || summary.latestRemoteFile?.webViewLink || null,
+            lastMessageFa:
+              summary.remoteFilesCount > 0
+                ? `${toPersianDigits(summary.remoteFilesCount)} فایل خروجی در Google Drive شناسایی شد.`
+                : prev.lastMessageFa || 'اتصال برقرار است؛ فایلی هنوز در درایو ثبت نشده است.',
+            lastError: null,
+          };
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'خطا در بررسی وضعیت همگام‌سازی Google Drive.';
+        setDriveSyncStatus((prev) => ({
+          ...prev,
+          state: isWorkspaceAuthExpiredError(err) ? 'disconnected' : 'error',
+          lastCheckedAt: new Date().toISOString(),
+          lastError: message,
+        }));
+      } finally {
+        setCheckingDriveStatus(false);
+      }
+    },
+    [workspaceAccessToken]
+  );
+
+  useEffect(() => {
+    if (!workspaceAccessToken) {
+      setDriveSyncStatus((prev) => ({
+        ...prev,
+        state: 'disconnected',
+      }));
+      return;
+    }
+    if (workspaceView === 'personal_studio' && activeProjectId) {
+      void refreshDriveSyncStatus(workspaceAccessToken);
+    }
+  }, [workspaceAccessToken, workspaceView, activeProjectId, refreshDriveSyncStatus]);
+
+  const recordDriveSyncSuccess = useCallback(
+    (record: DriveSyncedFileRecord, messageFa?: string) => {
+      let nextFilesSnapshot: DriveSyncedFileRecord[] = [];
+      setDriveSyncedFiles((prev) => {
+        nextFilesSnapshot = mergeDriveSyncedFileRecords(prev, record);
+        return nextFilesSnapshot;
+      });
+
+      const nextStatus: DriveSyncStatusSnapshot = {
+        ...driveSyncStatus,
+        state: 'synced',
+        lastSyncedAt: record.syncedAt,
+        lastCheckedAt: record.syncedAt,
+        lastSyncedFileName: record.fileName,
+        lastSyncedFileUrl: record.webViewLink,
+        lastFolderPath: record.folderPath || driveSyncStatus.lastFolderPath || null,
+        lastMessageFa:
+          messageFa ||
+          (record.updated
+            ? `فایل «${record.fileName}» در درایو به‌روزرسانی شد.`
+            : `فایل «${record.fileName}» در درایو ذخیره شد.`),
+        lastError: null,
+      };
+      setDriveSyncStatus(nextStatus);
+
+      if (activeProjectId) {
+        const mergedCheckpoint = {
+          ...(bundle?.project.checkpointJson || {}),
+          driveSyncStatus: nextStatus,
+          driveSyncedFiles: nextFilesSnapshot,
+        };
+        setBundle((prev) =>
+          prev
+            ? {
+                ...prev,
+                project: {
+                  ...prev.project,
+                  checkpointJson: mergedCheckpoint,
+                },
+              }
+            : prev
+        );
+        void api
+          .updateProject(activeProjectId, {
+            checkpointJson: mergedCheckpoint,
+          })
+          .catch(() => {
+            // Non-blocking persistence of sync history
+          });
+      }
+
+      handleLogProjectActivity({
+        actionType: 'drive_synced',
+        title: `ذخیره در Google Drive — ${record.fileName}`,
+        summary:
+          messageFa ||
+          `فایل «${record.fileName}»${record.folderPath ? ` در مسیر «${record.folderPath}»` : ''} ذخیره و لینک دسترسی آن ثبت شد.`,
+        extraDetails: {
+          fileName: record.fileName,
+          exportFormat: record.format,
+          driveFileId: record.fileId,
+          driveWebViewLink: record.webViewLink,
+          driveFolderPath: record.folderPath,
+          driveUpdated: record.updated,
+          driveSyncTrigger: record.trigger,
+          sizeBytes: record.sizeBytes,
+        },
+      });
+    },
+    [activeProjectId, api, bundle?.project.checkpointJson, driveSyncStatus, handleLogProjectActivity]
+  );
+
+  const syncExportBlobToDriveIfConnected = useCallback(
+    async (params: {
+      bucket: 'wordDocx' | 'pdfs';
+      fileName: string;
+      mimeType: string;
+      data: Blob | string;
+      description: string;
+      triggerEvent?: DriveAutoSyncTriggerEvent;
+      triggerLabelFa?: string;
+    }): Promise<string | null> => {
+      if (!workspaceAccessToken) return null;
+      if (
+        params.triggerEvent &&
+        !shouldAutoSyncOnEvent(config.driveAutoSync, params.triggerEvent)
+      ) {
+        return null;
+      }
+
+      const normalizedSettings = normalizeDriveAutoSyncSettings(config.driveAutoSync);
+      setDriveSyncStatus((prev) => ({
+        ...prev,
+        state: 'syncing',
+        lastError: null,
+      }));
+
+      const performUpload = async (token: string) =>
+        autoSyncWorkspaceFileToDrive({
+          accessToken: token,
+          rootFolderName: normalizedSettings.customRootFolderName || undefined,
+          bucket: params.bucket,
+          fileName: params.fileName,
+          mimeType: params.mimeType,
+          data: params.data,
+          description: params.description,
+        });
+
+      const handleUploadSuccess = (res: Awaited<ReturnType<typeof autoSyncWorkspaceFileToDrive>>) => {
+        const inferredFormat: DriveSyncedFileRecord['format'] = params.fileName
+          .toLowerCase()
+          .endsWith('.md')
+          ? 'md'
+          : 'docx';
+        recordDriveSyncSuccess(
+          {
+            fileId: res.id,
+            fileName: res.name,
+            format: inferredFormat,
+            mimeType: res.mimeType,
+            webViewLink: res.webViewLink,
+            folderPath: res.folderPath,
+            sizeBytes: res.sizeBytes,
+            updated: res.updated,
+            trigger: params.triggerLabelFa || params.description,
+            syncedAt: new Date().toISOString(),
+          },
+          `همگام‌سازی موفق در «${res.folderPath}»`
+        );
+        return res.folderPath;
+      };
+
+      try {
+        const res = await performUpload(workspaceAccessToken);
+        return handleUploadSuccess(res);
+      } catch (err) {
+        if (isWorkspaceAuthExpiredError(err)) {
+          const refreshed = await connectGoogleWorkspace();
+          if (refreshed) {
+            try {
+              const res = await performUpload(refreshed);
+              return handleUploadSuccess(res);
+            } catch (retryErr) {
+              const msg =
+                retryErr instanceof Error
+                  ? retryErr.message
+                  : 'خطا در همگام‌سازی فایل با Google Drive.';
+              setDriveSyncStatus((prev) => ({
+                ...prev,
+                state: 'error',
+                lastError: msg,
+              }));
+              return null;
+            }
+          }
+        }
+        const msg =
+          err instanceof Error ? err.message : 'خطا در همگام‌سازی فایل با Google Drive.';
+        setDriveSyncStatus((prev) => ({
+          ...prev,
+          state: 'error',
+          lastError: msg,
+        }));
+        console.warn('[PersonalStudio] Auto-sync export to Drive warning:', err);
+        return null;
+      }
+    },
+    [workspaceAccessToken, config.driveAutoSync, connectGoogleWorkspace, recordDriveSyncSuccess]
+  );
+
+  const syncUpdatedBookDocxIfConnected = useCallback(
+    async (
+      book: ParsedBook | null | undefined,
+      descriptionPrefix: string,
+      triggerEvent?: DriveAutoSyncTriggerEvent,
+      triggerLabelFa?: string
+    ): Promise<string | null> => {
+      if (!workspaceAccessToken || !book) return null;
+      if (triggerEvent && !shouldAutoSyncOnEvent(config.driveAutoSync, triggerEvent)) {
+        return null;
+      }
+      const normalizedSettings = normalizeDriveAutoSyncSettings(config.driveAutoSync);
+      let lastPath: string | null = null;
+      try {
+        if (normalizedSettings.formats.docx) {
+          const blob = await generateDocxBlob(book, config);
+          const fileName = makeSafeFileName(book.title, 'docx');
+          lastPath = await syncExportBlobToDriveIfConnected({
+            bucket: 'wordDocx',
+            fileName,
+            mimeType: DOCX_MIME_TYPE,
+            data: blob,
+            description: `${descriptionPrefix} — ${book.title}`,
+            triggerEvent,
+            triggerLabelFa: triggerLabelFa || descriptionPrefix,
+          });
+        }
+        if (normalizedSettings.formats.markdown) {
+          const md = exportBookToMarkdown(book);
+          const mdFileName = makeSafeFileName(book.title, 'md');
+          const mdPath = await syncExportBlobToDriveIfConnected({
+            bucket: 'pdfs',
+            fileName: mdFileName,
+            mimeType: MARKDOWN_MIME_TYPE,
+            data: md,
+            description: `${descriptionPrefix} (Markdown) — ${book.title}`,
+            triggerEvent,
+            triggerLabelFa: triggerLabelFa || descriptionPrefix,
+          });
+          if (mdPath) lastPath = mdPath;
+        }
+        return lastPath;
+      } catch (err) {
+        console.warn('[PersonalStudio] Auto-sync book docx warning:', err);
+        return lastPath;
+      }
+    },
+    [workspaceAccessToken, config, syncExportBlobToDriveIfConnected]
+  );
+
+  const handleSyncNowToDrive = useCallback(async () => {
+    const targetBook = bundle?.project.bookSnapshotJson ?? null;
+    if (!targetBook) {
+      setBannerError('برای همگام‌سازی با Google Drive ابتدا باید سند نهایی در مرحله ۴ ساخته شود.');
+      return;
+    }
+    let token = workspaceAccessToken;
+    if (!token) {
+      token = await connectGoogleWorkspace();
+    }
+    if (!token) return;
+    setSyncingNowToDrive(true);
+    try {
+      const path = await syncUpdatedBookDocxIfConnected(
+        targetBook,
+        'همگام‌سازی فوری از پنل پروژه',
+        undefined,
+        'همگام‌سازی دستی فوری از پنل پروژه'
+      );
+      if (path) {
+        setBannerToast(`فایل نهایی پروژه با موفقیت در Google Drive (${path}) همگام‌سازی شد.`);
+      }
+    } finally {
+      setSyncingNowToDrive(false);
+    }
+  }, [bundle?.project.bookSnapshotJson, workspaceAccessToken, connectGoogleWorkspace, syncUpdatedBookDocxIfConnected]);
+
+  const handleSaveDriveAutoSyncSettings = useCallback(
+    async (nextSettings: DriveAutoSyncSettings) => {
+      const normalized = normalizeDriveAutoSyncSettings(nextSettings);
+      handleChangeConfig({ driveAutoSync: normalized });
+      handleLogProjectActivity({
+        actionType: 'settings_updated',
+        title: 'به‌روزرسانی تنظیمات همگام‌سازی Google Drive',
+        summary: normalized.enabled
+          ? `آپلود خودکار فعال (${normalized.scheduleMode === 'interval' ? `زمان‌بندی هر ${normalized.scheduleIntervalMinutes} دقیقه` : 'مبتنی بر رویداد'})`
+          : 'آپلود خودکار در Google Drive غیرفعال شد.',
+        extraDetails: {
+          note: `Drive auto-sync: ${normalized.enabled ? 'enabled' : 'disabled'}, mode=${normalized.scheduleMode}`,
+        },
+      });
+    },
+    [handleChangeConfig, handleLogProjectActivity]
+  );
+
+  // Periodic scheduled auto-sync when user configured interval mode
+  useEffect(() => {
+    const syncSettings = normalizeDriveAutoSyncSettings(config.driveAutoSync);
+    const currentBook = bundle?.project.bookSnapshotJson ?? null;
+    if (
+      !workspaceAccessToken ||
+      !currentBook ||
+      !syncSettings.enabled ||
+      syncSettings.scheduleMode !== 'interval'
+    ) {
+      return;
+    }
+    const intervalMs = syncSettings.scheduleIntervalMinutes * 60 * 1000;
+    const timer = window.setInterval(() => {
+      void syncUpdatedBookDocxIfConnected(
+        currentBook,
+        `همگام‌سازی زمان‌بندی‌شده (هر ${syncSettings.scheduleIntervalMinutes} دقیقه)`,
+        undefined,
+        `زمان‌بندی خودکار هر ${toPersianDigits(syncSettings.scheduleIntervalMinutes)} دقیقه`
+      );
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [
+    workspaceAccessToken,
+    bundle?.project.bookSnapshotJson,
+    config.driveAutoSync,
+    syncUpdatedBookDocxIfConnected,
+  ]);
+
   const handleApproveAndFinalize = useCallback(
     async (
       approvedNodes: OutlineNodeDto[],
@@ -1571,7 +1994,20 @@ export default function App() {
           message: 'مرحله ۴ (صفحه‌آرایی و کادربندی) آماده بازبینی و غنی‌سازی اختیاری است.',
           workflowMode,
         });
-        setBannerToast('مرحله ۴ انجام شد: پیش‌نمایش کادربندی‌شده آماده بازبینی، غنی‌سازی اختیاری و انتقال به مرحله ۵ (خروجی) است.');
+
+        const drivePath = await syncUpdatedBookDocxIfConnected(
+          finished.project.bookSnapshotJson,
+          'خروجی نهایی خودکار استودیو',
+          'stage4_finalize',
+          'اتمام مرحله ۴ (نسخه نهایی)'
+        );
+        const driveSyncNotice = drivePath
+          ? ` و نسخه نهایی در Google Drive (${drivePath}) ذخیره شد`
+          : '';
+
+        setBannerToast(
+          `مرحله ۴ انجام شد: پیش‌نمایش کادربندی‌شده آماده بازبینی، غنی‌سازی اختیاری و انتقال به مرحله ۵ (خروجی) است${driveSyncNotice}.`
+        );
       } catch (err) {
         markAutoSaveError();
         setBannerError(err instanceof Error ? err.message : 'خطا در تدوین نهایی سند.');
@@ -1584,6 +2020,7 @@ export default function App() {
       api,
       workflowMode,
       config.validationDomain,
+      syncUpdatedBookDocxIfConnected,
       refreshProjectsList,
       syncFirestoreJobState,
       markAutoSaving,
@@ -1666,15 +2103,22 @@ export default function App() {
         setBundle(res.bundle);
         markAutoSaved('units', res.bundle.project.updatedAt);
       }
+      const drivePath = await syncUpdatedBookDocxIfConnected(
+        res.bundle?.project.bookSnapshotJson,
+        'به‌روزرسانی خودکار پس از تکمیل با جستجوی گوگل',
+        'web_grounding',
+        'تکمیل کل سند با جستجوی گوگل'
+      );
+      const driveNotice = drivePath ? ` + ذخیره در Google Drive (${drivePath})` : '';
       const done = res.enrichedChaptersCount ?? 0;
       const total = res.totalChapters ?? done;
       if (res.failedChaptersCount && res.failedChaptersCount > 0) {
         setBannerToast(
-          `تکمیل با جستجوی گوگل برای ${toPersianDigits(done)} از ${toPersianDigits(total)} فصل انجام شد (بخشی از فصل‌ها به دلیل محدودیت سهمیه متوقف شد).`
+          `تکمیل با جستجوی گوگل برای ${toPersianDigits(done)} از ${toPersianDigits(total)} فصل انجام شد (بخشی از فصل‌ها به دلیل محدودیت سهمیه متوقف شد)${driveNotice}.`
         );
       } else {
         setBannerToast(
-          `کل متن خروجی (${toPersianDigits(done)} فصل) با جستجوی گوگل و لینک منابع معتبر در باکس‌های مجزا تکمیل شد.`
+          `کل متن خروجی (${toPersianDigits(done)} فصل) با جستجوی گوگل و لینک منابع معتبر در باکس‌های مجزا تکمیل شد${driveNotice}.`
         );
       }
     } catch (err) {
@@ -1685,7 +2129,7 @@ export default function App() {
     } finally {
       setEnrichingFullGoogle(false);
     }
-  }, [activeProjectId, api, markAutoSaving, markAutoSaved, markAutoSaveError]);
+  }, [activeProjectId, api, syncUpdatedBookDocxIfConnected, markAutoSaving, markAutoSaved, markAutoSaveError]);
 
   const handleResolveBookImagesParallel = useCallback(async () => {
     if (!activeProjectId) return;
@@ -1800,8 +2244,15 @@ export default function App() {
         (counts.calloutsAdded || 0) +
         (counts.tablesAdded || 0) +
         (counts.paragraphsAdded || 0);
+      const drivePath = await syncUpdatedBookDocxIfConnected(
+        res.bundle?.project.bookSnapshotJson,
+        'به‌روزرسانی خودکار پس از بازبینی عمیق هوش مصنوعی',
+        'deep_ai_review',
+        'بازبینی عمیق هوش مصنوعی'
+      );
+      const driveNotice = drivePath ? ` + ذخیره در Google Drive (${drivePath})` : '';
       setBannerToast(
-        `بازبینی عمیق هوش مصنوعی (${normalizedReview.thinkingLevel}) انجام شد — امتیاز کیفیت ${toPersianDigits(normalizedReview.overallScore)} از ۱۰۰ و ${toPersianDigits(totalFixes)} بهبود بدون افت روی سند اعمال گردید.`
+        `بازبینی عمیق هوش مصنوعی (${normalizedReview.thinkingLevel}) انجام شد — امتیاز کیفیت ${toPersianDigits(normalizedReview.overallScore)} از ۱۰۰ و ${toPersianDigits(totalFixes)} بهبود بدون افت روی سند اعمال گردید${driveNotice}.`
       );
     } catch (err) {
       markAutoSaveError();
@@ -1812,7 +2263,7 @@ export default function App() {
       setRunningDeepReview(false);
       setDeepReviewProgress(null);
     }
-  }, [activeProjectId, api, markAutoSaving, markAutoSaved, markAutoSaveError]);
+  }, [activeProjectId, api, syncUpdatedBookDocxIfConnected, markAutoSaving, markAutoSaved, markAutoSaveError]);
 
   const handleRescanConflicts = useCallback(async () => {
     if (!activeProjectId) return;
@@ -1904,10 +2355,20 @@ export default function App() {
       if (res.bundle) {
         setBundle(res.bundle);
         markAutoSaved('units', res.bundle.project.updatedAt);
-        setBannerToast(`تغییر «${proposal.title}» با موفقیت روی سند و پایگاه داده اعمال شد.`);
+        const drivePath = await syncUpdatedBookDocxIfConnected(
+          res.bundle.project.bookSnapshotJson,
+          `به‌روزرسانی خودکار پس از اعمال پیشنهاد «${proposal.title}»`,
+          'ai_proposal',
+          `اعمال پیشنهاد «${proposal.title}»`
+        );
+        setBannerToast(
+          drivePath
+            ? `تغییر «${proposal.title}» روی سند اعمال و نسخه نهایی در Google Drive (${drivePath}) ذخیره شد.`
+            : `تغییر «${proposal.title}» با موفقیت روی سند و پایگاه داده اعمال شد.`
+        );
       }
     },
-    [activeProjectId, api, markAutoSaved]
+    [activeProjectId, api, syncUpdatedBookDocxIfConnected, markAutoSaved]
   );
 
   const handleDownloadDocx = useCallback(async () => {
@@ -1919,11 +2380,26 @@ export default function App() {
       const blob = await generateDocxBlob(book, config);
       const fileName = makeSafeFileName(book.title, 'docx');
       triggerBlobDownload(blob, fileName);
-      setBannerToast(`فایل ورد با فونت ${config.fontFamily} و راست‌چین کامل دانلود شد.`);
+
+      const drivePath = await syncExportBlobToDriveIfConnected({
+        bucket: 'wordDocx',
+        fileName,
+        mimeType: DOCX_MIME_TYPE,
+        data: blob,
+        description: `فایل ورد راست‌چین با فونت ${config.fontFamily} (${book.chapters.length} فصل)`,
+        triggerEvent: 'manual_export',
+        triggerLabelFa: 'خروجی دستی Word (.docx)',
+      });
+
+      setBannerToast(
+        drivePath
+          ? `فایل ورد با فونت ${config.fontFamily} دانلود و در Google Drive (${drivePath}) ذخیره شد.`
+          : `فایل ورد با فونت ${config.fontFamily} و راست‌چین کامل دانلود شد.`
+      );
       handleLogProjectActivity({
         actionType: 'docx_exported',
         title: `خروجی فایل ورد (.docx) — ${fileName}`,
-        summary: `فایل ورد راست‌چین با فونت ${config.fontFamily} (${book.chapters.length} فصل) ساخته و دانلود شد.`,
+        summary: `فایل ورد راست‌چین با فونت ${config.fontFamily} (${book.chapters.length} فصل) ساخته، دانلود${drivePath ? ' و در درایو ذخیره' : ''} شد.`,
         extraDetails: {
           format: 'docx',
           fileName,
@@ -1936,16 +2412,31 @@ export default function App() {
     } finally {
       setExportingDocx(false);
     }
-  }, [bundle?.project.bookSnapshotJson, config, handleLogProjectActivity]);
+  }, [bundle?.project.bookSnapshotJson, config, handleLogProjectActivity, syncExportBlobToDriveIfConnected]);
 
-  const handleDownloadMarkdown = useCallback(() => {
+  const handleDownloadMarkdown = useCallback(async () => {
     const book = bundle?.project.bookSnapshotJson;
     if (!book) return;
     const md = exportBookToMarkdown(book);
     const fileName = makeSafeFileName(book.title, 'md');
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     triggerBlobDownload(blob, fileName);
-    setBannerToast('نسخه Markdown تمیز سند دانلود شد.');
+
+    const drivePath = await syncExportBlobToDriveIfConnected({
+      bucket: 'pdfs',
+      fileName,
+      mimeType: MARKDOWN_MIME_TYPE,
+      data: md,
+      description: `خروجی Markdown کامل (${book.chapters.length} فصل)`,
+      triggerEvent: 'manual_export',
+      triggerLabelFa: 'خروجی دستی Markdown (.md)',
+    });
+
+    setBannerToast(
+      drivePath
+        ? `نسخه Markdown تمیز سند دانلود و در Google Drive (${drivePath}) ذخیره شد.`
+        : 'نسخه Markdown تمیز سند دانلود شد.'
+    );
     handleLogProjectActivity({
       actionType: 'markdown_exported',
       title: `خروجی Markdown تمیز — ${fileName}`,
@@ -1956,7 +2447,7 @@ export default function App() {
         chaptersCount: book.chapters.length,
       },
     });
-  }, [bundle?.project.bookSnapshotJson, handleLogProjectActivity]);
+  }, [bundle?.project.bookSnapshotJson, handleLogProjectActivity, syncExportBlobToDriveIfConnected]);
 
   const handleOpenPrintPreview = useCallback(() => {
     setPrintPreviewOpen(true);
@@ -2045,7 +2536,7 @@ export default function App() {
     return (
       <div
         dir="rtl"
-        className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center gap-3 text-[#1E3A5F]"
+        className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D1117] flex flex-col items-center justify-center gap-3 text-[#1E3A5F]"
       >
         <Loader2 className="h-7 w-7 animate-spin" />
         <span className="text-sm font-semibold">در حال بررسی حساب کاربری...</span>
@@ -2078,14 +2569,21 @@ export default function App() {
             setEnableUserPersonalOutput(enabled);
             if (!enabled) setWorkspaceView('collaborative_hub');
           }}
+          onOpenSkillStudioModal={() => setSkillStudioOpen(true)}
         />
         {canManageEncyclopedia && (
           <MasterEncyclopediaAdminModal
             open={encyclopediaAdminOpen}
             onClose={() => setEncyclopediaAdminOpen(false)}
             api={api}
+            workspaceAccessToken={workspaceAccessToken}
+            onConnectWorkspace={connectGoogleWorkspace}
           />
         )}
+        <SkillStudioModal
+          isOpen={skillStudioOpen}
+          onClose={() => setSkillStudioOpen(false)}
+        />
       </>
     );
   }
@@ -2167,10 +2665,10 @@ export default function App() {
     <>
       <div
         dir="rtl"
-        className="studio-app-shell min-h-screen bg-[#F8F6F1] text-[#1A1816] flex flex-col"
+        className="studio-app-shell min-h-screen bg-[#F8F6F1] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] flex flex-col"
       >
         {/* Top Studio Header with Interactive Workflow Status Bar */}
-        <header className="no-print sticky top-0 z-30 h-[58px] border-b border-[#E2DDD3] bg-white px-3 sm:px-5 flex items-center justify-between gap-2 relative">
+        <header className="no-print sticky top-0 z-30 h-[58px] border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 sm:px-5 flex items-center justify-between gap-2 relative">
         <div
           className="absolute bottom-0 right-0 h-[2px] bg-[#14532D] transition-all duration-300"
           style={{ width: `${completedStagesPercent}%` }}
@@ -2225,10 +2723,10 @@ export default function App() {
                   }
                   className={`hidden sm:inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
                     autoSaveState.status === 'saving'
-                      ? 'border-[#C6D5E6] bg-[#EEF3F8] text-[#1E3A5F]'
+                      ? 'border-[#C6D5E6] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F]'
                       : autoSaveState.status === 'error'
-                        ? 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
-                        : 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
+                        ? 'border-[#FCD34D] bg-[#FFFBEB] dark:bg-[#1C2532] text-[#92400E]'
+                        : 'border-[#BBF7D0] bg-[#F0FDF4] dark:bg-[#161D27] text-[#15803D]'
                   }`}
                 >
                   {autoSaveState.status === 'saving' ? (
@@ -2258,7 +2756,7 @@ export default function App() {
                 </span>
               )}
             </div>
-            <div className="hidden sm:block text-[10.5px] text-[#78716C] tabular-nums">
+            <div className="hidden sm:block text-[10.5px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
               پیشرفت مراحل: {toPersianDigits(completedStagesCount)} از ۵ تکمیل‌شده ({toPersianDigits(completedStagesPercent)}٪)
             </div>
           </div>
@@ -2266,7 +2764,7 @@ export default function App() {
 
         {/* Center Interactive 5-Stage Status & Navigation Bar */}
         <nav
-          className="hidden md:flex items-center gap-1 rounded-lg border border-[#E6E1D6] bg-[#F7F5EF] p-1"
+          className="hidden md:flex items-center gap-1 rounded-lg border border-[#E6E1D6] dark:border-[#263142] bg-[#F7F5EF] dark:bg-[#161D27] p-1"
           aria-label="نوار وضعیت تعاملی مراحل"
         >
           {BOOK_WORKFLOW_STAGES.map((st) => {
@@ -2289,9 +2787,9 @@ export default function App() {
                   isActive
                     ? 'bg-[#1E3A5F] text-white shadow-xs'
                     : done
-                      ? 'bg-[#EEF6F0] text-[#14532D] hover:bg-[#E1F0E5]'
+                      ? 'bg-[#EEF6F0] dark:bg-[#1C2532] text-[#14532D] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
                       : unlocked
-                        ? 'text-[#1E3A5F] hover:bg-white'
+                        ? 'text-[#1E3A5F] hover:bg-white dark:hover:bg-[#232E3E]'
                         : 'text-[#A8A29E]'
                 }`}
               >
@@ -2304,7 +2802,7 @@ export default function App() {
                 {st.stage === 2 && openConflictsCount > 0 && (
                   <span
                     className={`rounded-sm px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                      isActive ? 'bg-white text-[#9A3412]' : 'bg-[#9A3412] text-white'
+                      isActive ? 'bg-white dark:bg-[#161D27] text-[#9A3412]' : 'bg-[#9A3412] text-white'
                     }`}
                   >
                     {toPersianDigits(openConflictsCount)}
@@ -2315,13 +2813,14 @@ export default function App() {
           })}
         </nav>
 
-        {/* Trailing Controls: Return to Collaborative Hub + Owner Encyclopedia Panel + Drive/Sheets + Change Log + Assistant + User */}
+        {/* Trailing Controls: Theme Toggle + Return to Collaborative Hub + Owner Encyclopedia Panel + Drive/Sheets + Change Log + Assistant + User */}
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggleButton variant="compact" />
           <button
             type="button"
             onClick={() => setWorkspaceView('collaborative_hub')}
             title="بازگشت به پلتفرم مشارکتی دیتابیس و کتاب‌های مرجع خودرو"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F]/35 bg-[#FAF9F6] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] transition-colors hover:bg-[#EEF3F8] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F]/35 dark:border-[#7EB3F5]/40 bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] transition-colors hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden lg:inline">پلتفرم مشارکتی خودرو</span>
@@ -2333,7 +2832,7 @@ export default function App() {
               data-testid="owner-encyclopedia-admin-button"
               onClick={() => setEncyclopediaAdminOpen(true)}
               title="مدیریت دایرةالمعارف مرجع خودرو (اختصاصی مالک پلتفرم)"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] transition-colors hover:bg-[#DFE9F4] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] dark:bg-[#1C2532] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] transition-colors hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookMarked className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden xl:inline">دایرةالمعارف مرجع</span>
@@ -2350,8 +2849,8 @@ export default function App() {
             title="ایمپورت از Google Drive / Sheets یا ذخیره خروجی"
             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               hasWorkspaceAccess
-                ? 'border-[#C7DDD0] bg-[#F2F7F4] text-[#14532D] hover:bg-[#E1F0E5]'
-                : 'border-[#D6D0C4] bg-white text-[#1E3A5F] hover:bg-[#FAF9F6] hover:border-[#1E3A5F]/40'
+                ? 'border-[#C7DDD0] bg-[#F2F7F4] dark:bg-[#161D27] text-[#14532D] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
+                : 'border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#1E3A5F] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40'
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5 shrink-0" />
@@ -2363,10 +2862,21 @@ export default function App() {
             onClick={handleOpenChangeLog}
             disabled={!activeProjectId}
             aria-label="تاریخچه تغییرات پروژه"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-3 py-1.5 text-xs font-bold text-[#1A1816] hover:bg-[#FAF9F6] hover:border-[#1E3A5F]/40 disabled:opacity-40 transition-colors cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/60 disabled:opacity-40 transition-colors cursor-pointer"
           >
             <History className="h-3.5 w-3.5 text-[#1E3A5F]" />
             <span className="hidden lg:inline">تاریخچه تغییرات</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="skill-studio-modal-button"
+            onClick={() => setSkillStudioOpen(true)}
+            title="استودیو مدیریت و حاکمیت مهارت‌های بصری (HITL Skill Studio)"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-600/35 bg-amber-50/90 px-3 py-1.5 text-xs font-bold text-amber-950 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+            <span className="hidden lg:inline">مدیریت مهارت‌ها (Skill Studio)</span>
           </button>
 
           <button
@@ -2375,14 +2885,14 @@ export default function App() {
             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
               assistantOpen
                 ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                : 'border-[#C6D5E6] bg-[#EEF3F8] text-[#1E3A5F] hover:bg-[#DFEAF5]'
+                : 'border-[#C6D5E6] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A]'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">دستیار و ویرایش صوتی</span>
           </button>
 
-          <div className="flex items-center gap-1.5 border-r border-[#E2DDD3] pr-2">
+          <div className="flex items-center gap-1.5 border-r border-[#E2DDD3] dark:border-[#263142] pr-2">
             {isGuest ? (
               <>
                 <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-bold text-[#44403C]">
@@ -2393,7 +2903,7 @@ export default function App() {
                   type="button"
                   onClick={() => void signInWithGoogle()}
                   title="ورود با حساب گوگل برای همگام‌سازی دائمی"
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#1E3A5F]/30 bg-[#EEF3F8] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] cursor-pointer"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#1E3A5F]/30 bg-[#EEF3F8] dark:bg-[#172436] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">ورود با گوگل</span>
@@ -2406,7 +2916,7 @@ export default function App() {
                 className="h-7 w-7 rounded-full border border-[#D6D0C4]"
               />
             ) : (
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A5F] text-[11px] font-bold text-white">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] text-[11px] font-bold text-white">
                 {(user.displayName || user.email || 'U').slice(0, 1)}
               </div>
             )}
@@ -2415,7 +2925,7 @@ export default function App() {
               onClick={signOut}
               title={isGuest ? 'خروج از حالت مهمان' : 'خروج از حساب کاربری'}
               aria-label={isGuest ? 'خروج از حالت مهمان' : 'خروج از حساب کاربری'}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] hover:bg-[#FDF2F0] hover:text-[#9A3412] cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#FDF2F0] dark:hover:bg-[#3A1C1C] hover:text-[#9A3412] dark:hover:text-[#FCA5A5] cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -2424,7 +2934,7 @@ export default function App() {
       </header>
 
       {/* Mobile Interactive 5-Stage Status & Navigation Bar */}
-      <div className="flex md:hidden items-center gap-1.5 overflow-x-auto border-b border-[#E2DDD3] bg-white px-2 py-1.5 text-[11px]">
+      <div className="flex md:hidden items-center gap-1.5 overflow-x-auto border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2 py-1.5 text-[11px]">
         {BOOK_WORKFLOW_STAGES.map((st) => {
           const done = workflowProgress.completedStages[st.stage];
           const unlocked = workflowProgress.unlockedStages[st.stage];
@@ -2440,7 +2950,7 @@ export default function App() {
                 isActive
                   ? 'bg-[#1E3A5F] text-white'
                   : done
-                    ? 'bg-[#EEF6F0] text-[#14532D]'
+                    ? 'bg-[#EEF6F0] dark:bg-[#1C2532] text-[#14532D]'
                     : 'text-[#57534E]'
               }`}
             >
@@ -2457,7 +2967,7 @@ export default function App() {
 
       {/* Notifications */}
       {bannerError && (
-        <div className="border-b border-[#E6BFB7] bg-[#FDF2F0] px-4 py-2.5 text-xs text-[#9A3412] flex items-center justify-between gap-2">
+        <div className="border-b border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616] px-4 py-2.5 text-xs text-[#9A3412] dark:text-[#FCA5A5] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{bannerError}</span>
@@ -2469,7 +2979,7 @@ export default function App() {
       )}
 
       {bannerToast && (
-        <div className="border-b border-[#C7DDD0] bg-[#F2F7F4] px-4 py-2.5 text-xs text-[#14532D] flex items-center justify-between gap-2">
+        <div className="border-b border-[#C7DDD0] bg-[#F2F7F4] dark:bg-[#161D27] px-4 py-2.5 text-xs text-[#14532D] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{bannerToast}</span>
@@ -2532,14 +3042,28 @@ export default function App() {
             onJumpToSearchResult={handleJumpToSearchResult}
             uploadHistory={uploadHistory}
             onClearUploadHistory={handleClearUploadHistory}
+            workspaceAccessToken={workspaceAccessToken}
+            connectingWorkspace={signingIn}
+            driveSyncStatus={driveSyncStatus}
+            driveSyncedFilesCount={driveSyncedFiles.length}
+            checkingDriveStatus={checkingDriveStatus}
+            syncingNowToDrive={syncingNowToDrive}
+            hasActiveBook={Boolean(activeBook)}
+            onRefreshDriveStatus={() => refreshDriveSyncStatus()}
+            onSyncNowToDrive={handleSyncNowToDrive}
+            onConnectWorkspace={connectGoogleWorkspace}
+            onOpenDriveSettings={() => {
+              setGoogleWorkspaceInitialTab('settings');
+              setGoogleWorkspaceModalOpen(true);
+            }}
           />
         </div>
 
         {/* Mobile Right Sidebar Drawer */}
         {mobileSidebarOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="relative z-10 w-[88vw] max-w-[360px] h-full overflow-y-auto bg-[#FCFBF8] shadow-xl">
-              <div className="flex items-center justify-between border-b border-[#E2DDD3] px-4 py-3 bg-white">
+            <div className="relative z-10 w-[88vw] max-w-[360px] h-full overflow-y-auto bg-[#FCFBF8] dark:bg-[#131922] shadow-xl">
+              <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] px-4 py-3 bg-white dark:bg-[#161D27]">
                 <span className="text-xs font-bold text-[#1E3A5F]">پروژه‌ها و فایل‌های ورودی</span>
                 <button
                   type="button"
@@ -2603,6 +3127,21 @@ export default function App() {
                 onJumpToSearchResult={handleJumpToSearchResult}
                 uploadHistory={uploadHistory}
                 onClearUploadHistory={handleClearUploadHistory}
+                workspaceAccessToken={workspaceAccessToken}
+                connectingWorkspace={signingIn}
+                driveSyncStatus={driveSyncStatus}
+                driveSyncedFilesCount={driveSyncedFiles.length}
+                checkingDriveStatus={checkingDriveStatus}
+                syncingNowToDrive={syncingNowToDrive}
+                hasActiveBook={Boolean(activeBook)}
+                onRefreshDriveStatus={() => refreshDriveSyncStatus()}
+                onSyncNowToDrive={handleSyncNowToDrive}
+                onConnectWorkspace={connectGoogleWorkspace}
+                onOpenDriveSettings={() => {
+                  setMobileSidebarOpen(false);
+                  setGoogleWorkspaceInitialTab('settings');
+                  setGoogleWorkspaceModalOpen(true);
+                }}
               />
             </div>
             <div
@@ -2666,7 +3205,7 @@ export default function App() {
               </div>
             )}
             {loadingProjects ? (
-              <div className="h-full flex items-center justify-center gap-2 text-sm text-[#57534E] py-16">
+              <div className="h-full flex items-center justify-center gap-2 text-sm text-[#57534E] dark:text-[#A8B3C5] py-16">
                 <Loader2 className="h-5 w-5 animate-spin text-[#1E3A5F]" />
                 <span>در حال بارگذاری پروژه‌های ذخیره‌شده...</span>
               </div>
@@ -2791,12 +3330,12 @@ export default function App() {
             ) : activeBook ? (
               <div className="flex flex-col h-full">
                 {/* Stage 4 Preview & Optional Single-Step Enrichment Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] bg-[#F3F0E8] px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F3F0E8] dark:bg-[#1A2230] px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setMobileChaptersOpen(true)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] bg-white px-3 py-1 text-xs font-bold text-[#1E3A5F] xl:hidden cursor-pointer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] xl:hidden cursor-pointer"
                     >
                       <ListTree className="h-3.5 w-3.5" />
                       فصل‌ها ({toPersianDigits(activeBook.chapters.length)})
@@ -2805,7 +3344,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSelectedView({ kind: 'cover' })}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/30 bg-white px-3 py-1 text-xs font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
                         فهرست سرفصل‌ها
@@ -2825,7 +3364,7 @@ export default function App() {
                       onClick={handleEnrichFullDocumentWithGoogle}
                       disabled={enrichingFullGoogle || runningDeepReview}
                       title="اقدام اختیاری جداگانه: تکمیل فصل‌ها با جستجوی گوگل و لینک منابع"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D7CBE6] bg-[#F7F4FA] px-3 py-1.5 text-xs font-bold text-[#5B21B6] hover:bg-[#ECE5F5] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-3 py-1.5 text-xs font-bold text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#ECE5F5] dark:hover:bg-[#2D2145] disabled:opacity-50 cursor-pointer"
                     >
                       {enrichingFullGoogle ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2842,7 +3381,7 @@ export default function App() {
                       onClick={handleRunDeepAiReview}
                       disabled={runningDeepReview || enrichingFullGoogle}
                       title="اقدام اختیاری جداگانه: بازبینی عمیق سند برای کشف و رفع نقص‌ها بدون حذف محتوا"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F] bg-[#EEF3F8] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFE9F4] disabled:opacity-50 cursor-pointer tabular-nums"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer tabular-nums"
                     >
                       {runningDeepReview ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2862,7 +3401,7 @@ export default function App() {
                       onClick={handleResolveBookImagesParallel}
                       disabled={resolvingImagesParallel || runningDeepReview}
                       title="جستجو و دانلود موازی تصاویر فنی معتبر وب (حداکثر ۴ هم‌زمان، تایم‌اوت ۴ ثانیه و تبدیل خودکار به قالب ۳خطی AI در صورت نبود تصویر)"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/40 bg-[#F0F7FF] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#E0EEFF] disabled:opacity-50 cursor-pointer tabular-nums"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/40 dark:border-[#7EB3F5]/45 bg-[#F0F7FF] dark:bg-[#152336] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E0EEFF] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer tabular-nums"
                     >
                       {resolvingImagesParallel ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2882,7 +3421,7 @@ export default function App() {
                       onClick={handleGenerateAdaptiveVisuals}
                       disabled={generatingAdaptiveVisuals || runningDeepReview}
                       title="تحلیل ماهیت متن‌ها، تطبیق خودکار پروژه و رسم نمودارهای داینو با پایتون + ماتریس حرارتی/۳بعدی WinOLS و گرافیک‌های آموزشی"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#0F766E]/40 bg-[#F0FDFA] px-3 py-1.5 text-xs font-bold text-[#0F766E] hover:bg-[#CCFBF1] disabled:opacity-50 cursor-pointer tabular-nums"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#0F766E]/40 dark:border-[#2DD4BF]/40 bg-[#F0FDFA] dark:bg-[#10282A] px-3 py-1.5 text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#CCFBF1] dark:hover:bg-[#15383B] disabled:opacity-50 cursor-pointer tabular-nums"
                     >
                       {generatingAdaptiveVisuals ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2904,7 +3443,7 @@ export default function App() {
                       className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold cursor-pointer tabular-nums ${
                         winolsWorkbenchOpen
                           ? 'border-[#14532D] bg-[#14532D] text-white'
-                          : 'border-[#14532D]/40 bg-[#ECFDF5] text-[#14532D] hover:bg-[#DCFCE7]'
+                          : 'border-[#14532D]/40 bg-[#ECFDF5] dark:bg-[#112A1E] text-[#14532D] hover:bg-[#DCFCE7] dark:hover:bg-[#173A29]'
                       }`}
                     >
                       <Grid2x2 className="h-3.5 w-3.5" />
@@ -2917,7 +3456,7 @@ export default function App() {
                       type="button"
                       onClick={handleOpenPrintPreview}
                       title="نمایش صفحه‌بندی دقیق A4 با حاشیه‌های استاندارد و ذخیره PDF"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] bg-white px-3 py-1.5 text-xs font-bold text-[#1A1816] hover:bg-[#FAF9F6] cursor-pointer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] dark:border-[#3B4A61] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
                     >
                       <Printer className="h-3.5 w-3.5 text-[#1E3A5F]" />
                       <span>پیش‌نمایش چاپ A4</span>
@@ -2936,7 +3475,7 @@ export default function App() {
                 </div>
 
                 {activeAdaptiveProfile && (
-                  <div className="border-b border-[#E2DDD3] bg-[#FAF9F6] px-4 py-2.5 sm:px-5">
+                  <div className="border-b border-[#E2DDD3] bg-[#FAF9F6] dark:bg-[#161D27] px-4 py-2.5 sm:px-5">
                     <AdaptiveProjectProfileBanner
                       profile={activeAdaptiveProfile}
                       generatingVisuals={generatingAdaptiveVisuals}
@@ -2990,8 +3529,8 @@ export default function App() {
 
                   {mobileChaptersOpen && (
                     <div className="fixed inset-0 z-50 flex xl:hidden">
-                      <div className="relative z-10 w-[82vw] max-w-[300px] h-full bg-[#F4F1EA] shadow-xl flex flex-col">
-                        <div className="flex items-center justify-between border-b border-[#E2DDD3] px-4 py-3">
+                      <div className="relative z-10 w-[82vw] max-w-[300px] h-full bg-[#F4F1EA] dark:bg-[#1A2230] shadow-xl flex flex-col">
+                        <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] px-4 py-3">
                           <span className="text-xs font-bold text-[#1E3A5F]">فهرست فصل‌ها</span>
                           <button
                             type="button"
@@ -3085,6 +3624,7 @@ export default function App() {
         open={changeLogOpen}
         projectTitle={bundle?.project.title || 'پروژه فعال'}
         revisions={revisions}
+        driveSyncedFiles={driveSyncedFiles}
         loading={loadingRevisions}
         error={revisionsError}
         rollingBackId={rollingBackId}
@@ -3093,6 +3633,11 @@ export default function App() {
         onRefresh={() => void refreshProjectRevisions(activeProjectId)}
         onRollback={handleRollbackRevision}
         onCreateCheckpoint={handleCreateManualCheckpoint}
+        onOpenDriveSettings={() => {
+          setChangeLogOpen(false);
+          setGoogleWorkspaceInitialTab('settings');
+          setGoogleWorkspaceModalOpen(true);
+        }}
       />
 
       {canManageEncyclopedia && (
@@ -3100,6 +3645,8 @@ export default function App() {
           open={encyclopediaAdminOpen}
           onClose={() => setEncyclopediaAdminOpen(false)}
           api={api}
+          workspaceAccessToken={workspaceAccessToken}
+          onConnectWorkspace={connectGoogleWorkspace}
         />
       )}
 
@@ -3114,8 +3661,19 @@ export default function App() {
         conflicts={bundle?.conflicts ?? []}
         winolsReport={winolsGuideReport}
         config={config}
+        driveAutoSyncSettings={config.driveAutoSync}
+        lastSyncedAt={driveSyncStatus.lastSyncedAt}
         onConnectWorkspace={connectGoogleWorkspace}
         onImportFiles={handleImportWorkspaceFiles}
+        onSaveDriveAutoSyncSettings={handleSaveDriveAutoSyncSettings}
+        onDriveFileSaved={(rec) =>
+          recordDriveSyncSuccess(
+            rec,
+            rec.updated
+              ? `فایل «${rec.fileName}» در Google Drive به‌روزرسانی شد.`
+              : `فایل «${rec.fileName}» در Google Drive ذخیره شد.`
+          )
+        }
         onClose={() => setGoogleWorkspaceModalOpen(false)}
       />
       </div>
@@ -3129,6 +3687,11 @@ export default function App() {
           onClose={() => setPrintPreviewOpen(false)}
         />
       )}
+
+      <SkillStudioModal
+        isOpen={skillStudioOpen}
+        onClose={() => setSkillStudioOpen(false)}
+      />
     </>
   );
 }

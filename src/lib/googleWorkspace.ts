@@ -1,8 +1,12 @@
-import type {
-  AuditReportDto,
-  ConflictDto,
-  ParsedBook,
-  SourceFileFormat,
+import {
+  DEFAULT_DRIVE_AUTO_SYNC_SETTINGS,
+  type AuditReportDto,
+  type ConflictDto,
+  type DriveAutoSyncSettings,
+  type DriveAutoSyncTriggerEvent,
+  type DriveSyncedFileRecord,
+  type ParsedBook,
+  type SourceFileFormat,
 } from './bookTypes.ts';
 import type { WinolsExtractionReport } from './winolsMapGuide.ts';
 
@@ -35,7 +39,193 @@ export const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 export const DOCX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MARKDOWN_MIME_TYPE = 'text/markdown;charset=utf-8';
-const DRIVE_MULTIPART_MAX_BYTES = 4 * 1024 * 1024; // Switch to resumable upload above 4MB
+const DRIVE_MULTIPART_MAX_BYTES = 1536 * 1024; // Switch to chunked resumable upload above 1.5MB
+const DRIVE_RESUMABLE_CHUNK_BYTES = 1024 * 1024; // 1 MiB (4 * 256 KiB, Google Drive compliant chunk size)
+const WORKSPACE_DEFAULT_TIMEOUT_MS = 45_000;
+
+export type WorkspaceFetchImpl = (
+  input: RequestInfo | URL,
+  init?: RequestInit
+) => Promise<Response>;
+
+export class WorkspaceAuthExpiredError extends Error {
+  readonly code = 'WORKSPACE_AUTH_EXPIRED';
+  constructor(
+    message = 'نشست دسترسی Google Drive / Workspace منقضی شده یا معتبر نیست. لطفاً مجدداً به Google Workspace متصل شوید.'
+  ) {
+    super(message);
+    this.name = 'WorkspaceAuthExpiredError';
+  }
+}
+
+export class WorkspaceNetworkError extends Error {
+  readonly code = 'WORKSPACE_NETWORK_ERROR';
+  constructor(message: string) {
+    super(message);
+    this.name = 'WorkspaceNetworkError';
+  }
+}
+
+export function isWorkspaceAuthExpiredError(err: unknown): boolean {
+  if (err instanceof WorkspaceAuthExpiredError) return true;
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; message?: string };
+  if (e.code === 'WORKSPACE_AUTH_EXPIRED') return true;
+  const msg = (e.message || '').toLowerCase();
+  return (
+    msg.includes('invalid authentication credentials') ||
+    msg.includes('unauthenticated') ||
+    msg.includes('منقضی شده')
+  );
+}
+
+export function isLikelyNetworkFetchError(err: unknown): boolean {
+  if (!err) return false;
+  const name = err instanceof Error ? err.name : '';
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    name === 'AbortError' ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('load failed') ||
+    msg.includes('err_network') ||
+    msg.includes('err_connection') ||
+    msg.includes('fetch failed') ||
+    msg.includes('network request failed') ||
+    msg.includes('the user aborted a request')
+  );
+}
+
+export function formatWorkspaceNetworkFailureMessage(contextLabelFa: string): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return `اتصال اینترنت دستگاه هنگام «${contextLabelFa}» قطع شده است. پس از برقراری اینترنت دوباره تلاش کنید.`;
+  }
+  return `اختلال ارتباط شبکه با سرورهای Google هنگام «${contextLabelFa}» رخ داد. در صورت فعال بودن VPN یا سپر Shields مرورگر Brave، پایداری VPN را بررسی کرده یا Shields را برای این صفحه موقتاً خاموش و مجدداً تلاش کنید.`;
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function fetchWithWorkspaceRetry(
+  url: string,
+  init: RequestInit = {},
+  options?: {
+    contextLabelFa?: string;
+    maxRetries?: number;
+    timeoutMs?: number;
+    fetchImpl?: WorkspaceFetchImpl;
+  }
+): Promise<Response> {
+  const contextLabelFa = options?.contextLabelFa || 'ارتباط با Google Workspace';
+  const maxRetries = options?.maxRetries ?? 3;
+  const timeoutMs = options?.timeoutMs ?? WORKSPACE_DEFAULT_TIMEOUT_MS;
+  const doFetch: WorkspaceFetchImpl = options?.fetchImpl ?? fetch;
+
+  let lastNetworkError: unknown = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer =
+      controller && timeoutMs > 0
+        ? setTimeout(() => controller.abort(), timeoutMs)
+        : null;
+
+    try {
+      const mergedInit: RequestInit = controller
+        ? { ...init, signal: init.signal ?? controller.signal }
+        : init;
+
+      const res = await doFetch(url, mergedInit);
+      if (timer) clearTimeout(timer);
+
+      if (res.status === 401) {
+        const msg = await parseGoogleErrorMessage(res).catch(() => '');
+        throw new WorkspaceAuthExpiredError(
+          msg && !msg.startsWith('HTTP ')
+            ? `توکن اتصال Google Workspace منقضی یا نامعتبر شده است (${msg}). لطفاً دوباره متصل شوید.`
+            : undefined
+        );
+      }
+
+      const retryableStatus =
+        res.status === 408 ||
+        res.status === 429 ||
+        res.status === 500 ||
+        res.status === 502 ||
+        res.status === 503 ||
+        res.status === 504;
+
+      if (retryableStatus && attempt < maxRetries) {
+        await delayMs(500 * Math.pow(2, attempt) + Math.floor(Math.random() * 250));
+        continue;
+      }
+
+      return res;
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      if (err instanceof WorkspaceAuthExpiredError) {
+        throw err;
+      }
+      lastNetworkError = err;
+      if (isLikelyNetworkFetchError(err) && attempt < maxRetries) {
+        await delayMs(500 * Math.pow(2, attempt) + Math.floor(Math.random() * 250));
+        continue;
+      }
+      if (isLikelyNetworkFetchError(err)) {
+        throw new WorkspaceNetworkError(formatWorkspaceNetworkFailureMessage(contextLabelFa));
+      }
+      throw err;
+    }
+  }
+
+  throw new WorkspaceNetworkError(
+    formatWorkspaceNetworkFailureMessage(
+      lastNetworkError instanceof Error && lastNetworkError.message
+        ? `${contextLabelFa}`
+        : contextLabelFa
+    )
+  );
+}
+
+export async function verifyGoogleWorkspaceConnection(params: {
+  accessToken: string;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<{ ok: true; email?: string; displayName?: string }> {
+  const { accessToken, fetchImpl } = params;
+  if (!accessToken?.trim()) {
+    throw new WorkspaceAuthExpiredError();
+  }
+  const res = await fetchWithWorkspaceRetry(
+    'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)',
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    {
+      contextLabelFa: 'بررسی اعتبار اتصال Google Drive',
+      maxRetries: 2,
+      timeoutMs: 15_000,
+      fetchImpl,
+    }
+  );
+  if (!res.ok) {
+    const msg = await parseGoogleErrorMessage(res);
+    if (res.status === 401 || res.status === 403) {
+      throw new WorkspaceAuthExpiredError(
+        `دسترسی Google Drive معتبر نیست یا منقضی شده است: ${msg}`
+      );
+    }
+    throw new Error(`خطا در بررسی اتصال Google Drive: ${msg}`);
+  }
+  const data = (await res.json().catch(() => ({}))) as {
+    user?: { emailAddress?: string; displayName?: string };
+  };
+  return {
+    ok: true,
+    email: data.user?.emailAddress,
+    displayName: data.user?.displayName,
+  };
+}
 
 export interface DriveFileItem {
   id: string;
@@ -133,11 +323,15 @@ export async function listDriveFiles(params: {
     'files(id,name,mimeType,modifiedTime,size,webViewLink)'
   );
 
-  const res = await fetch(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
+  const res = await fetchWithWorkspaceRetry(
+    url.toString(),
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
     },
-  });
+    { contextLabelFa: 'دریافت فهرست فایل‌های Google Drive' }
+  );
 
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -174,11 +368,15 @@ export async function listSpreadsheetTabs(params: {
     spreadsheetId
   )}?fields=properties.title,spreadsheetUrl,sheets.properties`;
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
+  const res = await fetchWithWorkspaceRetry(
+    url,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
     },
-  });
+    { contextLabelFa: 'خواندن ساختار Google Sheet' }
+  );
 
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -226,11 +424,15 @@ export async function readSpreadsheetTabValues(params: {
     spreadsheetId
   )}/values/${encodeURIComponent(rangeExpr)}`;
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
+  const res = await fetchWithWorkspaceRetry(
+    url,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
     },
-  });
+    { contextLabelFa: `خواندن داده‌های تب «${sheetTitle}»` }
+  );
 
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -293,19 +495,20 @@ export async function downloadDriveFileForImport(params: {
   const { accessToken, file, selectedSheetTabs } = params;
 
   if (file.mimeType === GOOGLE_DOC_MIME) {
-    // Export Google Doc cleanly as Markdown (fallback to plain text if Markdown export unavailable)
-    let res = await fetch(
+    let res = await fetchWithWorkspaceRetry(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
         file.id
       )}/export?mimeType=text/markdown`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { contextLabelFa: `دریافت متن «${file.name}» از Google Docs` }
     );
     if (!res.ok) {
-      res = await fetch(
+      res = await fetchWithWorkspaceRetry(
         `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
           file.id
         )}/export?mimeType=text/plain`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+        { contextLabelFa: `دریافت متن ساده «${file.name}» از Google Docs` }
       );
     }
     if (!res.ok) {
@@ -363,9 +566,10 @@ export async function downloadDriveFileForImport(params: {
   }
 
   if (file.mimeType === GOOGLE_SLIDES_MIME) {
-    const res = await fetch(
+    const res = await fetchWithWorkspaceRetry(
       `https://slides.googleapis.com/v1/presentations/${encodeURIComponent(file.id)}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { contextLabelFa: `خواندن اسلایدهای «${file.name}»` }
     );
     if (!res.ok) {
       const msg = await parseGoogleErrorMessage(res);
@@ -382,10 +586,10 @@ export async function downloadDriveFileForImport(params: {
     };
   }
 
-  // Binary or text file stored directly in Google Drive
-  const res = await fetch(
+  const res = await fetchWithWorkspaceRetry(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { contextLabelFa: `دانلود فایل «${file.name}» از Google Drive` }
   );
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -478,6 +682,7 @@ export async function listDriveExportFiles(params: {
   searchQuery?: string;
   folderId?: string;
   pageSize?: number;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<DriveFileItem[]> {
   const {
     accessToken,
@@ -485,6 +690,7 @@ export async function listDriveExportFiles(params: {
     searchQuery = '',
     folderId,
     pageSize = 30,
+    fetchImpl,
   } = params;
 
   const clauses: string[] = ['trashed = false'];
@@ -516,9 +722,13 @@ export async function listDriveExportFiles(params: {
     'files(id,name,mimeType,modifiedTime,size,webViewLink)'
   );
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchWithWorkspaceRetry(
+    url.toString(),
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    { contextLabelFa: 'دریافت فهرست فایل‌های .docx و .md از Google Drive', fetchImpl }
+  );
 
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -550,8 +760,9 @@ export async function findOrCreateDriveFolder(params: {
   accessToken: string;
   folderName: string;
   parentId?: string;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<{ id: string; name: string }> {
-  const { accessToken, folderName, parentId } = params;
+  const { accessToken, folderName, parentId, fetchImpl } = params;
   const safeName = folderName.trim() || 'Persian Book Studio Exports';
 
   const clauses = [
@@ -568,14 +779,21 @@ export async function findOrCreateDriveFolder(params: {
   listUrl.searchParams.set('pageSize', '1');
   listUrl.searchParams.set('fields', 'files(id,name)');
 
-  const searchRes = await fetch(listUrl.toString(), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const searchRes = await fetchWithWorkspaceRetry(
+    listUrl.toString(),
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    { contextLabelFa: `جستجوی پوشه «${safeName}» در Google Drive`, fetchImpl }
+  );
   if (searchRes.ok) {
     const found = (await searchRes.json()) as { files?: Array<{ id: string; name: string }> };
     if (found.files && found.files.length > 0) {
       return found.files[0];
     }
+  } else if (searchRes.status === 403) {
+    const msg = await parseGoogleErrorMessage(searchRes);
+    throw new Error(`عدم دسترسی به Google Drive هنگام جستجوی پوشه «${safeName}»: ${msg}`);
   }
 
   const createBody: Record<string, unknown> = {
@@ -586,7 +804,7 @@ export async function findOrCreateDriveFolder(params: {
     createBody.parents = [parentId.trim()];
   }
 
-  const createRes = await fetch(
+  const createRes = await fetchWithWorkspaceRetry(
     'https://www.googleapis.com/drive/v3/files?fields=id,name',
     {
       method: 'POST',
@@ -595,7 +813,8 @@ export async function findOrCreateDriveFolder(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(createBody),
-    }
+    },
+    { contextLabelFa: `ایجاد پوشه «${safeName}» در Google Drive`, fetchImpl }
   );
   if (!createRes.ok) {
     const msg = await parseGoogleErrorMessage(createRes);
@@ -604,42 +823,170 @@ export async function findOrCreateDriveFolder(params: {
   return (await createRes.json()) as { id: string; name: string };
 }
 
-export async function uploadFileToDrive(params: {
+export async function findDriveFileByNameInFolder(params: {
+  accessToken: string;
+  fileName: string;
+  folderId: string;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<{ id: string; name: string; webViewLink?: string } | null> {
+  const { accessToken, fileName, folderId, fetchImpl } = params;
+  const safeName = fileName.trim();
+  if (!safeName || !folderId.trim()) return null;
+
+  const clauses = [
+    'trashed = false',
+    `mimeType != '${DRIVE_FOLDER_MIME}'`,
+    `name = '${escapeDriveQueryString(safeName)}'`,
+    `'${escapeDriveQueryString(folderId.trim())}' in parents`,
+  ];
+
+  const listUrl = new URL('https://www.googleapis.com/drive/v3/files');
+  listUrl.searchParams.set('q', clauses.join(' and '));
+  listUrl.searchParams.set('pageSize', '1');
+  listUrl.searchParams.set('orderBy', 'modifiedTime desc');
+  listUrl.searchParams.set('fields', 'files(id,name,webViewLink)');
+
+  const res = await fetchWithWorkspaceRetry(
+    listUrl.toString(),
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { contextLabelFa: `بررسی وجود فایل «${safeName}» در پوشه درایو`, maxRetries: 2, fetchImpl }
+  );
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => null)) as {
+    files?: Array<{ id: string; name: string; webViewLink?: string }>;
+  } | null;
+  return data?.files?.[0] || null;
+}
+
+export interface DedicatedDriveWorkspaceStructure {
+  rootFolder: { id: string; name: string };
+  subFolders: {
+    documents: { id: string; name: string };
+    calibration: { id: string; name: string };
+    dyno: { id: string; name: string };
+    audits: { id: string; name: string };
+  };
+}
+
+export async function setupDedicatedDriveWorkspace(params: {
+  accessToken: string;
+  rootFolderName?: string;
+}): Promise<DedicatedDriveWorkspaceStructure> {
+  const rootName =
+    params.rootFolderName ||
+    'کتاب مرجع و دایرةالمعارف کالیبراسیون خودرو و ریمپ — Hossein Roosta';
+  const root = await findOrCreateDriveFolder({
+    accessToken: params.accessToken,
+    folderName: rootName,
+  });
+
+  const docs = await findOrCreateDriveFolder({
+    accessToken: params.accessToken,
+    folderName: '۰۱_فصول_و_مستندات_Word_و_Markdown',
+    parentId: root.id,
+  });
+  const calib = await findOrCreateDriveFolder({
+    accessToken: params.accessToken,
+    folderName: '۰۲_جداول_کالیبراسیون_و_WinOLS_2.24',
+    parentId: root.id,
+  });
+  const dyno = await findOrCreateDriveFolder({
+    accessToken: params.accessToken,
+    folderName: '۰۳_گراف‌ها_و_آنالیزهای_داینو',
+    parentId: root.id,
+  });
+  const audits = await findOrCreateDriveFolder({
+    accessToken: params.accessToken,
+    folderName: '۰۴_کارنامه_ممیزی_و_گزارش‌های_کیفیت',
+    parentId: root.id,
+  });
+
+  return {
+    rootFolder: root,
+    subFolders: {
+      documents: docs,
+      calibration: calib,
+      dyno,
+      audits,
+    },
+  };
+}
+
+export async function moveDriveFileToFolder(params: {
+  accessToken: string;
+  fileId: string;
+  folderId: string;
+  removeParentIds?: string[];
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<boolean> {
+  const { accessToken, fileId, folderId, removeParentIds, fetchImpl } = params;
+  try {
+    let parentsToRemove = removeParentIds ? [...removeParentIds] : [];
+    if (!removeParentIds) {
+      const metaRes = await fetchWithWorkspaceRetry(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=parents`,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+        { contextLabelFa: 'بررسی والد پوشه فایل درایو', maxRetries: 2, fetchImpl }
+      );
+      if (metaRes.ok) {
+        const metaJson = (await metaRes.json()) as { parents?: string[] };
+        parentsToRemove = metaJson.parents || [];
+      }
+    }
+
+    const cleanedRemove = parentsToRemove.filter((p) => p && p !== folderId);
+    const qs = new URLSearchParams({
+      addParents: folderId,
+      fields: 'id,parents',
+    });
+    if (cleanedRemove.length > 0) {
+      qs.set('removeParents', cleanedRemove.join(','));
+    }
+
+    const res = await fetchWithWorkspaceRetry(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?${qs.toString()}`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+      { contextLabelFa: 'انتقال فایل به پوشه مقصد در Google Drive', maxRetries: 2, fetchImpl }
+    );
+    if (!res.ok) {
+      const msg = await parseGoogleErrorMessage(res);
+      console.warn(`Could not move file ${fileId} into folder ${folderId}: ${msg}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    if (err instanceof WorkspaceAuthExpiredError) {
+      throw err;
+    }
+    console.warn(`Error moving file ${fileId} into folder ${folderId}:`, err);
+    return false;
+  }
+}
+
+async function uploadResumableChunksToDrive(params: {
   accessToken: string;
   fileName: string;
   mimeType: string;
-  data: Blob | string | Uint8Array;
+  contentBytes: Uint8Array;
   existingFileId?: string | null;
-  folderId?: string | null;
-  description?: string;
+  metadata: Record<string, unknown>;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<{ id: string; name: string; webViewLink?: string }> {
-  const { accessToken, fileName, mimeType, data, existingFileId, folderId, description } = params;
-  const contentBytes =
-    data instanceof Uint8Array
-      ? data
-      : typeof data === 'string'
-        ? new TextEncoder().encode(data)
-        : new Uint8Array(await data.arrayBuffer());
+  const { accessToken, fileName, mimeType, contentBytes, existingFileId, metadata, fetchImpl } =
+    params;
 
-  const metadata: Record<string, unknown> = existingFileId
-    ? { name: fileName }
-    : { name: fileName, mimeType };
-  if (description) {
-    metadata.description = description;
-  }
-  if (!existingFileId && folderId?.trim()) {
-    metadata.parents = [folderId.trim()];
-  }
+  const initEndpoint = existingFileId
+    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
+        existingFileId
+      )}?uploadType=resumable&fields=id,name,webViewLink`
+    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink';
 
-  // Use Google Drive Resumable Upload for files larger than 4MB (e.g. rich .docx with embedded diagrams)
-  if (contentBytes.byteLength > DRIVE_MULTIPART_MAX_BYTES) {
-    const initEndpoint = existingFileId
-      ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
-          existingFileId
-        )}?uploadType=resumable&fields=id,name,webViewLink`
-      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink';
-
-    const initRes = await fetch(initEndpoint, {
+  const initRes = await fetchWithWorkspaceRetry(
+    initEndpoint,
+    {
       method: existingFileId ? 'PATCH' : 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -648,38 +995,83 @@ export async function uploadFileToDrive(params: {
         'X-Upload-Content-Length': String(contentBytes.byteLength),
       },
       body: JSON.stringify(metadata),
-    });
+    },
+    { contextLabelFa: `شروع آپلود قطعه‌بندی‌شده فایل «${fileName}»`, maxRetries: 3, fetchImpl }
+  );
 
-    if (!initRes.ok) {
-      const msg = await parseGoogleErrorMessage(initRes);
-      throw new Error(`خطا در آغاز آپلود فایل حجیم در Google Drive: ${msg}`);
-    }
-
-    const uploadUrl = initRes.headers.get('Location');
-    if (!uploadUrl) {
-      throw new Error('آدرس جلسه آپلود (Resumable Session URL) از Google Drive دریافت نشد.');
-    }
-
-    const putRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': mimeType,
-      },
-      body: contentBytes.buffer.slice(
-        contentBytes.byteOffset,
-        contentBytes.byteOffset + contentBytes.byteLength
-      ) as ArrayBuffer,
-    });
-
-    if (!putRes.ok) {
-      const msg = await parseGoogleErrorMessage(putRes);
-      throw new Error(`خطا در ارسال محتوای فایل به Google Drive: ${msg}`);
-    }
-
-    return (await putRes.json()) as { id: string; name: string; webViewLink?: string };
+  if (!initRes.ok) {
+    const msg = await parseGoogleErrorMessage(initRes);
+    throw new Error(`خطا در آغاز آپلود فایل «${fileName}» در Google Drive: ${msg}`);
   }
 
-  // Standard RFC-2387 multipart/related upload for files <= 4MB
+  const uploadUrl = initRes.headers.get('Location') || initRes.headers.get('location');
+  if (!uploadUrl) {
+    throw new Error(`آدرس جلسه آپلود (Resumable Session URL) برای «${fileName}» دریافت نشد.`);
+  }
+
+  const totalBytes = contentBytes.byteLength;
+  const chunkSize = DRIVE_RESUMABLE_CHUNK_BYTES;
+  let offset = 0;
+
+  while (offset < totalBytes) {
+    const endExclusive = Math.min(totalBytes, offset + chunkSize);
+    const slice = contentBytes.subarray(offset, endExclusive);
+    const rangeHeader = `bytes ${offset}-${endExclusive - 1}/${totalBytes}`;
+    const chunkBlob = new Blob([slice.slice()], { type: mimeType });
+
+    const putRes = await fetchWithWorkspaceRetry(
+      uploadUrl,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': mimeType,
+          'Content-Range': rangeHeader,
+        },
+        body: chunkBlob,
+      },
+      {
+        contextLabelFa: `ارسال بخش ${Math.floor(offset / chunkSize) + 1} از «${fileName}»`,
+        maxRetries: 3,
+        timeoutMs: 60_000,
+        fetchImpl,
+      }
+    );
+
+    if (putRes.status === 200 || putRes.status === 201) {
+      return (await putRes.json()) as { id: string; name: string; webViewLink?: string };
+    }
+
+    if (putRes.status === 308) {
+      const committedRange = putRes.headers.get('Range') || putRes.headers.get('range');
+      if (committedRange) {
+        const match = /bytes=0-(\d+)/i.exec(committedRange);
+        if (match) {
+          offset = Number(match[1]) + 1;
+          continue;
+        }
+      }
+      offset = endExclusive;
+      continue;
+    }
+
+    const msg = await parseGoogleErrorMessage(putRes);
+    throw new Error(`خطا در ارسال محتوای فایل «${fileName}» به Google Drive: ${msg}`);
+  }
+
+  throw new Error(`آپلود فایل «${fileName}» تکمیل نشد (پاسخ نهایی از Google Drive دریافت نشد).`);
+}
+
+async function uploadMultipartToDrive(params: {
+  accessToken: string;
+  fileName: string;
+  mimeType: string;
+  contentBytes: Uint8Array;
+  existingFileId?: string | null;
+  metadata: Record<string, unknown>;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<{ id: string; name: string; webViewLink?: string }> {
+  const { accessToken, fileName, mimeType, contentBytes, existingFileId, metadata, fetchImpl } =
+    params;
   const multipart = buildMultipartRelatedUploadPayload({
     metadata,
     contentBytes,
@@ -692,24 +1084,109 @@ export async function uploadFileToDrive(params: {
       )}?uploadType=multipart&fields=id,name,webViewLink`
     : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink';
 
-  const res = await fetch(endpoint, {
-    method: existingFileId ? 'PATCH' : 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': multipart.contentType,
+  const res = await fetchWithWorkspaceRetry(
+    endpoint,
+    {
+      method: existingFileId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': multipart.contentType,
+      },
+      body: new Blob([multipart.bytes.slice()], { type: multipart.contentType }),
     },
-    body: multipart.bytes.buffer.slice(
-      multipart.bytes.byteOffset,
-      multipart.bytes.byteOffset + multipart.bytes.byteLength
-    ) as ArrayBuffer,
-  });
+    { contextLabelFa: `ذخیره فایل «${fileName}» در Google Drive`, maxRetries: 3, timeoutMs: 60_000, fetchImpl }
+  );
 
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
-    throw new Error(`خطا در ذخیره فایل در Google Drive: ${msg}`);
+    throw new Error(`خطا در ذخیره فایل «${fileName}» در Google Drive: ${msg}`);
   }
 
   return (await res.json()) as { id: string; name: string; webViewLink?: string };
+}
+
+export async function uploadFileToDrive(params: {
+  accessToken: string;
+  fileName: string;
+  mimeType: string;
+  data: Blob | string | Uint8Array;
+  existingFileId?: string | null;
+  folderId?: string | null;
+  description?: string;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<{ id: string; name: string; webViewLink?: string }> {
+  const { accessToken, fileName, mimeType, data, existingFileId, folderId, description, fetchImpl } =
+    params;
+  const contentBytes =
+    data instanceof Uint8Array
+      ? data
+      : typeof data === 'string'
+        ? new TextEncoder().encode(data)
+        : new Uint8Array(await data.arrayBuffer());
+
+  const runUpload = async (targetExistingId: string | null | undefined) => {
+    const metadata: Record<string, unknown> = targetExistingId
+      ? { name: fileName }
+      : { name: fileName, mimeType };
+    if (description) {
+      metadata.description = description.slice(0, 500);
+    }
+    if (!targetExistingId && folderId?.trim()) {
+      metadata.parents = [folderId.trim()];
+    }
+
+    if (contentBytes.byteLength > DRIVE_MULTIPART_MAX_BYTES) {
+      try {
+        return await uploadResumableChunksToDrive({
+          accessToken,
+          fileName,
+          mimeType,
+          contentBytes,
+          existingFileId: targetExistingId,
+          metadata,
+          fetchImpl,
+        });
+      } catch (err) {
+        // Fallback to multipart once for medium payloads (<= 8 MiB) if CORS/proxy blocked PUT to resumable session URL
+        if (err instanceof WorkspaceNetworkError && contentBytes.byteLength <= 8 * 1024 * 1024) {
+          return await uploadMultipartToDrive({
+            accessToken,
+            fileName,
+            mimeType,
+            contentBytes,
+            existingFileId: targetExistingId,
+            metadata,
+            fetchImpl,
+          });
+        }
+        throw err;
+      }
+    }
+
+    return await uploadMultipartToDrive({
+      accessToken,
+      fileName,
+      mimeType,
+      contentBytes,
+      existingFileId: targetExistingId,
+      metadata,
+      fetchImpl,
+    });
+  };
+
+  try {
+    return await runUpload(existingFileId);
+  } catch (err) {
+    // If existingFileId was deleted or inaccessible (404), create fresh file cleanly inside folderId
+    if (
+      existingFileId &&
+      err instanceof Error &&
+      (err.message.includes('404') || err.message.toLowerCase().includes('file not found'))
+    ) {
+      return await runUpload(null);
+    }
+    throw err;
+  }
 }
 
 export async function uploadFinalDocumentToDrive(params: {
@@ -720,8 +1197,9 @@ export async function uploadFinalDocumentToDrive(params: {
   existingFileId?: string | null;
   folderId?: string | null;
   description?: string;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<DriveUploadResult> {
-  const { accessToken, format, data, existingFileId, folderId, description } = params;
+  const { accessToken, format, data, existingFileId, folderId, description, fetchImpl } = params;
   const normalizedName = normalizeDriveExportFileName(params.fileName, format);
   const mimeType = format === 'docx' ? DOCX_MIME_TYPE : MARKDOWN_MIME_TYPE;
   const sizeBytes =
@@ -739,6 +1217,7 @@ export async function uploadFinalDocumentToDrive(params: {
     existingFileId,
     folderId,
     description,
+    fetchImpl,
   });
 
   return {
@@ -893,22 +1372,26 @@ export async function createBookSpreadsheet(params: {
     winolsReport,
   });
 
-  const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const createRes = await fetchWithWorkspaceRetry(
+    'https://sheets.googleapis.com/v4/spreadsheets',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        properties: { title },
+        sheets: tabs.map((t) => ({
+          properties: {
+            title: t.tabTitle,
+            rightToLeft: true,
+          },
+        })),
+      }),
     },
-    body: JSON.stringify({
-      properties: { title },
-      sheets: tabs.map((t) => ({
-        properties: {
-          title: t.tabTitle,
-          rightToLeft: true,
-        },
-      })),
-    }),
-  });
+    { contextLabelFa: 'ساخت فایل Google Sheet کتاب' }
+  );
 
   if (!createRes.ok) {
     const msg = await parseGoogleErrorMessage(createRes);
@@ -921,7 +1404,7 @@ export async function createBookSpreadsheet(params: {
     properties?: { title?: string };
   };
 
-  const batchRes = await fetch(
+  const batchRes = await fetchWithWorkspaceRetry(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       created.spreadsheetId
     )}/values:batchUpdate`,
@@ -939,7 +1422,8 @@ export async function createBookSpreadsheet(params: {
           values: t.rows,
         })),
       }),
-    }
+    },
+    { contextLabelFa: 'درج داده‌های گزارش در Google Sheet' }
   );
 
   if (!batchRes.ok) {
@@ -968,7 +1452,7 @@ export async function updateExistingSpreadsheetTab(params: {
   const rangeExpr = `'${safeTab}'!A1`;
 
   // Clear existing grid values first so shorter updates never leave stale trailing rows from prior exports
-  const clearRes = await fetch(
+  const clearRes = await fetchWithWorkspaceRetry(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       spreadsheetId
     )}/values/${encodeURIComponent(fullTabRange)}:clear`,
@@ -979,14 +1463,15 @@ export async function updateExistingSpreadsheetTab(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({}),
-    }
+    },
+    { contextLabelFa: `پاک‌سازی تب «${sheetTitle}» در Google Sheets` }
   );
   if (!clearRes.ok) {
     const msg = await parseGoogleErrorMessage(clearRes);
     throw new Error(`خطا در پاک‌سازی تب «${sheetTitle}» پیش از به‌روزرسانی Google Sheets: ${msg}`);
   }
 
-  const res = await fetch(
+  const res = await fetchWithWorkspaceRetry(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       spreadsheetId
     )}/values/${encodeURIComponent(rangeExpr)}?valueInputOption=RAW`,
@@ -1001,7 +1486,8 @@ export async function updateExistingSpreadsheetTab(params: {
         majorDimension: 'ROWS',
         values: rows,
       }),
-    }
+    },
+    { contextLabelFa: `به‌روزرسانی تب «${sheetTitle}» در Google Sheets` }
   );
 
   if (!res.ok) {
@@ -1180,14 +1666,18 @@ export async function createBookGoogleDoc(params: {
 }): Promise<{ documentId: string; documentUrl: string; title: string }> {
   const { accessToken, title, book } = params;
 
-  const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const createRes = await fetchWithWorkspaceRetry(
+    'https://docs.googleapis.com/v1/documents',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title }),
     },
-    body: JSON.stringify({ title }),
-  });
+    { contextLabelFa: 'ساخت سند Google Doc کتاب' }
+  );
 
   if (!createRes.ok) {
     const msg = await parseGoogleErrorMessage(createRes);
@@ -1228,7 +1718,7 @@ export async function createBookGoogleDoc(params: {
       cursor = endIndex;
     }
 
-    const batchRes = await fetch(
+    const batchRes = await fetchWithWorkspaceRetry(
       `https://docs.googleapis.com/v1/documents/${encodeURIComponent(
         created.documentId
       )}:batchUpdate`,
@@ -1239,7 +1729,8 @@ export async function createBookGoogleDoc(params: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ requests }),
-      }
+      },
+      { contextLabelFa: 'درج متن در سند Google Doc کتاب' }
     );
 
     if (!batchRes.ok) {
@@ -1327,14 +1818,18 @@ export async function createBookPresentation(params: {
 }): Promise<{ presentationId: string; presentationUrl: string; title: string; slideCount: number }> {
   const { accessToken, title, book, winolsReport = null } = params;
 
-  const createRes = await fetch('https://slides.googleapis.com/v1/presentations', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const createRes = await fetchWithWorkspaceRetry(
+    'https://slides.googleapis.com/v1/presentations',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title }),
     },
-    body: JSON.stringify({ title }),
-  });
+    { contextLabelFa: 'ساخت فایل Google Slides کتاب' }
+  );
 
   if (!createRes.ok) {
     const msg = await parseGoogleErrorMessage(createRes);
@@ -1407,7 +1902,7 @@ export async function createBookPresentation(params: {
     requests.push({ deleteObject: { objectId: initialSlideId } });
   }
 
-  const batchRes = await fetch(
+  const batchRes = await fetchWithWorkspaceRetry(
     `https://slides.googleapis.com/v1/presentations/${encodeURIComponent(
       created.presentationId
     )}:batchUpdate`,
@@ -1418,7 +1913,8 @@ export async function createBookPresentation(params: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ requests }),
-    }
+    },
+    { contextLabelFa: 'درج اسلایدها در Google Slides' }
   );
 
   if (!batchRes.ok) {
@@ -1460,6 +1956,7 @@ export async function uploadAutomotiveAssetToCategorizedDriveFolder(params: {
   mimeType: string;
   contentBytes: Uint8Array;
   description?: string;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<CategorizedDriveUploadResult> {
   const {
     accessToken,
@@ -1471,6 +1968,7 @@ export async function uploadAutomotiveAssetToCategorizedDriveFolder(params: {
     mimeType,
     contentBytes,
     description,
+    fetchImpl,
   } = params;
 
   const rootId = rootFolderId?.trim()
@@ -1479,6 +1977,7 @@ export async function uploadAutomotiveAssetToCategorizedDriveFolder(params: {
         await findOrCreateDriveFolder({
           accessToken,
           folderName: rootFolderName,
+          fetchImpl,
         })
       ).id;
 
@@ -1486,57 +1985,42 @@ export async function uploadAutomotiveAssetToCategorizedDriveFolder(params: {
     accessToken,
     folderName: categoryFolder || 'اسناد-مرجع',
     parentId: rootId,
+    fetchImpl,
   });
 
   const leafFolder = await findOrCreateDriveFolder({
     accessToken,
     folderName: subFolder || 'عمومی',
     parentId: catFolder.id,
+    fetchImpl,
   });
 
   const safeFileName = fileName.replace(/[\u0000-\u001F\u007F/\\]+/g, '_').trim() || 'automotive-file';
   const safeMime = mimeType?.trim() || 'application/octet-stream';
 
-  const metadata: Record<string, unknown> = {
-    name: safeFileName,
-    parents: [leafFolder.id],
-    ...(description ? { description: description.slice(0, 500) } : {}),
-  };
-
-  const payload = buildMultipartRelatedUploadPayload({
-    metadata,
-    contentBytes,
-    mimeType: safeMime,
+  const existing = await findDriveFileByNameInFolder({
+    accessToken,
+    fileName: safeFileName,
+    folderId: leafFolder.id,
+    fetchImpl,
   });
 
-  const res = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': payload.contentType,
-      },
-      body: new Blob([payload.bytes.slice()], { type: payload.contentType }),
-    }
-  );
-
-  if (!res.ok) {
-    const msg = await parseGoogleErrorMessage(res);
-    throw new Error(`خطا در آپلود فایل «${safeFileName}» در Google Drive: ${msg}`);
-  }
-
-  const uploaded = (await res.json()) as {
-    id: string;
-    name: string;
-    webViewLink?: string;
-  };
+  const uploaded = await uploadFileToDrive({
+    accessToken,
+    fileName: safeFileName,
+    mimeType: safeMime,
+    data: contentBytes,
+    existingFileId: existing?.id || null,
+    folderId: leafFolder.id,
+    description,
+    fetchImpl,
+  });
 
   return {
     id: uploaded.id,
     name: uploaded.name || safeFileName,
     webViewLink:
-      uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+      uploaded.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(uploaded.id)}/view`,
     folderId: leafFolder.id,
     folderPath: `${rootFolderName}/${catFolder.name}/${leafFolder.name}`,
   };
@@ -1562,6 +2046,7 @@ export async function listDriveFolderContents(params: {
   searchQuery?: string;
   extensionFilter?: string;
   pageSize?: number;
+  fetchImpl?: WorkspaceFetchImpl;
 }): Promise<LiveDriveBrowserEntry[]> {
   const {
     accessToken,
@@ -1569,6 +2054,7 @@ export async function listDriveFolderContents(params: {
     searchQuery = '',
     extensionFilter = 'all',
     pageSize = 60,
+    fetchImpl,
   } = params;
 
   const clauses: string[] = ['trashed = false'];
@@ -1594,9 +2080,13 @@ export async function listDriveFolderContents(params: {
     'files(id,name,mimeType,modifiedTime,size,webViewLink)'
   );
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchWithWorkspaceRetry(
+    url.toString(),
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    { contextLabelFa: 'خواندن محتویات پوشه Google Drive', fetchImpl }
+  );
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
     throw new Error(`خطا در خواندن محتویات Google Drive: ${msg}`);
@@ -1654,9 +2144,10 @@ export async function ensureContributionLogSpreadsheet(params: {
   } = params;
 
   if (existingSpreadsheetId?.trim()) {
-    const checkRes = await fetch(
+    const checkRes = await fetchWithWorkspaceRetry(
       `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(existingSpreadsheetId.trim())}?fields=spreadsheetId,spreadsheetUrl,sheets(properties(title))`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { contextLabelFa: 'بررسی شیت گزارش مشارکت‌ها' }
     );
     if (checkRes.ok) {
       const existing = (await checkRes.json()) as {
@@ -1676,30 +2167,34 @@ export async function ensureContributionLogSpreadsheet(params: {
     }
   }
 
-  const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      properties: {
-        title,
-        locale: 'fa_IR',
+  const createRes = await fetchWithWorkspaceRetry(
+    'https://sheets.googleapis.com/v4/spreadsheets',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
       },
-      sheets: [
-        {
-          properties: {
-            title: tabName,
-            rightToLeft: true,
-            gridProperties: {
-              frozenRowCount: 1,
+      body: JSON.stringify({
+        properties: {
+          title,
+          locale: 'fa_IR',
+        },
+        sheets: [
+          {
+            properties: {
+              title: tabName,
+              rightToLeft: true,
+              gridProperties: {
+                frozenRowCount: 1,
+              },
             },
           },
-        },
-      ],
-    }),
-  });
+        ],
+      }),
+    },
+    { contextLabelFa: 'ساخت شیت گزارش مشارکت‌ها در Google Sheets' }
+  );
 
   if (!createRes.ok) {
     const msg = await parseGoogleErrorMessage(createRes);
@@ -1713,7 +2208,7 @@ export async function ensureContributionLogSpreadsheet(params: {
 
   // Write the 13 Persian header columns to Row 1
   const headerRange = encodeURIComponent(`'${tabName}'!A1:M1`);
-  await fetch(
+  await fetchWithWorkspaceRetry(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       created.spreadsheetId
     )}/values/${headerRange}?valueInputOption=RAW`,
@@ -1728,19 +2223,21 @@ export async function ensureContributionLogSpreadsheet(params: {
         majorDimension: 'ROWS',
         values: [[...headers]],
       }),
-    }
+    },
+    { contextLabelFa: 'ثبت سرستون‌های گزارش در Google Sheets' }
   );
 
   // Optionally place the spreadsheet inside the configured Drive root folder
   if (parentFolderId?.trim()) {
-    await fetch(
+    await fetchWithWorkspaceRetry(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
         created.spreadsheetId
       )}?addParents=${encodeURIComponent(parentFolderId.trim())}&fields=id`,
       {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${accessToken}` },
-      }
+      },
+      { contextLabelFa: 'قرار دادن شیت در پوشه پروژه', maxRetries: 1 }
     ).catch(() => undefined);
   }
 
@@ -1767,7 +2264,7 @@ export async function appendContributionRowsToSheet(params: {
   if (rows.length === 0) return { updatedRows: 0 };
 
   const range = encodeURIComponent(`'${tabName}'!A:M`);
-  const res = await fetch(
+  const res = await fetchWithWorkspaceRetry(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       spreadsheetId
     )}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
@@ -1781,7 +2278,8 @@ export async function appendContributionRowsToSheet(params: {
         majorDimension: 'ROWS',
         values: rows,
       }),
-    }
+    },
+    { contextLabelFa: 'ثبت ردیف گزارش در Google Sheets' }
   );
 
   if (!res.ok) {
@@ -1813,9 +2311,10 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
 
   if (documentId) {
     // Read current doc endIndex so we can cleanly replace its body with latest synced reference content
-    const getRes = await fetch(
+    const getRes = await fetchWithWorkspaceRetry(
       `https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}?fields=documentId,body(content(endIndex))`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { contextLabelFa: `خواندن سند Google Docs برای «${volumeTitle}»` }
     );
     if (getRes.ok) {
       const docJson = (await getRes.json()) as {
@@ -1842,7 +2341,7 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
         }
       );
 
-      const batchRes = await fetch(
+      const batchRes = await fetchWithWorkspaceRetry(
         `https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}:batchUpdate`,
         {
           method: 'POST',
@@ -1851,7 +2350,8 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ requests }),
-        }
+        },
+        { contextLabelFa: `به‌روزرسانی محتوای Google Docs برای «${volumeTitle}»` }
       );
       if (batchRes.ok) {
         updated = true;
@@ -1864,14 +2364,18 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
   }
 
   if (!documentId) {
-    const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+    const createRes = await fetchWithWorkspaceRetry(
+      'https://docs.googleapis.com/v1/documents',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title: volumeTitle }),
       },
-      body: JSON.stringify({ title: volumeTitle }),
-    });
+      { contextLabelFa: `ساخت سند Google Docs برای «${volumeTitle}»` }
+    );
     if (!createRes.ok) {
       const msg = await parseGoogleErrorMessage(createRes);
       throw new Error(`خطا در ساخت سند Google Docs برای «${volumeTitle}»: ${msg}`);
@@ -1879,7 +2383,7 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
     const created = (await createRes.json()) as { documentId: string };
     documentId = created.documentId;
 
-    await fetch(
+    await fetchWithWorkspaceRetry(
       `https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}:batchUpdate`,
       {
         method: 'POST',
@@ -1899,18 +2403,20 @@ export async function syncReferenceVolumeToGoogleDoc(params: {
             },
           ],
         }),
-      }
+      },
+      { contextLabelFa: `درج محتوای Google Docs برای «${volumeTitle}»` }
     );
 
     if (parentFolderId?.trim()) {
-      await fetch(
+      await fetchWithWorkspaceRetry(
         `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
           documentId
         )}?addParents=${encodeURIComponent(parentFolderId.trim())}&fields=id`,
         {
           method: 'PATCH',
           headers: { Authorization: `Bearer ${accessToken}` },
-        }
+        },
+        { contextLabelFa: 'قرار دادن سند Google Docs در پوشه پروژه', maxRetries: 1 }
       ).catch(() => undefined);
     }
   }
@@ -1931,11 +2437,12 @@ export async function pullGoogleDocContentAsMarkdown(params: {
   documentId: string;
 }): Promise<string> {
   const { accessToken, documentId } = params;
-  const res = await fetch(
+  const res = await fetchWithWorkspaceRetry(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
       documentId
     )}/export?mimeType=${encodeURIComponent('text/plain')}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { contextLabelFa: 'دریافت آخرین ویرایش از Google Docs' }
   );
   if (!res.ok) {
     const msg = await parseGoogleErrorMessage(res);
@@ -1943,4 +2450,744 @@ export async function pullGoogleDocContentAsMarkdown(params: {
   }
   return (await res.text()).trim();
 }
+
+// ============================================================================
+// SCOPED PROJECT GOOGLE DRIVE INSPECTOR, TIDYING PLANNER & BATCH DOCX SYNC
+// ============================================================================
+
+export type CanonicalDriveBucketKey =
+  | 'wordDocx'
+  | 'googleDocs'
+  | 'winols'
+  | 'pdfs'
+  | 'reportsAndMedia';
+
+export const CANONICAL_PROJECT_DRIVE_FOLDERS: Record<CanonicalDriveBucketKey, string> = {
+  wordDocx: '۰۱_جزوات_و_کتاب‌های_مرجع_Word (.docx)',
+  googleDocs: '۰۲_اسناد_زنده_Google_Docs',
+  winols: '۰۳_پروژه‌های_WinOLS_و_کالیبراسیون (.ols / .kp)',
+  pdfs: '۰۴_منابع_PDF_و_مستندات_تکمیلی',
+  reportsAndMedia: '۰۵_گراف‌ها_تصاویر_و_گزارش‌های_ممیزی',
+};
+
+export interface ScopedDriveEntryItem {
+  id: string;
+  name: string;
+  mimeType: string;
+  isFolder: boolean;
+  parentId: string;
+  parentFolderName: string;
+  sizeBytes: number;
+  webViewLink: string;
+  extension: string;
+}
+
+export interface DriveTidyingMovePlan {
+  fileId: string;
+  fileName: string;
+  currentParentId: string;
+  currentParentName: string;
+  targetBucket: CanonicalDriveBucketKey;
+  targetFolderName: string;
+  reasonFa: string;
+}
+
+export interface DriveTidyingPlan {
+  rootFolderId: string;
+  rootFolderName: string;
+  totalItemsScanned: number;
+  totalFilesScanned: number;
+  totalFoldersScanned: number;
+  canonicalFoldersPresent: Record<CanonicalDriveBucketKey, { id: string; name: string } | null>;
+  movesNeeded: DriveTidyingMovePlan[];
+  duplicatesFound: Array<{ name: string; count: number; fileIds: string[] }>;
+  existingDocxByName: Record<string, { id: string; name: string; webViewLink: string; parentId: string }>;
+  bucketCounts: Record<CanonicalDriveBucketKey, number>;
+}
+
+export interface DriveOrganizationSyncResult {
+  rootFolder: { id: string; name: string };
+  foldersReady: Record<CanonicalDriveBucketKey, { id: string; name: string }>;
+  filesMovedCount: number;
+  movedFiles: DriveTidyingMovePlan[];
+  docxSynced: Array<{
+    volumeId: string;
+    volumeNumber: number;
+    volumeTitle: string;
+    fileName: string;
+    fileId: string;
+    webViewLink: string;
+    sizeBytes: number;
+    updated: boolean;
+  }>;
+  googleDocsMovedCount: number;
+  duplicatesFound: Array<{ name: string; count: number; fileIds: string[] }>;
+  totalFilesInsideProjectRootAfterSync: number;
+}
+
+export function classifyDriveItemToCanonicalBucket(item: {
+  name: string;
+  mimeType: string;
+  extension?: string;
+}): CanonicalDriveBucketKey {
+  const lowerName = (item.name || '').trim().toLowerCase();
+  const ext = (
+    item.extension ||
+    (lowerName.includes('.') ? lowerName.split('.').pop() || '' : '')
+  ).toLowerCase();
+  const mime = (item.mimeType || '').toLowerCase();
+
+  if (mime === GOOGLE_DOC_MIME) {
+    return 'googleDocs';
+  }
+  if (ext === 'docx' || mime === DOCX_MIME_TYPE || mime.includes('wordprocessingml')) {
+    return 'wordDocx';
+  }
+  if (
+    ['ols', 'kp', 'a2l', 'xdf', 'dam', 'damos', 'bin', 'ori', 'mod', 'hex', 'mpc', 'fls', 'epr'].includes(
+      ext
+    )
+  ) {
+    return 'winols';
+  }
+  if (['pdf', 'md', 'markdown', 'txt', 'doc', 'rtf'].includes(ext) || mime === 'application/pdf') {
+    return 'pdfs';
+  }
+  if (
+    mime === GOOGLE_SHEET_MIME ||
+    mime === GOOGLE_SLIDES_MIME ||
+    ['csv', 'json', 'xlsx', 'xls', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'html'].includes(ext) ||
+    mime.startsWith('image/')
+  ) {
+    return 'reportsAndMedia';
+  }
+  return 'pdfs';
+}
+
+/**
+ * Pure, unit-testable planner that evaluates items strictly inside `rootFolderId`
+ * and plans canonical folder placement, duplicate detection, and `.docx` overwrite targets.
+ */
+export function planDriveWorkspaceTidying(params: {
+  rootFolderId: string;
+  rootFolderName: string;
+  items: ScopedDriveEntryItem[];
+  volumeDocxTargets?: Array<{ volumeId: string; docxFileName: string }>;
+}): DriveTidyingPlan {
+  const { rootFolderId, rootFolderName, items } = params;
+  const canonicalKeys = Object.keys(CANONICAL_PROJECT_DRIVE_FOLDERS) as CanonicalDriveBucketKey[];
+
+  const canonicalFoldersPresent: Record<CanonicalDriveBucketKey, { id: string; name: string } | null> = {
+    wordDocx: null,
+    googleDocs: null,
+    winols: null,
+    pdfs: null,
+    reportsAndMedia: null,
+  };
+
+  for (const item of items) {
+    if (!item.isFolder || item.parentId !== rootFolderId) continue;
+    for (const key of canonicalKeys) {
+      if (item.name.trim() === CANONICAL_PROJECT_DRIVE_FOLDERS[key]) {
+        canonicalFoldersPresent[key] = { id: item.id, name: item.name };
+      }
+    }
+  }
+
+  const bucketCounts: Record<CanonicalDriveBucketKey, number> = {
+    wordDocx: 0,
+    googleDocs: 0,
+    winols: 0,
+    pdfs: 0,
+    reportsAndMedia: 0,
+  };
+  const movesNeeded: DriveTidyingMovePlan[] = [];
+  const existingDocxByName: Record<
+    string,
+    { id: string; name: string; webViewLink: string; parentId: string }
+  > = {};
+  const byNormalizedName = new Map<string, string[]>();
+
+  let totalFilesScanned = 0;
+  let totalFoldersScanned = 0;
+
+  for (const item of items) {
+    if (item.isFolder) {
+      totalFoldersScanned += 1;
+      continue;
+    }
+    totalFilesScanned += 1;
+
+    const bucket = classifyDriveItemToCanonicalBucket(item);
+    bucketCounts[bucket] += 1;
+
+    const normKey = item.name.trim().toLowerCase();
+    const list = byNormalizedName.get(normKey) || [];
+    list.push(item.id);
+    byNormalizedName.set(normKey, list);
+
+    if (bucket === 'wordDocx') {
+      const prev = existingDocxByName[item.name.trim()];
+      // Prefer an entry already inside the canonical wordDocx folder if duplicates exist
+      const preferredParentId = canonicalFoldersPresent.wordDocx?.id;
+      if (!prev || (preferredParentId && item.parentId === preferredParentId)) {
+        existingDocxByName[item.name.trim()] = {
+          id: item.id,
+          name: item.name.trim(),
+          webViewLink: item.webViewLink,
+          parentId: item.parentId,
+        };
+      }
+    }
+
+    const expectedFolder = canonicalFoldersPresent[bucket];
+    const expectedFolderName = CANONICAL_PROJECT_DRIVE_FOLDERS[bucket];
+    const alreadyInCanonicalBucket =
+      (expectedFolder && item.parentId === expectedFolder.id) ||
+      item.parentFolderName.trim() === expectedFolderName;
+
+    if (!alreadyInCanonicalBucket) {
+      movesNeeded.push({
+        fileId: item.id,
+        fileName: item.name,
+        currentParentId: item.parentId,
+        currentParentName: item.parentFolderName,
+        targetBucket: bucket,
+        targetFolderName: expectedFolderName,
+        reasonFa: `انتقال از «${item.parentFolderName || rootFolderName}» به پوشه استاندارد «${expectedFolderName}»`,
+      });
+    }
+  }
+
+  const duplicatesFound: Array<{ name: string; count: number; fileIds: string[] }> = [];
+  for (const [, fileIds] of byNormalizedName.entries()) {
+    if (fileIds.length > 1) {
+      const sample = items.find((i) => i.id === fileIds[0]);
+      duplicatesFound.push({
+        name: sample?.name || 'فایل تکراری',
+        count: fileIds.length,
+        fileIds,
+      });
+    }
+  }
+
+  return {
+    rootFolderId,
+    rootFolderName,
+    totalItemsScanned: items.length,
+    totalFilesScanned,
+    totalFoldersScanned,
+    canonicalFoldersPresent,
+    movesNeeded,
+    duplicatesFound,
+    existingDocxByName,
+    bucketCounts,
+  };
+}
+
+/**
+ * Strictly Scoped BFS inspection of ONLY the project root folder (`rootFolderId`) and its subfolders.
+ * Never lists or accesses files outside `rootFolderId`.
+ */
+export async function inspectScopedDriveWorkspace(params: {
+  accessToken: string;
+  rootFolderId: string;
+  rootFolderName: string;
+  maxDepth?: number;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<ScopedDriveEntryItem[]> {
+  const { accessToken, rootFolderId, rootFolderName, maxDepth = 5, fetchImpl } = params;
+  if (!rootFolderId?.trim()) {
+    throw new Error('شناسه پوشه ریشه پروژه در Google Drive مشخص نشده است.');
+  }
+
+  const collected: ScopedDriveEntryItem[] = [];
+  const visitedFolders = new Set<string>();
+  const queue: Array<{ id: string; name: string; depth: number }> = [
+    { id: rootFolderId.trim(), name: rootFolderName, depth: 0 },
+  ];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visitedFolders.has(current.id) || current.depth > maxDepth) continue;
+    visitedFolders.add(current.id);
+
+    const children = await listDriveFolderContents({
+      accessToken,
+      folderId: current.id,
+      pageSize: 100,
+      fetchImpl,
+    });
+
+    for (const child of children) {
+      collected.push({
+        id: child.id,
+        name: child.name,
+        mimeType: child.mimeType,
+        isFolder: child.isFolder,
+        parentId: current.id,
+        parentFolderName: current.name,
+        sizeBytes: child.sizeBytes,
+        webViewLink: child.webViewLink,
+        extension: child.extension,
+      });
+
+      if (child.isFolder && current.depth + 1 <= maxDepth) {
+        queue.push({ id: child.id, name: child.name, depth: current.depth + 1 });
+      }
+    }
+  }
+
+  return collected;
+}
+
+/**
+ * Organizes the strictly-scoped project root folder inside Google Drive:
+ * 1. Creates/verifies the 5 canonical numbered subfolders under `rootFolderId`.
+ * 2. Scans existing files strictly inside `rootFolderId` & tidies misplaced files cleanly.
+ * 3. Generates & uploads/updates polished `.docx` Word files for EVERY Encyclopedia Volume.
+ * 4. Ensures any linked Google Docs sit neatly inside `۰۲_اسناد_زنده_Google_Docs`.
+ */
+/**
+ * Unified pre-completion automatic Google Drive sync helper:
+ * Whenever ANY workspace document (.docx, .md, .ols, .pdf, export, or build) finishes generating
+ * or updating, immediately stores/overwrites it neatly inside the scoped project bucket folder.
+ */
+export interface AutoDriveSyncResult {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  webViewLink: string;
+  folderId: string;
+  folderPath: string;
+  updated: boolean;
+}
+
+export async function autoSyncWorkspaceFileToDrive(params: {
+  accessToken: string;
+  rootFolderId?: string | null;
+  rootFolderName?: string;
+  bucket?: CanonicalDriveBucketKey;
+  subFolderName?: string | null;
+  fileName: string;
+  mimeType: string;
+  data: Blob | string | Uint8Array;
+  existingFileId?: string | null;
+  description?: string;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<AutoDriveSyncResult> {
+  const {
+    accessToken,
+    rootFolderId,
+    rootFolderName = 'دیتابیس مرجع تخصصی خودرو',
+    bucket,
+    subFolderName,
+    fileName,
+    mimeType,
+    data,
+    existingFileId,
+    description,
+    fetchImpl,
+  } = params;
+
+  const safeFileName =
+    String(fileName || '')
+      .replace(/[\u0000-\u001F\u007F/\\:*?"<>|]/g, '_')
+      .trim() || 'automotive_document';
+
+  const resolvedBucket =
+    bucket ||
+    classifyDriveItemToCanonicalBucket({
+      name: safeFileName,
+      mimeType,
+    });
+  const bucketFolderName = CANONICAL_PROJECT_DRIVE_FOLDERS[resolvedBucket];
+
+  const rootFolder = rootFolderId?.trim()
+    ? { id: rootFolderId.trim(), name: rootFolderName }
+    : await findOrCreateDriveFolder({
+        accessToken,
+        folderName: rootFolderName,
+        fetchImpl,
+      });
+
+  const bucketFolder = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: bucketFolderName,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+
+  let targetFolder = bucketFolder;
+  let folderPath = `${rootFolder.name}/${bucketFolder.name}`;
+  if (subFolderName?.trim()) {
+    targetFolder = await findOrCreateDriveFolder({
+      accessToken,
+      folderName: subFolderName.trim(),
+      parentId: bucketFolder.id,
+      fetchImpl,
+    });
+    folderPath = `${folderPath}/${targetFolder.name}`;
+  }
+
+  let matchedExistingId = existingFileId || null;
+  if (!matchedExistingId) {
+    const existing = await findDriveFileByNameInFolder({
+      accessToken,
+      fileName: safeFileName,
+      folderId: targetFolder.id,
+      fetchImpl,
+    });
+    matchedExistingId = existing?.id || null;
+  }
+
+  const sizeBytes =
+    data instanceof Uint8Array
+      ? data.byteLength
+      : typeof data === 'string'
+        ? new TextEncoder().encode(data).byteLength
+        : data.size;
+
+  const uploaded = await uploadFileToDrive({
+    accessToken,
+    fileName: safeFileName,
+    mimeType,
+    data,
+    existingFileId: matchedExistingId,
+    folderId: targetFolder.id,
+    description,
+    fetchImpl,
+  });
+
+  return {
+    id: uploaded.id,
+    name: uploaded.name || safeFileName,
+    mimeType,
+    sizeBytes,
+    webViewLink:
+      uploaded.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(uploaded.id)}/view`,
+    folderId: targetFolder.id,
+    folderPath,
+    updated: Boolean(matchedExistingId),
+  };
+}
+
+export async function executeDriveOrganizationAndDocxSync(params: {
+  accessToken: string;
+  rootFolderId?: string | null;
+  rootFolderName?: string;
+  volumes: Array<{
+    id: string;
+    volumeNumber: number;
+    title: string;
+    docxFileName: string;
+    googleDocId?: string | null;
+  }>;
+  fetchVolumeDocx: (volumeId: string) => Promise<{ bytes: Uint8Array; fileName: string }>;
+  onProgress?: (messageFa: string, step: number, totalSteps: number) => void;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<DriveOrganizationSyncResult> {
+  const { accessToken, volumes, fetchVolumeDocx, onProgress, fetchImpl } = params;
+  const resolvedRootName = params.rootFolderName?.trim() || 'دیتابیس مرجع تخصصی خودرو';
+  const totalSteps = 3 + volumes.length;
+
+  onProgress?.('در حال بررسی اعتبار اتصال و پوشه ریشه اختصاصی پروژه در Google Drive...', 1, totalSteps);
+  await verifyGoogleWorkspaceConnection({ accessToken, fetchImpl });
+
+  const rootFolder = params.rootFolderId?.trim()
+    ? { id: params.rootFolderId.trim(), name: resolvedRootName }
+    : await findOrCreateDriveFolder({
+        accessToken,
+        folderName: resolvedRootName,
+        fetchImpl,
+      });
+
+  onProgress?.('در حال ساخت و استانداردسازی ۵ پوشه مرجع در Google Drive...', 2, totalSteps);
+  // Create canonical buckets sequentially to prevent mobile/VPN connection congestion
+  const wordDocx = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: CANONICAL_PROJECT_DRIVE_FOLDERS.wordDocx,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+  const googleDocs = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: CANONICAL_PROJECT_DRIVE_FOLDERS.googleDocs,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+  const winols = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: CANONICAL_PROJECT_DRIVE_FOLDERS.winols,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+  const pdfs = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: CANONICAL_PROJECT_DRIVE_FOLDERS.pdfs,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+  const reportsAndMedia = await findOrCreateDriveFolder({
+    accessToken,
+    folderName: CANONICAL_PROJECT_DRIVE_FOLDERS.reportsAndMedia,
+    parentId: rootFolder.id,
+    fetchImpl,
+  });
+
+  const foldersReady: Record<CanonicalDriveBucketKey, { id: string; name: string }> = {
+    wordDocx,
+    googleDocs,
+    winols,
+    pdfs,
+    reportsAndMedia,
+  };
+
+  onProgress?.('در حال اسکن عمیق و مرتب‌سازی فایل‌های موجود درون پوشه پروژه...', 3, totalSteps);
+  const scannedItems = await inspectScopedDriveWorkspace({
+    accessToken,
+    rootFolderId: rootFolder.id,
+    rootFolderName: rootFolder.name,
+    fetchImpl,
+  });
+
+  const plan = planDriveWorkspaceTidying({
+    rootFolderId: rootFolder.id,
+    rootFolderName: rootFolder.name,
+    items: scannedItems,
+    volumeDocxTargets: volumes.map((v) => ({ volumeId: v.id, docxFileName: v.docxFileName })),
+  });
+
+  const movedFiles: DriveTidyingMovePlan[] = [];
+  for (const mv of plan.movesNeeded) {
+    const destFolder = foldersReady[mv.targetBucket];
+    if (!destFolder) continue;
+    const moved = await moveDriveFileToFolder({
+      accessToken,
+      fileId: mv.fileId,
+      folderId: destFolder.id,
+      removeParentIds: [mv.currentParentId],
+      fetchImpl,
+    });
+    if (moved) movedFiles.push(mv);
+  }
+
+  // Ensure linked Google Docs live cleanly inside canonical Google Docs folder
+  let googleDocsMovedCount = 0;
+  for (const vol of volumes) {
+    if (!vol.googleDocId) continue;
+    const matchedItem = scannedItems.find((i) => i.id === vol.googleDocId);
+    if (matchedItem && matchedItem.parentId === googleDocs.id) continue;
+    const moved = await moveDriveFileToFolder({
+      accessToken,
+      fileId: vol.googleDocId,
+      folderId: googleDocs.id,
+      fetchImpl,
+    });
+    if (moved) googleDocsMovedCount += 1;
+  }
+
+  // Generate & upload/update crisp RTL Word (.docx) for EVERY Volume
+  const docxSynced: DriveOrganizationSyncResult['docxSynced'] = [];
+  for (let i = 0; i < volumes.length; i++) {
+    const vol = volumes[i];
+    onProgress?.(
+      `در حال ساخت و آپلود نسخه Word جلد ${vol.volumeNumber}: «${vol.title}» (${i + 1}/${volumes.length})...`,
+      4 + i,
+      totalSteps
+    );
+
+    const { bytes, fileName } = await fetchVolumeDocx(vol.id);
+    const targetFileName = fileName || vol.docxFileName;
+    const existing = plan.existingDocxByName[targetFileName];
+
+    const uploadRes = await uploadFinalDocumentToDrive({
+      accessToken,
+      fileName: targetFileName,
+      format: 'docx',
+      data: bytes,
+      existingFileId: existing?.id || null,
+      folderId: wordDocx.id,
+      description: `نسخه رسمی و صفحه‌آرایی‌شده Word (.docx) — ${vol.title}`,
+      fetchImpl,
+    });
+
+    if (existing && existing.parentId !== wordDocx.id) {
+      await moveDriveFileToFolder({
+        accessToken,
+        fileId: uploadRes.id,
+        folderId: wordDocx.id,
+        removeParentIds: [existing.parentId],
+        fetchImpl,
+      });
+    }
+
+    docxSynced.push({
+      volumeId: vol.id,
+      volumeNumber: vol.volumeNumber,
+      volumeTitle: vol.title,
+      fileName: uploadRes.name,
+      fileId: uploadRes.id,
+      webViewLink:
+        uploadRes.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(uploadRes.id)}/view`,
+      sizeBytes: uploadRes.sizeBytes,
+      updated: uploadRes.updated,
+    });
+  }
+
+  return {
+    rootFolder,
+    foldersReady,
+    filesMovedCount: movedFiles.length,
+    movedFiles,
+    docxSynced,
+    googleDocsMovedCount,
+    duplicatesFound: plan.duplicatesFound,
+    totalFilesInsideProjectRootAfterSync:
+      plan.totalFilesScanned + docxSynced.filter((d) => !d.updated).length,
+  };
+}
+
+// ============================================================================
+// DRIVE AUTO-SYNC SETTINGS & STATUS SUMMARY HELPERS
+// ============================================================================
+
+const VALID_DRIVE_SYNC_INTERVALS = new Set([15, 30, 60, 120]);
+
+export function normalizeDriveAutoSyncSettings(
+  raw?: Partial<DriveAutoSyncSettings> | null
+): DriveAutoSyncSettings {
+  const base = DEFAULT_DRIVE_AUTO_SYNC_SETTINGS;
+  if (!raw || typeof raw !== 'object') {
+    return {
+      ...base,
+      triggerEvents: { ...base.triggerEvents },
+      formats: { ...base.formats },
+    };
+  }
+  const intervalRaw = Number(raw.scheduleIntervalMinutes);
+  const scheduleIntervalMinutes = VALID_DRIVE_SYNC_INTERVALS.has(intervalRaw)
+    ? (intervalRaw as 15 | 30 | 60 | 120)
+    : base.scheduleIntervalMinutes;
+
+  const rawFormats = raw.formats || base.formats;
+  const docx = typeof rawFormats.docx === 'boolean' ? rawFormats.docx : base.formats.docx;
+  const markdown =
+    typeof rawFormats.markdown === 'boolean' ? rawFormats.markdown : base.formats.markdown;
+
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : base.enabled,
+    triggerEvents: {
+      stage4Finalize:
+        typeof raw.triggerEvents?.stage4Finalize === 'boolean'
+          ? raw.triggerEvents.stage4Finalize
+          : base.triggerEvents.stage4Finalize,
+      deepAiReview:
+        typeof raw.triggerEvents?.deepAiReview === 'boolean'
+          ? raw.triggerEvents.deepAiReview
+          : base.triggerEvents.deepAiReview,
+      webGrounding:
+        typeof raw.triggerEvents?.webGrounding === 'boolean'
+          ? raw.triggerEvents.webGrounding
+          : base.triggerEvents.webGrounding,
+      aiProposal:
+        typeof raw.triggerEvents?.aiProposal === 'boolean'
+          ? raw.triggerEvents.aiProposal
+          : base.triggerEvents.aiProposal,
+      manualExport:
+        typeof raw.triggerEvents?.manualExport === 'boolean'
+          ? raw.triggerEvents.manualExport
+          : base.triggerEvents.manualExport,
+    },
+    scheduleMode: raw.scheduleMode === 'interval' ? 'interval' : 'event_only',
+    scheduleIntervalMinutes,
+    formats: {
+      docx: !docx && !markdown ? true : docx,
+      markdown,
+    },
+    customRootFolderName:
+      typeof raw.customRootFolderName === 'string'
+        ? raw.customRootFolderName.trim().slice(0, 120)
+        : base.customRootFolderName,
+  };
+}
+
+export function shouldAutoSyncOnEvent(
+  settings: Partial<DriveAutoSyncSettings> | undefined | null,
+  event: DriveAutoSyncTriggerEvent
+): boolean {
+  const normalized = normalizeDriveAutoSyncSettings(settings);
+  if (!normalized.enabled) return false;
+  switch (event) {
+    case 'stage4_finalize':
+      return normalized.triggerEvents.stage4Finalize;
+    case 'deep_ai_review':
+      return normalized.triggerEvents.deepAiReview;
+    case 'web_grounding':
+      return normalized.triggerEvents.webGrounding;
+    case 'ai_proposal':
+      return normalized.triggerEvents.aiProposal;
+    case 'manual_export':
+      return normalized.triggerEvents.manualExport;
+    default:
+      return false;
+  }
+}
+
+export function mergeDriveSyncedFileRecords(
+  existing: DriveSyncedFileRecord[],
+  incoming: DriveSyncedFileRecord,
+  maxItems = 50
+): DriveSyncedFileRecord[] {
+  const byKey = new Map<string, DriveSyncedFileRecord>();
+  const keyFor = (rec: DriveSyncedFileRecord) =>
+    rec.fileId?.trim() || `${rec.fileName}::${rec.format}`;
+
+  for (const item of existing) {
+    if (!item || !item.fileName || !item.webViewLink) continue;
+    byKey.set(keyFor(item), item);
+  }
+  if (incoming && incoming.fileName && incoming.webViewLink) {
+    byKey.set(keyFor(incoming), incoming);
+  }
+
+  return Array.from(byKey.values())
+    .sort((a, b) => {
+      const ta = new Date(a.syncedAt).getTime();
+      const tb = new Date(b.syncedAt).getTime();
+      return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+    })
+    .slice(0, maxItems);
+}
+
+export interface DriveSyncSummaryResult {
+  email?: string;
+  displayName?: string;
+  remoteFilesCount: number;
+  latestRemoteFile: DriveFileItem | null;
+  checkedAt: string;
+}
+
+export async function fetchProjectDriveSyncSummary(params: {
+  accessToken: string;
+  fetchImpl?: WorkspaceFetchImpl;
+}): Promise<DriveSyncSummaryResult> {
+  const { accessToken, fetchImpl } = params;
+  const account = await verifyGoogleWorkspaceConnection({ accessToken, fetchImpl });
+  const files = await listDriveExportFiles({
+    accessToken,
+    formatFilter: 'all',
+    pageSize: 15,
+    fetchImpl,
+  });
+  return {
+    email: account.email,
+    displayName: account.displayName,
+    remoteFilesCount: files.length,
+    latestRemoteFile: files.length > 0 ? files[0] : null,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 

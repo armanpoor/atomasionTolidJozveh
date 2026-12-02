@@ -43,10 +43,10 @@ const BUCKET_META: Record<
   PortfolioStatusBucket,
   { label: string; color: string; textCls: string }
 > = {
-  completed: { label: 'تکمیل‌شده', color: '#14532D', textCls: 'text-[#14532D]' },
-  inProgress: { label: 'در حال تدوین', color: '#1E3A5F', textCls: 'text-[#1E3A5F]' },
-  draft: { label: 'پیش‌نویس', color: '#B48A4E', textCls: 'text-[#8C6226]' },
-  error: { label: 'نیازمند بررسی', color: '#9A3412', textCls: 'text-[#9A3412]' },
+  completed: { label: 'تکمیل‌شده', color: '#14532D', textCls: 'text-[#14532D] dark:text-[#6EE7B7]' },
+  inProgress: { label: 'در حال تدوین', color: '#1E3A5F', textCls: 'text-[#1E3A5F] dark:text-[#7EB3F5]' },
+  draft: { label: 'پیش‌نویس', color: '#B48A4E', textCls: 'text-[#8C6226] dark:text-[#FBBF24]' },
+  error: { label: 'نیازمند بررسی', color: '#9A3412', textCls: 'text-[#9A3412] dark:text-[#FCA5A5]' },
 };
 
 const DONUT_RADIUS = 34;
@@ -115,29 +115,29 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
 
   const quotaTextCls =
     metrics.overallQuotaLevel === 'critical'
-      ? 'text-[#9A3412]'
+      ? 'text-[#9A3412] dark:text-[#FCA5A5]'
       : metrics.overallQuotaLevel === 'warning'
-        ? 'text-[#92400E]'
-        : 'text-[#14532D]';
+        ? 'text-[#92400E] dark:text-[#FCD34D]'
+        : 'text-[#14532D] dark:text-[#6EE7B7]';
 
   const liveProbe = probeData?.activeProbe ?? null;
 
   return (
     <section
       aria-label="داشبورد خلاصه پروژه‌ها و سهمیه هوش مصنوعی"
-      className="rounded-xl border border-[#E2DDD3] bg-white overflow-hidden"
+      className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] overflow-hidden"
     >
       {/* Top Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE4] bg-[#FCFBF8] px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] bg-[#FCFBF8] dark:bg-[#131922] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF3F8] text-[#1E3A5F]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]">
             <BarChart3 className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-[#1A1816] truncate">
+            <h3 className="text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2] truncate">
               داشبورد کلی پروژه‌ها و مصرف سهمیه هوش مصنوعی
             </h3>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E] tabular-nums">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
               <span>{toPersianDigits(metrics.totalProjects)} پروژه</span>
               <span aria-hidden="true">·</span>
               <span>{toPersianDigits(metrics.totalProcessedFiles)} فایل پردازش‌شده</span>
@@ -154,7 +154,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
           <button
             type="button"
             onClick={() => onCreateProject('multi_merge')}
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-3 py-1 text-xs font-bold text-[#1E3A5F] hover:bg-[#F5F3EE] cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>پروژه جدید</span>
@@ -164,7 +164,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             aria-expanded={!collapsed}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-transparent px-2.5 py-1 text-xs font-semibold text-[#57534E] hover:bg-[#EFECE4] hover:text-[#1A1816] cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-transparent px-2.5 py-1 text-xs font-semibold text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] hover:text-[#1A1816] dark:hover:text-[#E8ECF2] cursor-pointer whitespace-nowrap"
           >
             <span>{collapsed ? 'نمایش نمودارها' : 'جمع کردن'}</span>
             {collapsed ? (
@@ -177,17 +177,17 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
       </div>
 
       {!collapsed && (
-        <div className="divide-y divide-[#EFECE4]">
+        <div className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
           {/* 3-Column Graphical Telemetry Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#EFECE4]">
+          <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#EFECE4] dark:divide-[#263142]">
             {/* Panel 1: All Projects Status Donut Chart */}
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#1A1816] inline-flex items-center gap-1.5">
-                  <FolderKanban className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <span className="font-bold text-[#1A1816] dark:text-[#E8ECF2] inline-flex items-center gap-1.5">
+                  <FolderKanban className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   وضعیت تمام پروژه‌ها
                 </span>
-                <span className="text-[11px] text-[#78716C] tabular-nums">
+                <span className="text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                   کل: {toPersianDigits(metrics.totalProjects)}
                 </span>
               </div>
@@ -224,10 +224,10 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                     ))}
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-lg font-extrabold tabular-nums text-[#1A1816] leading-none">
+                    <span className="text-lg font-extrabold tabular-nums text-[#1A1816] dark:text-[#E8ECF2] leading-none">
                       {toPersianDigits(metrics.totalProjects)}
                     </span>
-                    <span className="text-[10px] text-[#78716C] mt-0.5">پروژه</span>
+                    <span className="text-[10px] text-[#78716C] dark:text-[#8E9BB0] mt-0.5">پروژه</span>
                   </div>
                 </div>
 
@@ -241,7 +241,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                           : 0;
                       return (
                         <div key={key} className="flex items-center justify-between gap-2">
-                          <dt className="flex items-center gap-2 text-[#44403C]">
+                          <dt className="flex items-center gap-2 text-[#44403C] dark:text-[#B8C4D6]">
                             <span
                               className="h-2.5 w-2.5 rounded-xs shrink-0"
                               style={{ backgroundColor: BUCKET_META[key].color }}
@@ -249,9 +249,9 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                             />
                             <span>{BUCKET_META[key].label}</span>
                           </dt>
-                          <dd className="font-bold tabular-nums text-[#1A1816]">
+                          <dd className="font-bold tabular-nums text-[#1A1816] dark:text-[#E8ECF2]">
                             {toPersianDigits(count)}
-                            <span className="text-[10.5px] font-normal text-[#78716C] mr-1">
+                            <span className="text-[10.5px] font-normal text-[#78716C] dark:text-[#8E9BB0] mr-1">
                               ({toPersianDigits(pct)}٪)
                             </span>
                           </dd>
@@ -266,23 +266,23 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
             {/* Panel 2: Total Processed Files & 5-Stage Bar Distribution */}
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#1A1816] inline-flex items-center gap-1.5">
-                  <FileStack className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <span className="font-bold text-[#1A1816] dark:text-[#E8ECF2] inline-flex items-center gap-1.5">
+                  <FileStack className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   فایل‌های پردازش‌شده و مراحل
                 </span>
-                <span className="text-[11px] text-[#78716C] tabular-nums">
+                <span className="text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                   {toPersianDigits(metrics.totalProcessedWords.toLocaleString('en-US'))} کلمه
                 </span>
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
                 <div>
-                  <span className="text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+                  <span className="text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(metrics.totalProcessedFiles)}
                   </span>
-                  <span className="text-xs text-[#57534E] mr-1.5">فایل ثبت و پردازش‌شده</span>
+                  <span className="text-xs text-[#57534E] dark:text-[#A8B3C5] mr-1.5">فایل ثبت و پردازش‌شده</span>
                 </div>
-                <span className="text-[11px] text-[#78716C] tabular-nums">
+                <span className="text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                   {toPersianDigits(metrics.totalAiRequests)} درخواست هوش مصنوعی
                 </span>
               </div>
@@ -299,10 +299,10 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                     count === 0 ? 10 : Math.max(24, Math.round((count / maxStageCount) * 100));
                   return (
                     <div key={st.stage} className="flex flex-col items-center gap-1">
-                      <span className="text-[10.5px] font-bold tabular-nums text-[#1E3A5F]">
+                      <span className="text-[10.5px] font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                         {toPersianDigits(count)}
                       </span>
-                      <div className="w-full h-12 rounded-md bg-[#F4F1EA] flex items-end overflow-hidden p-0.5">
+                      <div className="w-full h-12 rounded-md bg-[#F4F1EA] dark:bg-[#1A2230] flex items-end overflow-hidden p-0.5">
                         <div
                           className="w-full rounded-xs transition-all"
                           style={{
@@ -316,7 +316,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                           }}
                         />
                       </div>
-                      <span className="text-[10px] text-[#57534E] truncate max-w-full">
+                      <span className="text-[10px] text-[#57534E] dark:text-[#A8B3C5] truncate max-w-full">
                         {st.shortTitleFa.replace(/^[۱۲۳۴۵]\.\s*/, '')}
                       </span>
                     </div>
@@ -328,14 +328,14 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
             {/* Panel 3: Overall AI Quota Gauge & Token Breakdown */}
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#1A1816] inline-flex items-center gap-1.5">
-                  <Cpu className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <span className="font-bold text-[#1A1816] dark:text-[#E8ECF2] inline-flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   مصرف سهمیه کلی هوش مصنوعی
                 </span>
                 <button
                   type="button"
                   onClick={onOpenProviderSettings}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                 >
                   <Settings2 className="h-3 w-3" />
                   <span>تنظیمات کلید</span>
@@ -344,14 +344,14 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
 
               <div className="flex items-baseline justify-between gap-2">
                 <div>
-                  <span className="text-2xl font-extrabold tabular-nums text-[#1A1816]">
+                  <span className="text-2xl font-extrabold tabular-nums text-[#1A1816] dark:text-[#E8ECF2]">
                     {toPersianDigits(metrics.overallConsumedPercent)}٪
                   </span>
                   <span className={`text-[11px] font-bold mr-1.5 ${quotaTextCls}`}>
                     {metrics.overallQuotaLabel}
                   </span>
                 </div>
-                <span className="text-[11px] text-[#57534E] tabular-nums">
+                <span className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                   {formatCompactTokensFa(metrics.totalTokensConsumed)} /{' '}
                   {formatCompactTokensFa(metrics.overallBudgetTokens)}
                 </span>
@@ -359,7 +359,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
 
               {/* Overall Quota Graphical Bar */}
               <div className="space-y-1.5">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE4]">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE4] dark:bg-[#1F2937]">
                   <div
                     className="h-full rounded-full transition-all"
                     style={{
@@ -372,15 +372,15 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                 {/* Multi-segment Token Composition Bar */}
                 {metrics.totalTokensConsumed > 0 ? (
                   <div className="space-y-1">
-                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#F4F1EA]">
+                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#F4F1EA] dark:bg-[#1A2230]">
                       <div
                         style={{ width: `${metrics.tokenShareBreakdown.promptPercent}%` }}
-                        className="bg-[#1E3A5F]"
+                        className="bg-[#1E3A5F] dark:bg-[#2B5B9E]"
                         title="توکن ورودی (متن‌ها)"
                       />
                       <div
                         style={{ width: `${metrics.tokenShareBreakdown.outputPercent}%` }}
-                        className="bg-[#14532D]"
+                        className="bg-[#14532D] dark:bg-[#1D6B40]"
                         title="توکن خروجی (پاسخ‌ها)"
                       />
                       <div
@@ -389,7 +389,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                         title="توکن استدلال عمیق"
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#57534E] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                       <span>ورودی {toPersianDigits(metrics.tokenShareBreakdown.promptPercent)}٪</span>
                       <span>خروجی {toPersianDigits(metrics.tokenShareBreakdown.outputPercent)}٪</span>
                       <span>استدلال {toPersianDigits(metrics.tokenShareBreakdown.thinkingPercent)}٪</span>
@@ -397,7 +397,7 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between text-[11px] text-[#78716C] tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                     <span>هنوز توکنی در پروژه‌ها مصرف نشده است</span>
                     <span>
                       باقی‌مانده: {formatCompactTokensFa(metrics.overallRemainingTokens)}
@@ -406,9 +406,9 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                 )}
 
                 {liveProbe && (
-                  <div className="pt-0.5 text-[10.5px] text-[#57534E] truncate">
+                  <div className="pt-0.5 text-[10.5px] text-[#57534E] dark:text-[#A8B3C5] truncate">
                     ارائه‌دهنده فعال:{' '}
-                    <strong className="text-[#1A1816]">
+                    <strong className="text-[#1A1816] dark:text-[#E8ECF2]">
                       {AI_PROVIDER_METADATA[liveProbe.provider]?.shortName || liveProbe.provider}
                     </strong>{' '}
                     · {liveProbe.statusLabelFa}
@@ -423,8 +423,8 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
 
           {/* Compact Recent/Active Projects Quick Jump Strip */}
           {metrics.topProjects.length > 0 && (
-            <div className="bg-[#FAF9F6] px-4 py-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#57534E] shrink-0">
+            <div className="bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5] shrink-0">
                 دسترسی سریع به پروژه‌ها:
               </span>
               <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-start">
@@ -437,12 +437,12 @@ export const ProjectsDashboardWidget: React.FC<ProjectsDashboardWidgetProps> = (
                       onClick={() => onSelectProject(row.id)}
                       className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-[11px] transition-colors cursor-pointer max-w-[240px] ${
                         isCurrent
-                          ? 'border-[#1E3A5F] bg-[#EEF3F8] font-bold text-[#1E3A5F]'
-                          : 'border-[#E2DDD3] bg-white text-[#44403C] hover:border-[#1E3A5F]/50 hover:text-[#1E3A5F]'
+                          ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]'
+                          : 'border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:border-[#1E3A5F]/50 hover:text-[#1E3A5F] dark:hover:text-[#93C5FD]'
                       }`}
                     >
                       <span className="truncate">{row.title}</span>
-                      <span className="text-[10px] text-[#78716C] tabular-nums shrink-0">
+                      <span className="text-[10px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums shrink-0">
                         {toPersianDigits(row.fileCount)} فایل · م{toPersianDigits(row.stage)}
                       </span>
                     </button>

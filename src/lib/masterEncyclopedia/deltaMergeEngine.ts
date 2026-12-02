@@ -24,8 +24,14 @@ import {
   normalizeAutomotiveEntityKey,
   resolveCanonicalAutomotiveEntity,
   resolveCanonicalAutomotiveEntityFunnel,
+  WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY,
   type AutomotiveDomainId,
+  type WorkshopTrapOrToolBugEntry,
 } from './automotiveDomainEngine.ts';
+import {
+  normalizePandocPersianMarkdown,
+  stitchSplitMarkdownTables,
+} from './pandocPersianHarness.ts';
 import { mergeMultiPageBrokenTables } from './multimodalExtractors.ts';
 import {
   detectIndirectPromptInjection,
@@ -334,7 +340,7 @@ export interface CandidateMatchResult {
 }
 
 export interface DeltaMergeIngestInput {
-  ingestBatchId: string;
+  ingestBatchId?: string;
   sourceUploadHash: string;
   sourceFileName: string;
   rawText: string;
@@ -348,6 +354,7 @@ export interface DeltaMergeIngestInput {
 }
 
 export interface DeltaMergeIngestResult {
+  ingestBatchId?: string;
   newUnitsCount: number;
   duplicateUnitsCount: number;
   mergedUnitsCount: number;
@@ -782,18 +789,27 @@ async function resolveOrCreateChapter(
 export async function ingestDocumentIntoMasterEncyclopedia(
   input: DeltaMergeIngestInput
 ): Promise<DeltaMergeIngestResult> {
+  const effectiveBatchId =
+    input.ingestBatchId && typeof input.ingestBatchId === 'string' && input.ingestBatchId.trim() !== ''
+      ? input.ingestBatchId.trim()
+      : `batch_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
   // 1. Layer 0 Indirect Prompt Injection defense
   const injectionScan = detectIndirectPromptInjection(input.rawText);
 
   // 2. Layer 0 PII Sanitization with Automotive Technical Allowlist + VIN last-6 masking
   const piiRes = sanitizePiiWithAutomotiveAllowlist(injectionScan.sanitizedText);
 
-  // 3. Layer 0 Multi-page broken table merger
-  const { mergedMarkdown } = mergeMultiPageBrokenTables(piiRes.sanitizedText);
+  // 2.5 Layer 0 Pandoc/PDF Persian ZWNJ repair & RTL wrapper stripping
+  const pandocNorm = normalizePandocPersianMarkdown(piiRes.sanitizedText);
+
+  // 3. Layer 0 Multi-page broken table merger & RTL split-table stitcher
+  const { mergedMarkdown } = mergeMultiPageBrokenTables(pandocNorm.cleanMarkdown);
+  const { stitchedMarkdown } = stitchSplitMarkdownTables(mergedMarkdown);
 
   // 4. Layer 0 Smart ECU/Engine Clustering, Phonetic Normalization & Bidirectional Cross-Reference Routing (↗ / ↙)
   const clusteringResult = runSmartClusteringAndCrossReferenceRouting(
-    mergedMarkdown,
+    stitchedMarkdown,
     input.sourceFileName
   );
 
@@ -879,7 +895,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
             ? `${conflictEval.conditionContext} [${decisionRes.decision}]`
             : decisionRes.reasonFa,
           status: 'open',
-          ingestBatchId: input.ingestBatchId,
+          ingestBatchId: effectiveBatchId,
           sourceUploadHash: input.sourceUploadHash,
         });
         conflictsCount += 1;
@@ -927,7 +943,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
           if (updated) {
             syncUnitInCache(updated);
             await createMasterUnitRevision({
-              ingestBatchId: input.ingestBatchId,
+              ingestBatchId: effectiveBatchId,
               unitId: updated.id,
               action: 'updated',
               previousStateJson: prevSnapshot,
@@ -957,7 +973,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
         if (updated) {
           syncUnitInCache(updated);
           await createMasterUnitRevision({
-            ingestBatchId: input.ingestBatchId,
+            ingestBatchId: effectiveBatchId,
             unitId: updated.id,
             action: 'merged',
             previousStateJson: prevSnapshot,
@@ -1020,7 +1036,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
       corroborationCount: 1,
       distinctSourceHashesJson: [independentSourceMarker],
       evidenceTier: evidenceInfo.tier,
-      ingestBatchId: input.ingestBatchId,
+      ingestBatchId: effectiveBatchId,
       sourceUploadHash: input.sourceUploadHash,
       technicalMetadataJson: {
         highPrecisionRemapMode: classification.highPrecisionRemapMode,
@@ -1041,7 +1057,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
     volume.wordCount += incomingWordCount;
 
     await createMasterUnitRevision({
-      ingestBatchId: input.ingestBatchId,
+      ingestBatchId: effectiveBatchId,
       unitId: createdUnit.id,
       action: 'created',
       previousStateJson: null,
@@ -1071,6 +1087,7 @@ export async function ingestDocumentIntoMasterEncyclopedia(
   const summaryFa = `پردازش ${input.sourceFileName}: ${newUnitsCount} واحد جدید، ${mergedUnitsCount} ادغام بدون افت، ${duplicateUnitsCount} هم‌پوشان/تأیید، ${conflictsCount} تعارض، ${stagingUnitsCount} در صف بازبینی${xrefNotice}${physNotice}.`;
 
   return {
+    ingestBatchId: effectiveBatchId,
     newUnitsCount,
     duplicateUnitsCount,
     mergedUnitsCount,
@@ -1103,6 +1120,8 @@ export interface MasterKnowledgeLinterReport {
   }>;
   deprecatedUnits: Array<{ unitId: string; volumeId: string; chapterId: string }>;
   totalActiveVerifiedUnits: number;
+  workshopTrapRegistryCount: number;
+  activeTrapGuardrails: WorkshopTrapOrToolBugEntry[];
   healthy: boolean;
 }
 
@@ -1165,6 +1184,8 @@ export async function runMasterKnowledgeLinter(): Promise<MasterKnowledgeLinterR
     crossVolumeConflicts,
     deprecatedUnits,
     totalActiveVerifiedUnits: activeVerified.length,
+    workshopTrapRegistryCount: WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY.length,
+    activeTrapGuardrails: [...WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY],
     healthy: orphanChapters.length === 0 && crossVolumeConflicts.length === 0,
   };
 }

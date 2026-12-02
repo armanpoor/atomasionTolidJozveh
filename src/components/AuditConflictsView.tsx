@@ -50,11 +50,11 @@ interface AuditConflictsViewProps {
 }
 
 const STATUS_LABELS: Record<ConflictDto['status'], { label: string; cls: string }> = {
-  open: { label: 'در انتظار تصمیم', cls: 'bg-[#FDF2F0] text-[#9A3412] border-[#E6BFB7]' },
-  keep_both: { label: 'حفظ هر دو روایت', cls: 'bg-[#EEF3F8] text-[#1E3A5F] border-[#C6D5E6]' },
-  choose_a: { label: 'اولویت با روایت ۱', cls: 'bg-[#EEF6F0] text-[#14532D] border-[#C7DDD0]' },
-  choose_b: { label: 'اولویت با روایت ۲', cls: 'bg-[#EEF6F0] text-[#14532D] border-[#C7DDD0]' },
-  resolved_web: { label: 'تأییدشده با جستجوی گوگل', cls: 'bg-[#F7F4FA] text-[#5B21B6] border-[#D7CBE6]' },
+  open: { label: 'در انتظار تصمیم', cls: 'bg-[#FDF2F0] dark:bg-[#2D1616] text-[#9A3412] dark:text-[#FCA5A5] border-[#E6BFB7] dark:border-[#5C2626]' },
+  keep_both: { label: 'حفظ هر دو روایت', cls: 'bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5] border-[#C6D5E6] dark:border-[#2E486B]' },
+  choose_a: { label: 'اولویت با روایت ۱', cls: 'bg-[#EEF6F0] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7] border-[#C7DDD0] dark:border-[#1E4D36]' },
+  choose_b: { label: 'اولویت با روایت ۲', cls: 'bg-[#EEF6F0] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7] border-[#C7DDD0] dark:border-[#1E4D36]' },
+  resolved_web: { label: 'تأییدشده با جستجوی گوگل', cls: 'bg-[#F7F4FA] dark:bg-[#221A33] text-[#5B21B6] dark:text-[#C4B5FD] border-[#D7CBE6] dark:border-[#43336B]' },
 };
 
 export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
@@ -108,16 +108,16 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
       {/* Header & KPI Strip */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-2.5 text-[#14532D]">
+          <div className="flex items-center gap-2.5 text-[#14532D] dark:text-[#6EE7B7]">
             <ShieldCheck className="h-6 w-6 shrink-0" />
             <div>
-              <p className="text-[11px] font-bold text-[#1E3A5F]">
+              <p className="text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                 مرحله ۲ از ۵ · ادغام بدون افت و بررسی تناقض‌ها
               </p>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816]">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 داشبورد ممیزی پوشش ۱۰۰٪ و مدیریت تناقض‌ها
               </h2>
-              <p className="text-xs text-[#57534E]">
+              <p className="text-xs text-[#57534E] dark:text-[#A8B3C5]">
                 گزارش مستند حفظ تمام نکات یکتا از فایل‌های ورودی، ادغام تکراری‌ها و مقایسه روایت‌های متناقض
               </p>
             </div>
@@ -129,7 +129,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                 type="button"
                 disabled={ingestingWorkspaceQueue || runningDedup}
                 onClick={() => void onIngestWorkspaceQueue()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#14532D] bg-[#EEF6F0] px-3.5 py-2 text-xs font-bold text-[#14532D] hover:bg-[#DFEFE4] cursor-pointer disabled:opacity-60"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#14532D] dark:border-[#2D7A52] bg-[#EEF6F0] dark:bg-[#112A1E] px-3.5 py-2 text-xs font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#DFEFE4] dark:hover:bg-[#173A29] cursor-pointer disabled:opacity-60"
               >
                 {ingestingWorkspaceQueue ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -151,8 +151,8 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                 onClick={() => void onRunDedup()}
                 className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-60 ${
                   !hasDedupResults
-                    ? 'bg-[#1E3A5F] text-white hover:bg-[#162C49]'
-                    : 'border border-[#C6D5E6] bg-[#EEF3F8] text-[#1E3A5F] hover:bg-[#DFEAF5]'
+                    ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]'
+                    : 'border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A]'
                 }`}
               >
                 {runningDedup ? (
@@ -174,7 +174,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
               <button
                 type="button"
                 onClick={onProceedToOutline}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] cursor-pointer shadow-xs"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer shadow-xs"
               >
                 <span>ادامه به مرحله ۳: چیدمان فصل‌ها</span>
                 <ArrowLeft className="h-4 w-4" />
@@ -184,16 +184,16 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
         </div>
 
         {hasIngestedFiles && !hasDedupResults && (
-          <div className="rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-5 text-xs text-[#1E3A5F] leading-6">
+          <div className="rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-5 text-xs text-[#1E3A5F] dark:text-[#7EB3F5] leading-6">
             فایل‌های مرحله ۱ استخراج شده‌اند، اما هنوز ادغام بدون افت و بررسی تناقض اجرا نشده است. دکمه <strong>«اجرای مرحله ۲: ادغام و کشف تناقض»</strong> را بزنید تا فقط همین مرحله اجرا شود و نتایج را بررسی کنید.
           </div>
         )}
 
         {auditReport && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-[#C7DDD0] bg-[#F2F7F4] p-4">
-              <div className="text-xs font-medium text-[#14532D]">نرخ پوشش دانش یکتا</div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D]">
+            <div className="rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] p-4">
+              <div className="text-xs font-medium text-[#14532D] dark:text-[#6EE7B7]">نرخ پوشش دانش یکتا</div>
+              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D] dark:text-[#6EE7B7]">
                 {toPersianDigits(auditReport.coveragePercent)}٪
               </div>
               <div className="mt-0.5 text-[11px] text-[#3F6B50]">
@@ -202,30 +202,30 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-              <div className="text-xs font-medium text-[#57534E]">فایل‌های منبع تحلیل‌شده</div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+            <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+              <div className="text-xs font-medium text-[#57534E] dark:text-[#A8B3C5]">فایل‌های منبع تحلیل‌شده</div>
+              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {toPersianDigits(auditReport.totalSourceFiles)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#78716C]">ردیابی کامل منبع هر بلوک</div>
+              <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">ردیابی کامل منبع هر بلوک</div>
             </div>
 
-            <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-              <div className="text-xs font-medium text-[#57534E]">تکراری‌های ادغام‌شده (بدون افت)</div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+            <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+              <div className="text-xs font-medium text-[#57534E] dark:text-[#A8B3C5]">تکراری‌های ادغام‌شده (بدون افت)</div>
+              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {toPersianDigits(auditReport.duplicatesMerged)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#78716C]">
+              <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
                 در {toPersianDigits(clusters.length)} خوشه ادغام
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E6BFB7] bg-[#FDF2F0] p-4">
-              <div className="text-xs font-medium text-[#9A3412]">تناقض‌های کشف‌شده</div>
-              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#9A3412]">
+            <div className="rounded-xl border border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616] p-4">
+              <div className="text-xs font-medium text-[#9A3412] dark:text-[#FCA5A5]">تناقض‌های کشف‌شده</div>
+              <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#9A3412] dark:text-[#FCA5A5]">
                 {toPersianDigits(conflicts.length)}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#9A3412]">
+              <div className="mt-0.5 text-[11px] text-[#9A3412] dark:text-[#FCA5A5]">
                 {toPersianDigits(conflicts.filter((c) => c.status !== 'open').length)} مورد تعیین‌تکلیف‌شده
               </div>
             </div>
@@ -247,30 +247,30 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
           return (
             <section
               data-testid="harness-superiority-proof-card"
-              className="rounded-xl border border-[#C6D5E6] bg-white p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
+              className="rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#161D27] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EAE5DA] pb-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EAE5DA] dark:border-[#263142] pb-3.5">
                 <div className="space-y-0.5">
-                  <div className="text-[11px] font-bold text-[#B45309]">
+                  <div className="text-[11px] font-bold text-[#B45309] dark:text-[#FCD34D]">
                     اثبات فنی مزیت معماری (مقایسه واقعی بر اساس حجم همین پروژه)
                   </div>
-                  <h3 className="text-sm sm:text-[15px] font-extrabold text-[#1E3A5F]">
+                  <h3 className="text-sm sm:text-[15px] font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     چرا خروجی این موتور از مدل خام (Claude Opus) و Agentها (Claude Code) دقیق‌تر و کم‌هزینه‌تر است؟
                   </h3>
                 </div>
-                <div className="flex items-center gap-3 rounded-lg border border-[#C7DDD0] bg-[#F2F7F4] px-3 py-2 text-xs tabular-nums">
+                <div className="flex items-center gap-3 rounded-lg border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] px-3 py-2 text-xs tabular-nums">
                   <div>
-                    <div className="text-[10.5px] font-semibold text-[#14532D]">صرفه‌جویی توکن</div>
-                    <div className="text-base font-extrabold text-[#14532D]">
+                    <div className="text-[10.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7]">صرفه‌جویی توکن</div>
+                    <div className="text-base font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
                       {toPersianDigits(proof.tokenSavingsPercent)}٪ کمتر
                     </div>
                   </div>
-                  <div className="h-7 w-px bg-[#C7DDD0]" />
+                  <div className="h-7 w-px bg-[#C7DDD0] dark:bg-[#112A1E]" />
                   <div>
-                    <div className="text-[10.5px] font-semibold text-[#1E3A5F]">برآورد هزینه (۳ سطحی / خام)</div>
-                    <div className="font-mono text-xs font-extrabold text-[#1E3A5F]" dir="ltr">
+                    <div className="text-[10.5px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">برآورد هزینه (۳ سطحی / خام)</div>
+                    <div className="font-mono text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
                       {formatUsdClean(proof.estimatedOurMultiTierCostUsd)}{' '}
-                      <span className="font-normal text-[#78716C] line-through">
+                      <span className="font-normal text-[#78716C] dark:text-[#8E9BB0] line-through">
                         {formatUsdClean(proof.estimatedRawOpusCostUsd)}
                       </span>
                     </div>
@@ -282,16 +282,16 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                 {proof.proofPillars.map((pillar) => (
                   <div
                     key={pillar.id}
-                    className="rounded-lg border border-[#E6E0D4] bg-[#FCFBF8] p-3.5 space-y-1.5"
+                    className="rounded-lg border border-[#E6E0D4] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-3.5 space-y-1.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="text-xs font-extrabold text-[#1A1816]">{pillar.titleFa}</h4>
-                      <span className="rounded border border-[#C7DDD0] bg-[#EEF6F0] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] tabular-nums">
+                      <h4 className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">{pillar.titleFa}</h4>
+                      <span className="rounded border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] dark:text-[#6EE7B7] tabular-nums">
                         {toPersianDigits(pillar.ourMetricFa)}
                       </span>
                     </div>
-                    <p className="text-[11.5px] leading-6 text-[#292524]">{pillar.detailFa}</p>
-                    <p className="text-[11px] leading-5 text-[#9A3412]">
+                    <p className="text-[11.5px] leading-6 text-[#292524] dark:text-[#DCE3EE]">{pillar.detailFa}</p>
+                    <p className="text-[11px] leading-5 text-[#9A3412] dark:text-[#FCA5A5]">
                       <strong>ریسک مدل خام / Agent:</strong> {pillar.rawLlmRiskFa}
                     </p>
                   </div>
@@ -314,21 +314,21 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
             <div
               data-testid="ecu-technical-integrity-card"
               className={`rounded-xl border p-4 sm:p-5 space-y-4 ${
-                passed ? 'border-[#C7DDD0] bg-white' : 'border-[#E6BFB7] bg-[#FDF2F0]'
+                passed ? 'border-[#C7DDD0] dark:border-[#1E4D36] bg-white dark:bg-[#161D27]' : 'border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616]'
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] pb-3">
                 <div className="flex items-start gap-2.5">
                   <Cpu
                     className={`mt-0.5 h-5 w-5 shrink-0 ${
-                      passed ? 'text-[#1E3A5F]' : 'text-[#9A3412]'
+                      passed ? 'text-[#1E3A5F] dark:text-[#7EB3F5]' : 'text-[#9A3412] dark:text-[#FCA5A5]'
                     }`}
                   />
                   <div>
-                    <h3 className="text-sm font-extrabold text-[#1A1816]">
+                    <h3 className="text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                       ممیزی قطعی ضدتوهم کدهای فنی و مهندسی (۰٪ هوش مصنوعی)
                     </h3>
-                    <p className="text-xs text-[#57534E] mt-0.5">
+                    <p className="text-xs text-[#57534E] dark:text-[#A8B3C5] mt-0.5">
                       تطبیق خودکار و دقیق تمام آدرس‌های هگز، کدهای خطای OBD-II، مدل‌های ECU و نام مپ‌های کالیبراسیون میان فایل‌های ورودی و خروجی نهایی
                     </p>
                   </div>
@@ -336,40 +336,40 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                 <div className="text-left">
                   <div
                     className={`text-lg font-extrabold tabular-nums ${
-                      passed ? 'text-[#14532D]' : 'text-[#9A3412]'
+                      passed ? 'text-[#14532D] dark:text-[#6EE7B7]' : 'text-[#9A3412] dark:text-[#FCA5A5]'
                     }`}
                   >
                     {toPersianDigits(technicalIntegrity.retentionPercent)}٪ حفظ کامل
                   </div>
-                  <div className="text-[11px] text-[#57534E] tabular-nums">
+                  <div className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                     {toPersianDigits(technicalIntegrity.preservedEntitiesCount)} از{' '}
                     {toPersianDigits(technicalIntegrity.totalEntitiesInSources)} شناسه فنی
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 divide-x divide-x-reverse divide-[#EFECE4]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 divide-x divide-x-reverse divide-[#EFECE4] dark:divide-[#263142]">
                 <div className="pr-0 sm:pr-2 first:pr-0">
-                  <div className="text-[11px] font-semibold text-[#57534E]">آدرس‌های هگز (Hex)</div>
-                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F]">
+                  <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A8B3C5]">آدرس‌های هگز (Hex)</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(technicalIntegrity.counts.hexAddresses)}
                   </div>
                 </div>
                 <div className="pr-3">
-                  <div className="text-[11px] font-semibold text-[#57534E]">کدهای خطا (DTC)</div>
-                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F]">
+                  <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A8B3C5]">کدهای خطا (DTC)</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(technicalIntegrity.counts.dtcCodes)}
                   </div>
                 </div>
                 <div className="pr-3">
-                  <div className="text-[11px] font-semibold text-[#57534E]">مدل‌های ایسیو (ECU)</div>
-                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F]">
+                  <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A8B3C5]">مدل‌های ایسیو (ECU)</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(technicalIntegrity.counts.ecuModels)}
                   </div>
                 </div>
                 <div className="pr-3">
-                  <div className="text-[11px] font-semibold text-[#57534E]">نام مپ‌ها (WinOLS)</div>
-                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F]">
+                  <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A8B3C5]">نام مپ‌ها (WinOLS)</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {toPersianDigits(technicalIntegrity.counts.mapIdentifiers)}
                   </div>
                 </div>
@@ -377,12 +377,12 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
               {allSamples.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                  <span className="font-semibold text-[#57534E] ml-1">شناسه‌های راستی‌آزمایی‌شده:</span>
+                  <span className="font-semibold text-[#57534E] dark:text-[#A8B3C5] ml-1">شناسه‌های راستی‌آزمایی‌شده:</span>
                   {allSamples.map((val) => (
                     <code
                       key={val}
                       dir="ltr"
-                      className="rounded border border-[#E2DDD3] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E3A5F]"
+                      className="rounded border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]"
                     >
                       {val}
                     </code>
@@ -391,8 +391,8 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
               )}
 
               {technicalIntegrity.missingEntities.length > 0 && (
-                <div className="rounded-lg border border-[#E6BFB7] bg-white p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#9A3412]">
+                <div className="rounded-lg border border-[#E6BFB7] dark:border-[#5C2626] bg-white dark:bg-[#161D27] p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#9A3412] dark:text-[#FCA5A5]">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     <span>
                       هشدار امنیتی: {toPersianDigits(technicalIntegrity.missingEntities.length)} شناسه فنی در خروجی نهایی یافت نشد:
@@ -402,7 +402,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                     {technicalIntegrity.missingEntities.map((val) => (
                       <code
                         key={`missing-${val}`}
-                        className="rounded border border-[#E6BFB7] bg-[#FDF2F0] px-2 py-0.5 font-mono text-[11px] font-bold text-[#9A3412]"
+                        className="rounded border border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616] px-2 py-0.5 font-mono text-[11px] font-bold text-[#9A3412] dark:text-[#FCA5A5]"
                       >
                         {val}
                       </code>
@@ -419,38 +419,38 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
       {entityMicroRoutingReport && entityMicroRoutingReport.enabled && (
         <section
           data-testid="entity-micro-routing-workbench"
-          className="rounded-xl border border-[#C7DDD0] bg-white p-4 sm:p-5 space-y-5 shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
+          className="rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-white dark:bg-[#161D27] p-4 sm:p-5 space-y-5 shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] pb-3.5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] pb-3.5">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#C7DDD0] bg-[#EEF6F0] px-2.5 py-0.5 text-[11px] font-bold text-[#14532D]">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] px-2.5 py-0.5 text-[11px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
                 <Layers className="h-3.5 w-3.5" />
                 <span>گردش‌کار جدید مرحله ۲ · خوشه‌بندی موضوعی ایسیوهای بازار ایران (ایرانی، چینی، کره‌ای)</span>
               </div>
-              <h3 className="text-sm sm:text-base font-extrabold text-[#1A1816]">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 مسیریابی تک‌خطی مطالب پراکنده با حفظ ارجاع در مبدأ و تجمیع بر اساس موتور و نسل
               </h3>
-              <p className="text-xs text-[#57534E] leading-6">
+              <p className="text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6">
                 تمامی جملات و نکات پراکنده مربوط به ایسیوهای زیمنس، بوش، دلفی، والیو J34، ساژم، کیسنس/SSAT، ایزی‌یو، غرب استیل/MAW، ACS و کفیکو که در میانه فصول عمومی (داینو، ترمودینامیک، سنسورها و...) قرار داشتند، به زیرفصلِ موتور/نسلِ همان ایسیو منتقل شده و در فصل مبدأ ارجاع متقابل ثبت گردید.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs tabular-nums">
-              <div className="rounded-lg border border-[#C7DDD0] bg-[#F2F7F4] px-3 py-2 text-center">
-                <div className="text-[10.5px] font-semibold text-[#14532D]">نکات تک‌خطی شکارشده</div>
-                <div className="text-base font-extrabold text-[#14532D]">
+              <div className="rounded-lg border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] px-3 py-2 text-center">
+                <div className="text-[10.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7]">نکات تک‌خطی شکارشده</div>
+                <div className="text-base font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
                   {toPersianDigits(entityMicroRoutingReport.totalRoutedExtracts)} مورد
                 </div>
               </div>
-              <div className="rounded-lg border border-[#C6D5E6] bg-[#EEF3F8] px-3 py-2 text-center">
-                <div className="text-[10.5px] font-semibold text-[#1E3A5F]">ارجاع‌های ثبت‌شده در مبدأ</div>
-                <div className="text-base font-extrabold text-[#1E3A5F]">
+              <div className="rounded-lg border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-2 text-center">
+                <div className="text-[10.5px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">ارجاع‌های ثبت‌شده در مبدأ</div>
+                <div className="text-base font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                   {toPersianDigits(entityMicroRoutingReport.crossReferencesInsertedCount)} ارجاع
                 </div>
               </div>
-              <div className="rounded-lg border border-[#E2DDD3] bg-[#FAF9F6] px-3 py-2 text-center">
-                <div className="text-[10.5px] font-semibold text-[#57534E]">خوشه‌های مرجع فعال</div>
-                <div className="text-base font-extrabold text-[#1A1816]">
+              <div className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-center">
+                <div className="text-[10.5px] font-semibold text-[#57534E] dark:text-[#A8B3C5]">خوشه‌های مرجع فعال</div>
+                <div className="text-base font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                   {toPersianDigits(entityMicroRoutingReport.clustersSummary.length)} بخش جامع
                 </div>
               </div>
@@ -459,35 +459,35 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
           {/* Master ECU & Technical Clusters Grid */}
           <div className="space-y-2.5">
-            <div className="text-xs font-extrabold text-[#1E3A5F]">
+            <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
               ساختار بخش‌های جامع ایسیوها و زیرفصل‌های استاندارد (بر اساس خانواده موتور و نسل):
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {entityMicroRoutingReport.clustersSummary.map((cl) => (
                 <div
                   key={cl.familyId}
-                  className="rounded-xl border border-[#E2DDD3] bg-[#FCFBF8] p-3.5 space-y-2"
+                  className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-3.5 space-y-2"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="font-extrabold text-xs text-[#1A1816]">{cl.masterTitleFa}</div>
+                    <div className="font-extrabold text-xs text-[#1A1816] dark:text-[#E8ECF2]">{cl.masterTitleFa}</div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="rounded border border-[#C6D5E6] bg-[#EEF3F8] px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] tabular-nums">
+                      <span className="rounded border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-2 py-0.5 text-[10.5px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
                         {toPersianDigits(cl.totalUnitsCount)} واحد
                       </span>
                       {cl.routedExtractsCount > 0 && (
-                        <span className="rounded border border-[#C7DDD0] bg-[#EEF6F0] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] tabular-nums">
+                        <span className="rounded border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] dark:text-[#6EE7B7] tabular-nums">
                           +{toPersianDigits(cl.routedExtractsCount)} تزریق تک‌خطی
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-[#57534E]">{cl.marketCoverageFa}</p>
+                  <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5]">{cl.marketCoverageFa}</p>
                   {cl.subChapterTitles.length > 0 && (
-                    <div className="space-y-1 pt-1 border-t border-[#EFECE4]">
-                      <div className="text-[10.5px] font-bold text-[#78716C]">
+                    <div className="space-y-1 pt-1 border-t border-[#EFECE4] dark:border-[#222D3D]">
+                      <div className="text-[10.5px] font-bold text-[#78716C] dark:text-[#8E9BB0]">
                         زیرفصل‌های تجمیع‌شده ({toPersianDigits(cl.subChapterTitles.length)} زیرفصل):
                       </div>
-                      <ul className="space-y-1 text-[11px] text-[#292524] pr-3 list-disc">
+                      <ul className="space-y-1 text-[11px] text-[#292524] dark:text-[#DCE3EE] pr-3 list-disc">
                         {cl.subChapterTitles.map((sub, idx) => (
                           <li key={idx} className="leading-5">
                             {sub}
@@ -503,9 +503,9 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
           {/* Filterable Single-Line & Sub-Block Routed Extracts Ledger */}
           {entityMicroRoutingReport.extractRecords.length > 0 && (
-            <div className="space-y-3 pt-2 border-t border-[#EFECE4]">
+            <div className="space-y-3 pt-2 border-t border-[#EFECE4] dark:border-[#222D3D]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-extrabold text-[#1A1816]">
+                <div className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                   ردیاب جملات و نکات تک‌خطی منتقل‌شده به خوشه مرجع (با حفظ ارجاع در فصل مبدأ):
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -514,8 +514,8 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                     onClick={() => setSelectedFamilyFilter('all')}
                     className={`rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                       selectedFamilyFilter === 'all'
-                        ? 'bg-[#1E3A5F] text-white'
-                        : 'border border-[#E2DDD3] bg-[#FAF9F6] text-[#57534E] hover:bg-[#EFECE4]'
+                        ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                        : 'border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E]'
                     }`}
                   >
                     همه ({toPersianDigits(entityMicroRoutingReport.extractRecords.length)})
@@ -536,8 +536,8 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                         onClick={() => setSelectedFamilyFilter(famId)}
                         className={`rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                           selectedFamilyFilter === famId
-                            ? 'bg-[#14532D] text-white'
-                            : 'border border-[#E2DDD3] bg-[#FAF9F6] text-[#57534E] hover:bg-[#EFECE4]'
+                            ? 'bg-[#14532D] dark:bg-[#1D6B40] text-white'
+                            : 'border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E]'
                         }`}
                       >
                         {label} ({toPersianDigits(count)})
@@ -556,20 +556,20 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                   .map((rec) => (
                     <div
                       key={rec.id}
-                      className="rounded-lg border border-[#E2DDD3] bg-[#FAF9F6] p-3 text-xs space-y-1.5"
+                      className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3 text-xs space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-[#1E3A5F]">
+                        <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                           از: {rec.sourceFileName} · {rec.originChapterTitleFa}
                         </span>
-                        <span className="rounded border border-[#C7DDD0] bg-[#EEF6F0] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D]">
+                        <span className="rounded border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] px-2 py-0.5 text-[10.5px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
                           مقصد: {rec.familyShortNameFa} ⟵ {rec.targetSubChapterTitleFa}
                         </span>
                       </div>
-                      <p className="text-[#292524] leading-6 bg-white rounded border border-[#EFECE4] p-2">
+                      <p className="text-[#292524] dark:text-[#DCE3EE] leading-6 bg-white dark:bg-[#161D27] rounded border border-[#EFECE4] dark:border-[#222D3D] p-2">
                         <strong>متن فنی منتقل‌شده:</strong> {rec.extractedTextSnippet}
                       </p>
-                      <p className="text-[11px] text-[#14532D] font-medium">
+                      <p className="text-[11px] text-[#14532D] dark:text-[#6EE7B7] font-medium">
                         {rec.crossReferenceTextFa}
                       </p>
                     </div>
@@ -585,13 +585,13 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
       {/* Conflicts Section */}
       <section className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E2DDD3] pb-2.5">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816]">
-            <AlertTriangle className="h-4 w-4 text-[#9A3412]" />
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E2DDD3] dark:border-[#263142] pb-2.5">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+            <AlertTriangle className="h-4 w-4 text-[#9A3412] dark:text-[#FCA5A5]" />
             <span>جدول تناقض‌های واقعی میان فایل‌ها (حفظ هر دو روایت)</span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-xs text-[#78716C]">
+            <span className="text-xs text-[#78716C] dark:text-[#8E9BB0]">
               هیچ روایتی بدون تصمیم شما حذف نمی‌شود
             </span>
             {onRescanConflicts && (
@@ -600,7 +600,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                 disabled={rescanningConflicts}
                 onClick={() => void onRescanConflicts()}
                 title="پالایش مجدد با الگوریتم دقیق ضدخطا و تأیید معنایی برای حذف موارد مکمل و حفظ تنها تناقض‌های واقعی"
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] bg-[#EEF3F8] px-3 py-1 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
               >
                 {rescanningConflicts ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -616,7 +616,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
         </div>
 
         {conflicts.length === 0 ? (
-          <div className="rounded-xl border border-[#C7DDD0] bg-[#F2F7F4] p-5 flex items-center gap-3 text-sm text-[#14532D]">
+          <div className="rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] p-5 flex items-center gap-3 text-sm text-[#14532D] dark:text-[#6EE7B7]">
             <CheckCircle2 className="h-5 w-5 shrink-0" />
             <span>
               هیچ تناقض عددی یا محتوایی میان فایل‌های ورودی شناسایی نشد.
@@ -633,10 +633,10 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
               return (
                 <div
                   key={conf.id}
-                  className="rounded-xl border border-[#E2DDD3] bg-white p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] pb-3">
-                    <div className="font-bold text-sm text-[#1A1816]">{conf.topic}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] dark:border-[#222D3D] pb-3">
+                    <div className="font-bold text-sm text-[#1A1816] dark:text-[#E8ECF2]">{conf.topic}</div>
                     <span
                       className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                     >
@@ -646,19 +646,19 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
                   {/* Side-by-side comparison */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    <div className="rounded-lg border border-[#E2DDD3] bg-[#FAF9F6] p-3.5 space-y-1.5">
-                      <div className="text-xs font-bold text-[#1E3A5F]">
+                    <div className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5 space-y-1.5">
+                      <div className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                         روایت ۱ · {conf.fileAName}
                       </div>
-                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524]">
+                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524] dark:text-[#DCE3EE]">
                         {conf.excerptA}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-[#E2DDD3] bg-[#FAF9F6] p-3.5 space-y-1.5">
-                      <div className="text-xs font-bold text-[#1E3A5F]">
+                    <div className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5 space-y-1.5">
+                      <div className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                         روایت ۲ · {conf.fileBName}
                       </div>
-                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524]">
+                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524] dark:text-[#DCE3EE]">
                         {conf.excerptB}
                       </p>
                     </div>
@@ -666,12 +666,12 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
 
                   {/* Google Search Grounding Result */}
                   {conf.webGroundingJson && (
-                    <div className="rounded-lg border border-[#D7CBE6] bg-[#F7F4FA] p-3.5 space-y-2.5">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6]">
+                    <div className="rounded-lg border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] p-3.5 space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#5B21B6] dark:text-[#C4B5FD]">
                         <Globe className="h-4 w-4 shrink-0" />
                         <span>نتیجه راستی‌آزمایی با جستجوی گوگل</span>
                       </div>
-                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524]">
+                      <p className="text-xs sm:text-[13px] leading-7 text-[#292524] dark:text-[#DCE3EE]">
                         {conf.webGroundingJson.summary}
                       </p>
                       {conf.webGroundingJson.sources?.length > 0 && (
@@ -682,7 +682,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                               href={s.uri}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-[#D7CBE6] bg-white px-2.5 py-1 text-[11px] font-medium text-[#5B21B6] hover:bg-[#EFEAF7]"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#D7CBE6] dark:border-[#43336B] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-medium text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#EFEAF7] dark:hover:bg-[#232E3E]"
                             >
                               <ExternalLink className="h-3 w-3 shrink-0" />
                               <span className="max-w-[220px] truncate">{s.title}</span>
@@ -702,14 +702,14 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                         setNotesById((prev) => ({ ...prev, [conf.id]: e.target.value }))
                       }
                       placeholder="یادداشت ویراستار درباره این تناقض (اختیاری)..."
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={isGrounding}
                         onClick={() => onCheckConflictWithGoogle(conf.id)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D7CBE6] bg-[#F7F4FA] px-3.5 py-1.5 text-xs font-bold text-[#5B21B6] hover:bg-[#ECE5F5] disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-3.5 py-1.5 text-xs font-bold text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#ECE5F5] dark:hover:bg-[#2D2145] disabled:opacity-50 cursor-pointer"
                       >
                         {isGrounding ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -723,7 +723,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                         type="button"
                         disabled={isResolving}
                         onClick={() => onResolveConflict(conf.id, 'keep_both', note)}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#C6D5E6] bg-[#EEF3F8] px-3 py-1.5 text-xs font-semibold text-[#1E3A5F] hover:bg-[#E1EBF5] cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E1EBF5] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
                         حفظ هر دو در سند
                       </button>
@@ -732,7 +732,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                         type="button"
                         disabled={isResolving}
                         onClick={() => onResolveConflict(conf.id, 'choose_a', note)}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D6D0C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1A1816] hover:bg-[#F5F3EE] cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer"
                       >
                         تأیید روایت ۱
                       </button>
@@ -741,7 +741,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                         type="button"
                         disabled={isResolving}
                         onClick={() => onResolveConflict(conf.id, 'choose_b', note)}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D6D0C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1A1816] hover:bg-[#F5F3EE] cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer"
                       >
                         تأیید روایت ۲
                       </button>
@@ -774,14 +774,14 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
       {/* Per-File Coverage Table */}
       {perFileCoverage.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816] border-b border-[#E2DDD3] pb-2">
-            <FileCheck2 className="h-4 w-4 text-[#1E3A5F]" />
+          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2] border-b border-[#E2DDD3] dark:border-[#263142] pb-2">
+            <FileCheck2 className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>پوشش محتوا به تفکیک هر فایل ورودی</span>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] bg-white">
+          <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
             <table className="w-full border-collapse text-right text-xs">
               <thead>
-                <tr className="bg-[#FAF9F6] text-[#57534E] border-b border-[#E2DDD3]">
+                <tr className="bg-[#FAF9F6] dark:bg-[#0D1117] text-[#57534E] dark:text-[#A8B3C5] border-b border-[#E2DDD3] dark:border-[#263142]">
                   <th className="px-4 py-3 font-bold">نام فایل</th>
                   <th className="px-4 py-3 font-bold">نقش</th>
                   <th className="px-4 py-3 font-bold">واحدهای ورودی</th>
@@ -789,13 +789,13 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                   <th className="px-4 py-3 font-bold">درصد پوشش</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFECE4]">
+              <tbody className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
                 {perFileCoverage.map((row) => (
                   <tr key={row.fileId}>
-                    <td className="px-4 py-2.5 font-semibold text-[#1A1816]" dir="auto">
+                    <td className="px-4 py-2.5 font-semibold text-[#1A1816] dark:text-[#E8ECF2]" dir="auto">
                       {row.fileName}
                     </td>
-                    <td className="px-4 py-2.5 text-[#57534E]">
+                    <td className="px-4 py-2.5 text-[#57534E] dark:text-[#A8B3C5]">
                       {row.role === 'master'
                         ? 'مرجع (Master)'
                         : row.role === 'supplement'
@@ -804,7 +804,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
                     </td>
                     <td className="px-4 py-2.5 tabular-nums">{toPersianDigits(row.totalUnits)}</td>
                     <td className="px-4 py-2.5 tabular-nums">{toPersianDigits(row.coveredUnits)}</td>
-                    <td className="px-4 py-2.5 font-bold tabular-nums text-[#14532D]">
+                    <td className="px-4 py-2.5 font-bold tabular-nums text-[#14532D] dark:text-[#6EE7B7]">
                       {toPersianDigits(row.coveragePercent)}٪
                     </td>
                   </tr>
@@ -818,29 +818,29 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
       {/* Dedup Clusters Inspector */}
       {clusters.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816] border-b border-[#E2DDD3] pb-2">
-            <Layers className="h-4 w-4 text-[#1E3A5F]" />
+          <div className="flex items-center gap-2 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2] border-b border-[#E2DDD3] dark:border-[#263142] pb-2">
+            <Layers className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>خوشه‌های ادغام بدون افت ({toPersianDigits(clusters.length)} مورد)</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {clusters.slice(0, 20).map((cl) => (
               <div
                 key={cl.id}
-                className="rounded-xl border border-[#E2DDD3] bg-white p-3.5 space-y-1.5 text-xs"
+                className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3.5 space-y-1.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#1E3A5F]">
+                  <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {cl.matchType === 'lossless_union'
                       ? 'ادغام بدون افت (Lossless Union)'
                       : cl.matchType === 'exact_hash'
                         ? 'حذف تکرار دقیق'
                         : 'ادغام هم‌پوشانی بالا'}
                   </span>
-                  <span className="tabular-nums text-[#78716C]">
+                  <span className="tabular-nums text-[#78716C] dark:text-[#8E9BB0]">
                     شباهت {toPersianDigits(Math.round(cl.similarityScore * 100))}٪
                   </span>
                 </div>
-                <p className="text-[#57534E] leading-6">{cl.losslessSummary}</p>
+                <p className="text-[#57534E] dark:text-[#A8B3C5] leading-6">{cl.losslessSummary}</p>
               </div>
             ))}
           </div>

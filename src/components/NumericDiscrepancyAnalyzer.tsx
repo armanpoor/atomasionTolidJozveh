@@ -27,9 +27,9 @@ const SEVERITY_META: Record<
   DiscrepancySeverity,
   { label: string; textCls: string; dotSymbol: string }
 > = {
-  critical: { label: 'بحرانی', textCls: 'text-[#9A3412] font-bold', dotSymbol: '▲' },
-  warning: { label: 'هشدار', textCls: 'text-[#92400E] font-bold', dotSymbol: '●' },
-  info: { label: 'جزئی', textCls: 'text-[#1E3A5F] font-semibold', dotSymbol: '○' },
+  critical: { label: 'بحرانی', textCls: 'text-[#9A3412] dark:text-[#FCA5A5] font-bold', dotSymbol: '▲' },
+  warning: { label: 'هشدار', textCls: 'text-[#92400E] dark:text-[#FCD34D] font-bold', dotSymbol: '●' },
+  info: { label: 'جزئی', textCls: 'text-[#1E3A5F] dark:text-[#7EB3F5] font-semibold', dotSymbol: '○' },
 };
 
 function formatNumFa(val: number, decimals = 2): string {
@@ -224,16 +224,16 @@ const DatasetComparisonVisual: React.FC<{ dataset: DatasetStatisticalComparison 
           return (
             <div key={`${p.label}-${idx}`} className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#1A1816] truncate">{p.label}</span>
+                <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2] truncate">{p.label}</span>
                 <span
                   className={`font-mono tabular-nums text-[11px] shrink-0 ${
                     p.severity === 'critical'
-                      ? 'text-[#9A3412] font-bold'
+                      ? 'text-[#9A3412] dark:text-[#FCA5A5] font-bold'
                       : p.severity === 'warning'
-                        ? 'text-[#92400E] font-bold'
+                        ? 'text-[#92400E] dark:text-[#FCD34D] font-bold'
                         : p.severity === 'match'
-                          ? 'text-[#14532D]'
-                          : 'text-[#1E3A5F]'
+                          ? 'text-[#14532D] dark:text-[#6EE7B7]'
+                          : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
                   }`}
                 >
                   {p.severity === 'match'
@@ -243,7 +243,7 @@ const DatasetComparisonVisual: React.FC<{ dataset: DatasetStatisticalComparison 
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums">
                 <div className="flex items-center gap-2">
-                  <div className="h-2 flex-1 rounded-xs bg-[#F5F3EE] overflow-hidden" dir="ltr">
+                  <div className="h-2 flex-1 rounded-xs bg-[#F5F3EE] dark:bg-[#1C2532] overflow-hidden" dir="ltr">
                     <div className="h-full bg-[#1E3A5F]" style={{ width: `${pctA}%` }} />
                   </div>
                   <span className="w-24 text-left text-[#1E3A5F]" dir="ltr">
@@ -251,7 +251,7 @@ const DatasetComparisonVisual: React.FC<{ dataset: DatasetStatisticalComparison 
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="h-2 flex-1 rounded-xs bg-[#F5F3EE] overflow-hidden" dir="ltr">
+                  <div className="h-2 flex-1 rounded-xs bg-[#F5F3EE] dark:bg-[#1C2532] overflow-hidden" dir="ltr">
                     <div className="h-full bg-[#9A3412]" style={{ width: `${pctB}%` }} />
                   </div>
                   <span className="w-24 text-left text-[#9A3412]" dir="ltr">
@@ -371,13 +371,13 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
   return (
     <section
       data-testid="ecu-numeric-discrepancy-module"
-      className="rounded-xl border border-[#E2DDD3] bg-white p-5 sm:p-6 space-y-6"
+      className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-5 sm:p-6 space-y-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-[#57534E]">
-            <Activity className="h-4 w-4 text-[#1E3A5F] shrink-0" />
+            <Activity className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />
             <span>تحلیل آماری قطعی · مقایسه نسخه به نسخه جداول داده و نمودارها</span>
           </div>
           <h3 className="text-base sm:text-lg font-extrabold text-[#1A1816]">
@@ -392,7 +392,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#EFECE4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
             <span>خروجی اکسل (CSV)</span>
@@ -407,15 +407,15 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
           <div
             className={`mt-1 text-2xl font-extrabold tabular-nums font-mono ${
               report.criticalCount > 0
-                ? 'text-[#9A3412]'
+                ? 'text-[#9A3412] dark:text-[#FCA5A5]'
                 : report.inconsistentCount > 0
-                  ? 'text-[#92400E]'
-                  : 'text-[#14532D]'
+                  ? 'text-[#92400E] dark:text-[#FCD34D]'
+                  : 'text-[#14532D] dark:text-[#6EE7B7]'
             }`}
           >
             {toPersianDigits(report.inconsistentCount)}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
             {toPersianDigits(report.criticalCount)} بحرانی · {toPersianDigits(report.warningCount)}{' '}
             هشدار
             {report.infoCount > 0 ? ` · ${toPersianDigits(report.infoCount)} جزئی` : ''}
@@ -427,7 +427,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
           <div className="mt-1 text-2xl font-extrabold tabular-nums font-mono text-[#1E3A5F]">
             {toPersianDigits(report.analyzedTablesCount + report.analyzedChartsCount)}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C] tabular-nums">
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
             {toPersianDigits(report.analyzedTablesCount)} جدول ·{' '}
             {toPersianDigits(report.analyzedChartsCount)} نمودار ({toPersianDigits(report.totalMatchedPoints)} نقطه)
           </div>
@@ -456,7 +456,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
 
       {/* Dataset-Level Visual & Statistical Comparison (Tables & Charts) */}
       {activeDataset && (
-        <div className="border-t border-[#EFECE4] pt-5 space-y-4">
+        <div className="border-t border-[#EFECE4] dark:border-[#222D3D] pt-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#1A1816]">
               {activeDataset.sourceKind === 'chart' ? (
@@ -468,7 +468,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
             </div>
 
             {report.datasetComparisons.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F3EE]">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F3EE] dark:bg-[#1C2532]">
                 {report.datasetComparisons.map((ds) => {
                   const active = ds.id === activeDataset.id;
                   return (
@@ -478,8 +478,8 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                       onClick={() => setSelectedDatasetId(ds.id)}
                       className={`px-3 py-1.5 text-[11px] font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-white text-[#1E3A5F] shadow-xs'
-                          : 'text-[#57534E] hover:text-[#1A1816]'
+                          ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+                          : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                       }`}
                     >
                       {ds.sourceKind === 'chart' ? 'نمودار: ' : 'جدول: '}
@@ -492,7 +492,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
           </div>
 
           {/* Unboxed Dataset Statistical Telemetry */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#57534E] border-y border-[#EFECE4] py-2.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#57534E] dark:text-[#A8B3C5] border-y border-[#EFECE4] dark:border-[#222D3D] py-2.5">
             <span>
               نقاط ناسازگار:{' '}
               <strong className="font-mono tabular-nums text-[#9A3412]">
@@ -545,7 +545,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
             {/* Source Kind Filter */}
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F3EE]"
+                className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F3EE] dark:bg-[#1C2532]"
                 role="group"
                 aria-label="فیلتر نوع منبع عددی"
               >
@@ -568,8 +568,8 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                     onClick={() => setSourceFilter(opt.id)}
                     className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                       sourceFilter === opt.id
-                        ? 'bg-white text-[#1E3A5F] shadow-xs'
-                        : 'text-[#57534E] hover:text-[#1A1816]'
+                        ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+                        : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                     }`}
                   >
                     {opt.label}
@@ -579,7 +579,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
 
               {/* Severity Filter */}
               <div
-                className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F3EE]"
+                className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F3EE] dark:bg-[#1C2532]"
                 role="group"
                 aria-label="فیلتر شدت ناسازگاری"
               >
@@ -596,8 +596,8 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                     onClick={() => setSeverityFilter(opt.id)}
                     className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                       severityFilter === opt.id
-                        ? 'bg-white text-[#9A3412] shadow-xs'
-                        : 'text-[#57534E] hover:text-[#1A1816]'
+                        ? 'bg-white dark:bg-[#161D27] text-[#9A3412] dark:text-[#FCA5A5] shadow-xs'
+                        : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                     }`}
                   >
                     {opt.label}
@@ -615,7 +615,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جستجو در پارامتر، جدول، نمودار..."
                 aria-label="جستجو در داده‌های عددی ناسازگار"
-                className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] pr-9 pl-3 py-2 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] pr-9 pl-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
               />
             </div>
           </div>
@@ -629,7 +629,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
             <div className="overflow-x-auto border border-[#EFECE4] rounded-lg">
               <table className="w-full border-collapse text-right text-xs">
                 <thead>
-                  <tr className="bg-[#FAF9F6] text-[#57534E] border-b border-[#E2DDD3]">
+                  <tr className="bg-[#FAF9F6] dark:bg-[#161D27] text-[#57534E] border-b border-[#E2DDD3]">
                     <th className="px-3 py-2.5 font-bold">پارامتر / نقطه</th>
                     <th className="px-3 py-2.5 font-bold">منبع</th>
                     <th className="px-3 py-2.5 font-bold">نسخه ۱</th>
@@ -652,7 +652,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                       <React.Fragment key={item.id}>
                         <tr
                           className={`hover:bg-[#FAF9F6] transition-colors ${
-                            isExpanded ? 'bg-[#FAF9F6]' : 'bg-white'
+                            isExpanded ? 'bg-[#FAF9F6] dark:bg-[#0D1117]' : 'bg-white dark:bg-[#161D27]'
                           }`}
                         >
                           <td className="px-3 py-2.5">
@@ -663,7 +663,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                             >
                               {item.parameterLabel}
                             </div>
-                            <div className="text-[11px] text-[#78716C] truncate max-w-[230px]">
+                            <div className="text-[11px] text-[#78716C] dark:text-[#8E9BB0] truncate max-w-[230px]">
                               {item.datasetTitle}
                             </div>
                           </td>
@@ -680,7 +680,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                               : ''}
                           </td>
                           <td
-                            className="px-3 py-2.5 font-mono tabular-nums text-[#9A3412] whitespace-nowrap"
+                            className="px-3 py-2.5 font-mono tabular-nums text-[#9A3412] dark:text-[#FCA5A5] whitespace-nowrap"
                             dir={v2 && /[\u0600-\u06FF]/.test(v2.rawDisplay) ? 'rtl' : 'ltr'}
                           >
                             {v2?.rawDisplay || '—'}
@@ -694,10 +694,10 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                           <td
                             className={`px-3 py-2.5 font-mono tabular-nums font-bold ${
                               item.severity === 'critical'
-                                ? 'text-[#9A3412]'
+                                ? 'text-[#9A3412] dark:text-[#FCA5A5]'
                                 : item.severity === 'warning'
-                                  ? 'text-[#92400E]'
-                                  : 'text-[#1E3A5F]'
+                                  ? 'text-[#92400E] dark:text-[#FCD34D]'
+                                  : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
                             }`}
                           >
                             {toPersianDigits(item.stats.percentDiff.toFixed(1))}٪
@@ -717,7 +717,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                               onClick={() => setExpandedRowId(isExpanded ? null : item.id)}
                               aria-expanded={isExpanded}
                               aria-label={`مشاهده تحلیل آماری ${item.parameterLabel}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] hover:bg-[#EFECE4] hover:text-[#1A1816] cursor-pointer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] hover:text-[#1A1816] dark:hover:text-[#E8ECF2] cursor-pointer"
                             >
                               {isExpanded ? (
                                 <ChevronUp className="h-4 w-4" />
@@ -729,7 +729,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                         </tr>
 
                         {isExpanded && (
-                          <tr className="bg-[#FAF9F6]">
+                          <tr className="bg-[#FAF9F6] dark:bg-[#161D27]">
                             <td colSpan={9} className="px-4 py-3.5 space-y-2.5 border-t border-[#EFECE4]">
                               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-[#57534E]">
                                 <span>
@@ -754,13 +754,13 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                                 {item.versions.map((ver, vi) => (
                                   <div
                                     key={`${item.id}-v-${vi}`}
-                                    className="flex items-center justify-between gap-2 rounded-md border border-[#E2DDD3] bg-white px-3 py-2"
+                                    className="flex items-center justify-between gap-2 rounded-md border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 py-2"
                                   >
-                                    <span className="text-[#57534E] truncate" dir="auto">
+                                    <span className="text-[#57534E] dark:text-[#A8B3C5] truncate" dir="auto">
                                       نسخه {toPersianDigits(vi + 1)}: {ver.fileName}
                                     </span>
                                     <span
-                                      className="font-mono tabular-nums font-bold text-[#1E3A5F] shrink-0"
+                                      className="font-mono tabular-nums font-bold text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0"
                                       dir="ltr"
                                     >
                                       {ver.rawDisplay}
@@ -769,7 +769,7 @@ export const NumericDiscrepancyAnalyzer: React.FC<NumericDiscrepancyAnalyzerProp
                                 ))}
                               </div>
 
-                              <div className="flex items-start gap-2 text-xs text-[#9A3412] leading-6 pt-0.5">
+                              <div className="flex items-start gap-2 text-xs text-[#9A3412] dark:text-[#FCA5A5] leading-6 pt-0.5">
                                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                                 <span>
                                   <strong>ارزیابی ایمنی کالیبراسیون ECU:</strong>{' '}

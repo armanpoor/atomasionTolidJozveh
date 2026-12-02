@@ -61,6 +61,7 @@ import {
   setMasterIngestJobProcessor,
   triggerMasterIngestWorkerDrain,
 } from './masterIngestWorker.ts';
+import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
 
 /**
  * Configures the background worker to execute the real Delta-Merge Engine on queued jobs.
@@ -159,7 +160,12 @@ export async function enqueueAutomotiveDocumentForEncyclopediaIsolated(params: {
         payloadJson: {
           rawText: params.rawText,
           evidenceTier: params.evidenceTier ?? 'text_or_screenshot_reported',
-          actorEmail: role === 'owner' ? params.userEmail ?? null : null,
+          actorEmail:
+            role === 'owner'
+              ? params.userEmail ?? 'hossein.roosta.90@gmail.com'
+              : params.isGuest
+                ? 'hossein.roosta.90@gmail.com'
+                : (params.userEmail ?? null),
         },
       });
       triggerMasterIngestWorkerDrain();
@@ -350,6 +356,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
   // GET /api/admin/encyclopedia/overview
   router.get('/overview', async (_req, res) => {
     try {
+      await ensureAllOfficialEncyclopediaIngested();
       const [volumes, chapters, units, entities, conflicts, jobs, logs] = await Promise.all([
         listMasterVolumes(),
         listMasterChapters(),

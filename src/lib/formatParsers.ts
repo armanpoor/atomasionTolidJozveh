@@ -19,6 +19,7 @@ import {
   stitchAndEnrichParsedBookTables,
 } from './tableStitcherAndConsolidator.ts';
 import { convertRawWinolsTablesToMarkdown } from './winolsTableDetector.ts';
+import { formatLatexMathToUnicode } from './mathRenderer.ts';
 
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
@@ -47,27 +48,7 @@ export function detectCalloutVariant(title: string): CalloutVariant {
 }
 
 export function formatReadableEquation(rawLatex: string): string {
-  let s = rawLatex.trim();
-  s = s.replace(/\\_/g, '_');
-  s = s.replace(/\\text\{([^}]*)\}/g, '$1');
-  s = s.replace(/\\mathrm\{([^}]*)\}/g, '$1');
-  s = s.replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1) ÷ ($2)');
-  s = s.replace(/\\times/g, ' × ');
-  s = s.replace(/([0-9a-zA-Z\)])\s*imes\s*([0-9a-zA-Z\(])/g, '$1 × $2');
-  s = s.replace(/Δheta/g, 'Δθ');
-  s = s.replace(/\\Delta/g, 'Δ');
-  s = s.replace(/\\theta/g, 'θ');
-  s = s.replace(/\\lambda/g, 'λ');
-  s = s.replace(/\\approx/g, ' ≈ ');
-  s = s.replace(/\\le/g, ' ≤ ');
-  s = s.replace(/\\ge/g, ' ≥ ');
-  s = s.replace(/\\cdot/g, ' · ');
-  s = s.replace(/\\pm/g, ' ± ');
-  s = s.replace(/\\rightarrow|\\to/g, ' → ');
-  s = s.replace(/\\left|\\right/g, '');
-  s = s.replace(/\{|\}/g, '');
-  s = s.replace(/\s+/g, ' ').trim();
-  return s;
+  return formatLatexMathToUnicode(rawLatex);
 }
 
 function splitMarkdownTableRow(line: string): string[] {

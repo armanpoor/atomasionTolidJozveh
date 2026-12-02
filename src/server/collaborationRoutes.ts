@@ -56,7 +56,14 @@ import { ingestDocumentIntoMasterEncyclopedia } from '../lib/masterEncyclopedia/
 import {
   classifyAutomotiveContent,
   getAutomotiveDomainDefinition,
+  matchWorkshopTrapsAndToolBugs,
 } from '../lib/masterEncyclopedia/automotiveDomainEngine.ts';
+import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
+import {
+  auditAllEncyclopediaVolumesStructure,
+  buildSafeVolumeDocxFileName,
+  compileEncyclopediaToDocxBuffer,
+} from '../lib/masterEncyclopedia/masterExporters.ts';
 import { preprocessIncomingSourceFile } from '../lib/filePreprocessEngine.ts';
 import {
   buildCategorizedDriveFolderPath,
@@ -930,7 +937,7 @@ export function createCollaborationRouter(): Router {
         return;
       }
 
-      await ensureStarterReferenceVolumes();
+      await ensureAllOfficialEncyclopediaIngested();
 
       const [volumes, chapters, units, assets, contributions] = await Promise.all([
         listMasterVolumes(),
@@ -1074,6 +1081,106 @@ export function createCollaborationRouter(): Router {
     } catch (err) {
       console.error('[CollabRoutes] GET /library error:', err);
       res.status(500).json({ error: 'خطا در بارگذاری کتابخانه مرجع.' });
+    }
+  });
+
+  // Deep Structure Audit across all Encyclopedia Volumes, Chapters & Deliverables
+  router.get('/library/structure-audit', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessLibrary, user, isOwner)) {
+        res.status(403).json({
+          error: 'دسترسی به کتابخانه مرجع بر اساس تنظیمات مالک برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      await ensureAllOfficialEncyclopediaIngested();
+
+      const [volumes, chapters, units] = await Promise.all([
+        listMasterVolumes(),
+        listMasterChapters(),
+        listMasterKnowledgeUnits(),
+      ]);
+
+      const report = auditAllEncyclopediaVolumesStructure({ volumes, chapters, units });
+      const enrichedVolumes = report.volumes.map((v) => ({
+        ...v,
+        googleDoc: settings.volumeDocs[v.id] || null,
+      }));
+
+      res.json({
+        audit: {
+          ...report,
+          volumes: enrichedVolumes,
+        },
+        driveRootFolderId: settings.driveRootFolderId,
+        driveRootFolderName: settings.driveRootFolderName,
+      });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /library/structure-audit error:', err);
+      res.status(500).json({ error: 'خطا در ممیزی ساختار جامع جزوات مرجع.' });
+    }
+  });
+
+  // Generate & download a polished RTL Word (.docx) booklet for a single Volume
+  router.get('/library/volumes/:volumeId/docx', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessLibrary, user, isOwner)) {
+        res.status(403).json({
+          error: 'دسترسی به خروجی Word کتابخانه مرجع برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      const volumeId = String(req.params.volumeId || '').trim();
+      await ensureAllOfficialEncyclopediaIngested();
+
+      const [volumes, chapters, units] = await Promise.all([
+        listMasterVolumes(),
+        listMasterChapters(),
+        listMasterKnowledgeUnits(),
+      ]);
+
+      const targetVolume = volumes.find((v) => v.id === volumeId);
+      if (!targetVolume) {
+        res.status(404).json({ error: 'جلد مرجع مورد نظر برای ساخت نسخه Word یافت نشد.' });
+        return;
+      }
+
+      const docxBytes = await compileEncyclopediaToDocxBuffer({
+        volumes,
+        chapters,
+        units,
+        volumeId,
+      });
+
+      const suggestedFileName = buildSafeVolumeDocxFileName(targetVolume);
+      const asciiFallback = `volume-${String(targetVolume.volumeNumber).padStart(2, '0')}.docx`;
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(suggestedFileName)}`
+      );
+      res.setHeader('X-Suggested-Filename', encodeURIComponent(suggestedFileName));
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(Buffer.from(docxBytes));
+    } catch (err) {
+      console.error('[CollabRoutes] GET /library/volumes/:volumeId/docx error:', err);
+      res.status(500).json({ error: 'خطا در تولید نسخه Word (.docx) جلد مرجع.' });
     }
   });
 
@@ -1337,6 +1444,12 @@ export function createCollaborationRouter(): Router {
       const canSheets = canAccessResource(settings.accessSheets, user, isOwner);
       const isGuestViewer = Boolean(user.isGuest) && !isOwner;
 
+      if (canLib) {
+        await ensureAllOfficialEncyclopediaIngested().catch((err: unknown) => {
+          console.error('[CollabRoutes] search unified encyclopedia seed ensure warning:', err);
+        });
+      }
+
       const [volumes, chapters, units, assets, contributions] = await Promise.all([
         canLib ? listMasterVolumes() : Promise.resolve([]),
         canLib ? listMasterChapters() : Promise.resolve([]),
@@ -1410,11 +1523,14 @@ export function createCollaborationRouter(): Router {
           uploaderEmail: maskEmailForViewer(c.uploaderEmail, isGuestViewer),
         }));
 
+      const trapGuardrails = matchWorkshopTrapsAndToolBugs(q);
+
       res.json({
         query: q,
         bookMatches,
         assetMatches,
         contributionMatches,
+        trapGuardrails,
       });
     } catch (err) {
       console.error('[CollabRoutes] GET /search error:', err);

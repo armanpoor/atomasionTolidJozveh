@@ -7,7 +7,7 @@ import {
   loadOutlineDraft,
   parseOutlineDraft,
   saveOutlineDraft,
-  StorageLike,
+  type StorageLike,
 } from './outlineAutoSave.ts';
 import type { OutlineNodeDto } from './bookTypes.ts';
 

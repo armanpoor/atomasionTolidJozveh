@@ -1,4 +1,9 @@
-import type { ParsedBook, ProjectStatus, WorkflowMode } from './bookTypes.ts';
+import type {
+  DriveSyncedFileRecord,
+  ParsedBook,
+  ProjectStatus,
+  WorkflowMode,
+} from './bookTypes.ts';
 
 export type RevisionActorType = 'user' | 'ai' | 'system';
 
@@ -27,7 +32,8 @@ export type RevisionActionType =
   | 'harness_blueprint_approved'
   | 'harness_section_verified'
   | 'harness_quarantine_resolved'
-  | 'adaptive_visuals_generated';
+  | 'adaptive_visuals_generated'
+  | 'drive_synced';
 
 export type RevisionCategoryFilter =
   | 'all'
@@ -91,6 +97,12 @@ export interface ProjectRevisionDetails {
   mapsExported?: number;
   fileName?: string;
   note?: string;
+  driveFileId?: string;
+  driveWebViewLink?: string;
+  driveFolderPath?: string;
+  driveUpdated?: boolean;
+  driveSyncTrigger?: string;
+  sizeBytes?: number;
 }
 
 export interface ProjectRevisionDto {
@@ -153,6 +165,7 @@ export function getRevisionCategory(actionType: RevisionActionType): Exclude<Rev
     case 'docx_exported':
     case 'markdown_exported':
     case 'print_preview_opened':
+    case 'drive_synced':
       return 'export';
     case 'ai_provider_changed':
     case 'manual_checkpoint':
@@ -215,6 +228,8 @@ export function getActionLabelFa(actionType: RevisionActionType): string {
       return 'تعیین‌تکلیف دستی زیربخش قرنطینه‌شده';
     case 'adaptive_visuals_generated':
       return 'تطبیق بصری پروژه و رسم نمودارهای پایتون';
+    case 'drive_synced':
+      return 'همگام‌سازی و ذخیره در Google Drive';
     default:
       return 'تغییر در پروژه';
   }
@@ -264,6 +279,8 @@ export function filterProjectRevisions(
       rev.actorName,
       rev.details?.fileName || '',
       rev.details?.exportFormat || '',
+      rev.details?.driveFolderPath || '',
+      rev.details?.driveSyncTrigger || '',
       rev.details?.note || '',
       getActionLabelFa(rev.actionType),
       getActorLabelFa(rev.actorType),
@@ -451,3 +468,85 @@ export function isValidRevisionSnapshot(
     Array.isArray(candidate.conflicts)
   );
 }
+
+function inferDriveFormatFromDetails(
+  fileName: string,
+  exportFormat?: string
+): DriveSyncedFileRecord['format'] {
+  const fmt = (exportFormat || '').toLowerCase();
+  const lowerName = (fileName || '').toLowerCase();
+  if (fmt === 'docx' || lowerName.endsWith('.docx')) return 'docx';
+  if (fmt === 'md' || fmt === 'markdown' || lowerName.endsWith('.md')) return 'md';
+  if (fmt === 'gdoc' || fmt === 'google_doc') return 'gdoc';
+  if (fmt === 'gsheet' || fmt === 'google_sheet') return 'gsheet';
+  if (fmt === 'gslides' || fmt === 'google_slides') return 'gslides';
+  return 'other';
+}
+
+export function extractSavedDriveFilesFromRevisionsAndCheckpoint(
+  revisions: ProjectRevisionDto[],
+  checkpointFiles: DriveSyncedFileRecord[] = []
+): DriveSyncedFileRecord[] {
+  const byKey = new Map<string, DriveSyncedFileRecord>();
+  const keyFor = (rec: DriveSyncedFileRecord) =>
+    rec.fileId?.trim() || `${rec.fileName}::${rec.webViewLink}`;
+
+  const upsert = (rec: DriveSyncedFileRecord) => {
+    if (!rec.webViewLink?.trim() || !rec.fileName?.trim()) return;
+    const key = keyFor(rec);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, rec);
+      return;
+    }
+    const existingTime = new Date(existing.syncedAt).getTime() || 0;
+    const incomingTime = new Date(rec.syncedAt).getTime() || 0;
+    if (incomingTime >= existingTime) {
+      byKey.set(key, {
+        ...existing,
+        ...rec,
+        folderPath: rec.folderPath || existing.folderPath,
+        sizeBytes: rec.sizeBytes ?? existing.sizeBytes,
+        trigger: rec.trigger || existing.trigger,
+      });
+    }
+  };
+
+  for (const item of checkpointFiles || []) {
+    if (item && typeof item === 'object') {
+      upsert(item);
+    }
+  }
+
+  for (const rev of revisions || []) {
+    const link = rev.details?.driveWebViewLink;
+    if (typeof link !== 'string' || !link.trim()) continue;
+    const fileName =
+      typeof rev.details?.fileName === 'string' && rev.details.fileName.trim()
+        ? rev.details.fileName.trim()
+        : rev.title;
+    const fileId =
+      typeof rev.details?.driveFileId === 'string' && rev.details.driveFileId.trim()
+        ? rev.details.driveFileId.trim()
+        : `rev_${rev.id}`;
+    upsert({
+      fileId,
+      fileName,
+      format: inferDriveFormatFromDetails(fileName, rev.details?.exportFormat),
+      mimeType: '',
+      webViewLink: link.trim(),
+      folderPath: rev.details?.driveFolderPath,
+      sizeBytes: typeof rev.details?.sizeBytes === 'number' ? rev.details.sizeBytes : undefined,
+      updated: Boolean(rev.details?.driveUpdated),
+      trigger: rev.details?.driveSyncTrigger || getActionLabelFa(rev.actionType),
+      syncedAt: rev.createdAt,
+    });
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    const ta = new Date(a.syncedAt).getTime() || 0;
+    const tb = new Date(b.syncedAt).getTime() || 0;
+    return tb - ta;
+  });
+}
+

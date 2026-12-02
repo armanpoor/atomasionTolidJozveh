@@ -684,6 +684,85 @@ export type OutputTonePreset =
   | 'beginner_step_by_step'
   | 'concise_cheatsheet';
 
+export type DriveAutoSyncTriggerEvent =
+  | 'stage4_finalize'
+  | 'deep_ai_review'
+  | 'web_grounding'
+  | 'ai_proposal'
+  | 'manual_export';
+
+export type DriveAutoSyncScheduleMode = 'event_only' | 'interval';
+
+export interface DriveAutoSyncSettings {
+  enabled: boolean;
+  triggerEvents: {
+    stage4Finalize: boolean;
+    deepAiReview: boolean;
+    webGrounding: boolean;
+    aiProposal: boolean;
+    manualExport: boolean;
+  };
+  scheduleMode: DriveAutoSyncScheduleMode;
+  scheduleIntervalMinutes: 15 | 30 | 60 | 120;
+  formats: {
+    docx: boolean;
+    markdown: boolean;
+  };
+  customRootFolderName?: string;
+}
+
+export interface DriveSyncedFileRecord {
+  fileId: string;
+  fileName: string;
+  format: 'docx' | 'md' | 'gdoc' | 'gsheet' | 'gslides' | 'other';
+  mimeType: string;
+  webViewLink: string;
+  folderPath?: string;
+  sizeBytes?: number;
+  updated: boolean;
+  trigger?: string;
+  syncedAt: string;
+}
+
+export type DriveSyncConnectionState =
+  | 'disconnected'
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'error';
+
+export interface DriveSyncStatusSnapshot {
+  state: DriveSyncConnectionState;
+  lastSyncedAt: string | null;
+  lastCheckedAt: string | null;
+  lastSyncedFileName?: string | null;
+  lastSyncedFileUrl?: string | null;
+  lastFolderPath?: string | null;
+  lastMessageFa?: string | null;
+  lastError?: string | null;
+  accountEmail?: string | null;
+  accountName?: string | null;
+  remoteFilesCount?: number | null;
+}
+
+export const DEFAULT_DRIVE_AUTO_SYNC_SETTINGS: DriveAutoSyncSettings = {
+  enabled: true,
+  triggerEvents: {
+    stage4Finalize: true,
+    deepAiReview: true,
+    webGrounding: true,
+    aiProposal: true,
+    manualExport: true,
+  },
+  scheduleMode: 'event_only',
+  scheduleIntervalMinutes: 30,
+  formats: {
+    docx: true,
+    markdown: false,
+  },
+  customRootFolderName: '',
+};
+
 export interface DocxExportConfig {
   fontFamily: 'Vazir Medium' | 'Vazirmatn Medium' | 'Vazir' | 'B Nazanin';
   paperSize: 'A4' | 'B5';
@@ -710,6 +789,7 @@ export interface DocxExportConfig {
   includeHeadersAndFooters: boolean;
   adaptiveVisualsEnabled?: boolean;
   adaptiveVisualProfile?: AdaptiveProjectProfile;
+  driveAutoSync?: DriveAutoSyncSettings;
   optimization: OptimizationOptions;
 }
 
@@ -777,6 +857,7 @@ export const DEFAULT_DOCX_CONFIG: DocxExportConfig = {
   includeFootnotesSection: true,
   includeHeadersAndFooters: true,
   adaptiveVisualsEnabled: true,
+  driveAutoSync: DEFAULT_DRIVE_AUTO_SYNC_SETTINGS,
   optimization: DEFAULT_OPTIMIZATION_OPTIONS,
 };
 

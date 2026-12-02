@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_DOCX_CONFIG, ContentUnitDto, SourceFileDto } from './bookTypes.ts';
+import { DEFAULT_DOCX_CONFIG, type ContentUnitDto, type SourceFileDto } from './bookTypes.ts';
 import { parseMarkdownDocument } from './formatParsers.ts';
 import {
   assembleFinalBookAndAudit,

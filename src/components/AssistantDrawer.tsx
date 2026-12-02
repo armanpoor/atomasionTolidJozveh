@@ -442,32 +442,32 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
   if (!open) return null;
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-50 w-full max-w-[390px] lg:static lg:z-auto lg:w-[370px] xl:w-[395px] shrink-0 border-r border-[#E2DDD3] bg-[#FCFBF8] shadow-xl lg:shadow-none flex flex-col lg:h-[calc(100vh-58px)]">
+    <aside className="fixed inset-y-0 left-0 z-50 w-full max-w-[390px] lg:static lg:z-auto lg:w-[370px] xl:w-[395px] shrink-0 border-r border-[#E2DDD3] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] shadow-xl lg:shadow-none flex flex-col lg:h-[calc(100vh-58px)]">
       {/* Drawer Header */}
-      <div className="flex items-center justify-between border-b border-[#E2DDD3] bg-white px-4 py-3">
+      <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#1E3A5F]" />
-          <span className="text-sm font-bold text-[#1A1816]">دستیار هوشمند و صوتی تدوین</span>
+          <Sparkles className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+          <span className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">دستیار هوشمند و صوتی تدوین</span>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="بستن پنل دستیار"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] hover:bg-[#F5F3EE] cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {/* Mode Switch Tabs */}
-      <div className="grid grid-cols-2 border-b border-[#E2DDD3] bg-[#F6F4EE] p-1 gap-1">
+      <div className="grid grid-cols-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F6F4EE] dark:bg-[#1C2532] p-1 gap-1">
         <button
           type="button"
           onClick={() => setTab('chat')}
           className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
             tab === 'chat'
-              ? 'bg-white text-[#1E3A5F] shadow-xs'
-              : 'text-[#57534E] hover:text-[#1A1816]'
+              ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+              : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
           }`}
         >
           <MessageSquare className="h-3.5 w-3.5" />
@@ -478,8 +478,8 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
           onClick={() => setTab('voice')}
           className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
             tab === 'voice'
-              ? 'bg-white text-[#1E3A5F] shadow-xs'
-              : 'text-[#57534E] hover:text-[#1A1816]'
+              ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+              : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
           }`}
         >
           <Mic className="h-3.5 w-3.5" />
@@ -492,8 +492,8 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
             {messages.length === 0 && (
-              <div className="rounded-xl border border-[#E5E0D6] bg-white p-4 text-xs text-[#57534E] leading-6 space-y-2">
-                <div className="font-bold text-[#1E3A5F]">چه کمکی از دستیار سردبیر می‌خواهید؟</div>
+              <div className="rounded-xl border border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6 space-y-2">
+                <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">چه کمکی از دستیار سردبیر می‌خواهید؟</div>
                 <p>
                   چت‌بات به فصل‌بندی، فایل‌های ورودی و تناقض‌های پروژه دسترسی دارد. می‌توانید فرمان‌هایی مانند این‌ها بدهید:
                 </p>
@@ -519,8 +519,8 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                   <div
                     className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-6 whitespace-pre-wrap ${
                       msg.role === 'user'
-                        ? 'bg-[#1E3A5F] text-white'
-                        : 'border border-[#E2DDD3] bg-white text-[#1A1816]'
+                        ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                        : 'border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] text-[#1A1816] dark:text-[#E8ECF2]'
                     }`}
                   >
                     {msg.text}
@@ -535,9 +535,9 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                         return (
                           <div
                             key={prop.id}
-                            className="rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-3 space-y-2 text-xs"
+                            className="rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-3 space-y-2 text-xs"
                           >
-                            <div className="font-bold text-[#1E3A5F]">{prop.title}</div>
+                            <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{prop.title}</div>
                             <p className="text-[11.5px] text-[#3B5578] leading-5">{prop.summary}</p>
                             <button
                               type="button"
@@ -545,8 +545,8 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                               onClick={() => handleConfirmProposal(prop, msg.id)}
                               className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer ${
                                 done
-                                  ? 'bg-[#14532D] text-white'
-                                  : 'bg-[#1E3A5F] text-white hover:bg-[#162C49]'
+                                  ? 'bg-[#14532D] dark:bg-[#1D6B40] text-white'
+                                  : 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]'
                               }`}
                             >
                               {busy ? (
@@ -561,11 +561,11 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                       })}
                     </div>
                   ) : msg.hasProposal && msg.proposalSummary ? (
-                    <div className="mt-1.5 w-[94%] rounded-lg border border-[#E2DDD3] bg-[#F7F5F0] px-3 py-2 text-[11px] text-[#57534E]">
-                      <span className="font-bold text-[#1E3A5F]">پیشنهاد ثبت‌شده: </span>
+                    <div className="mt-1.5 w-[94%] rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#F7F5F0] dark:bg-[#161D27] px-3 py-2 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
+                      <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">پیشنهاد ثبت‌شده: </span>
                       <span>{msg.proposalSummary}</span>
                       {msg.proposalApplied && (
-                        <span className="mr-2 font-bold text-[#14532D]">(اعمال‌شده)</span>
+                        <span className="mr-2 font-bold text-[#14532D] dark:text-[#6EE7B7]">(اعمال‌شده)</span>
                       )}
                     </div>
                   ) : null}
@@ -578,7 +578,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                           href={s.uri}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#D7CBE6] bg-[#F7F4FA] px-2 py-0.5 text-[10.5px] text-[#5B21B6]"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-2 py-0.5 text-[10.5px] text-[#5B21B6] dark:text-[#C4B5FD]"
                         >
                           <ExternalLink className="h-3 w-3" />
                           <span className="max-w-[160px] truncate">{s.title}</span>
@@ -591,7 +591,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
             })}
 
             {chatError && (
-              <div className="rounded-lg border border-[#E6BFB7] bg-[#FDF2F0] p-2.5 text-xs text-[#9A3412]">
+              <div className="rounded-lg border border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616] p-2.5 text-xs text-[#9A3412] dark:text-[#FCA5A5]">
                 {chatError}
               </div>
             )}
@@ -601,10 +601,10 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
           {/* Chat Input */}
           <form
             onSubmit={handleSubmitChat}
-            className="border-t border-[#E2DDD3] bg-white p-3 space-y-2"
+            className="border-t border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3 space-y-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B21B6] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5B21B6] dark:text-[#C4B5FD] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={enableWebSearch}
@@ -652,7 +652,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                     disabled={transcribingFile || sending || !projectId}
                     onClick={() => chatAudioInputRef.current?.click()}
                     title="آپلود فایل صوتی (MP3 / WAV / M4A / OGG) برای تبدیل خودکار به متن"
-                    className="inline-flex items-center gap-1 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
                   >
                     {transcribingFile ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -677,13 +677,13 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                   }
                 }}
                 placeholder="فرمان ویرایش بنویسید یا ویس آپلود کنید..."
-                className="flex-1 resize-none rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                className="flex-1 resize-none rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={sending || transcribingFile || !inputText.trim() || !projectId}
                 aria-label="ارسال پیام"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] text-white hover:bg-[#162C49] disabled:opacity-40 cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-40 cursor-pointer"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -699,12 +699,12 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
       {/* LIVE VOICE TAB (Gemini 3.8 Live) */}
       {tab === 'voice' && (
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 space-y-3 text-center">
+          <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3 text-center">
             <div
               className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full transition-colors ${
                 voiceActive
-                  ? 'bg-[#FDF2F0] text-[#9A3412] ring-4 ring-[#F5D0C5]'
-                  : 'bg-[#EEF3F8] text-[#1E3A5F]'
+                  ? 'bg-[#FDF2F0] dark:bg-[#2D1616] text-[#9A3412] dark:text-[#FCA5A5] ring-4 ring-[#F5D0C5]'
+                  : 'bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
               }`}
             >
               {voiceActive ? (
@@ -715,24 +715,24 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
             </div>
 
             <div className="space-y-1">
-              <div className="text-sm font-bold text-[#1A1816]">
+              <div className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 حالت ویرایش صوتی زنده (فارسی)
               </div>
-              <p className="text-xs text-[#57534E] leading-5">
+              <p className="text-xs text-[#57534E] dark:text-[#A8B3C5] leading-5">
                 با دستیار صوتی درباره فصل‌ها صحبت کنید یا پاراگراف جدید دیکته کنید تا به‌صورت مستقیم برای درج در فصل انتخابی آماده شود.
               </p>
             </div>
 
             {outlineNodes.length > 0 && (
               <div className="text-right space-y-1 pt-1">
-                <label className="text-[11px] font-bold text-[#57534E]">
+                <label className="text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                   فصل مقصد برای دیکته صوتی:
                 </label>
                 <select
                   value={targetNodeId}
                   onChange={(e) => setTargetNodeId(e.target.value)}
                   disabled={voiceActive}
-                  className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-2 text-xs text-[#1A1816]"
+                  className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                 >
                   {outlineNodes.map((n) => (
                     <option key={n.id} value={n.id}>
@@ -749,8 +749,8 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
               disabled={voiceConnecting || !projectId}
               className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-50 ${
                 voiceActive
-                  ? 'bg-[#9A3412] hover:bg-[#7C2D12]'
-                  : 'bg-[#1E3A5F] hover:bg-[#162C49]'
+                  ? 'bg-[#9A3412] dark:bg-[#B44118] hover:bg-[#7C2D12]'
+                  : 'bg-[#1E3A5F] dark:bg-[#2B5B9E] hover:bg-[#162C49] dark:hover:bg-[#356CB8]'
               }`}
             >
               {voiceConnecting ? (
@@ -772,7 +772,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
             </button>
 
             {voiceError && (
-              <div className="rounded-lg border border-[#E6BFB7] bg-[#FDF2F0] p-2.5 text-xs text-[#9A3412] text-right">
+              <div className="rounded-lg border border-[#E6BFB7] dark:border-[#5C2626] bg-[#FDF2F0] dark:bg-[#2D1616] p-2.5 text-xs text-[#9A3412] dark:text-[#FCA5A5] text-right">
                 {voiceError}
               </div>
             )}
@@ -782,15 +782,15 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
           {(liveUserTranscript || liveModelTranscript) && (
             <div className="space-y-2.5 text-xs">
               {liveUserTranscript && (
-                <div className="rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-3">
-                  <div className="font-bold text-[#1E3A5F] mb-1">گفتار شما:</div>
-                  <p className="leading-6 text-[#1A1816]">{liveUserTranscript}</p>
+                <div className="rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-3">
+                  <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] mb-1">گفتار شما:</div>
+                  <p className="leading-6 text-[#1A1816] dark:text-[#E8ECF2]">{liveUserTranscript}</p>
                 </div>
               )}
               {liveModelTranscript && (
-                <div className="rounded-xl border border-[#E2DDD3] bg-white p-3">
-                  <div className="font-bold text-[#14532D] mb-1">پاسخ صوتی دستیار:</div>
-                  <p className="leading-6 text-[#1A1816]">{liveModelTranscript}</p>
+                <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3">
+                  <div className="font-bold text-[#14532D] dark:text-[#6EE7B7] mb-1">پاسخ صوتی دستیار:</div>
+                  <p className="leading-6 text-[#1A1816] dark:text-[#E8ECF2]">{liveModelTranscript}</p>
                 </div>
               )}
             </div>
@@ -799,7 +799,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
           {/* Voice-generated Edit/Dictation Proposals */}
           {voiceProposals.length > 0 && (
             <div className="space-y-2.5">
-              <div className="text-xs font-bold text-[#1A1816]">
+              <div className="text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 پیشنهادهای ثبت‌شده از دستور صوتی:
               </div>
               {voiceProposals.map((prop) => {
@@ -808,16 +808,16 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                 return (
                   <div
                     key={prop.id}
-                    className="rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-3 space-y-2 text-xs"
+                    className="rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-3 space-y-2 text-xs"
                   >
-                    <div className="font-bold text-[#1E3A5F]">{prop.title}</div>
-                    <p className="text-[11.5px] text-[#292524] leading-6">{prop.summary}</p>
+                    <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{prop.title}</div>
+                    <p className="text-[11.5px] text-[#292524] dark:text-[#DCE3EE] leading-6">{prop.summary}</p>
                     <button
                       type="button"
                       disabled={done || busy}
                       onClick={() => handleConfirmProposal(prop)}
                       className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11.5px] font-bold text-white cursor-pointer ${
-                        done ? 'bg-[#14532D]' : 'bg-[#1E3A5F] hover:bg-[#162C49]'
+                        done ? 'bg-[#14532D] dark:bg-[#1D6B40]' : 'bg-[#1E3A5F] dark:bg-[#2B5B9E] hover:bg-[#162C49] dark:hover:bg-[#356CB8]'
                       }`}
                     >
                       {busy ? (

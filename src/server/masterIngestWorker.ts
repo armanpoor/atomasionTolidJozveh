@@ -58,7 +58,16 @@ export async function processNextMasterIngestJob(
     return { processed: false };
   }
 
-  const job = await claimNextQueuedMasterIngestJob();
+  let job: MasterIngestJobRow | null = null;
+  try {
+    job = await claimNextQueuedMasterIngestJob();
+  } catch (err) {
+    console.warn(
+      '[MasterIngestWorker] Safely handled failure claiming next job:',
+      err instanceof Error ? err.message : String(err)
+    );
+    return { processed: false, error: err instanceof Error ? err.message : String(err) };
+  }
   if (!job) {
     return { processed: false };
   }

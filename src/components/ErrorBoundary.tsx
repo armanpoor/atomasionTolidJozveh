@@ -38,16 +38,16 @@ export class ErrorBoundary extends React.Component<
         <div
           dir="rtl"
           role="alert"
-          className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-6"
+          className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D1117] flex items-center justify-center p-6"
         >
-          <div className="max-w-lg w-full bg-white border border-[#E5E2DC] rounded-xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-3 text-[#9A3412]">
+          <div className="max-w-lg w-full bg-white dark:bg-[#161D27] border border-[#E5E2DC] dark:border-[#263142] rounded-xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 text-[#9A3412] dark:text-[#FCA5A5]">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h2 className="text-base font-bold text-[#1A1816]">
+              <h2 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 خطا در بارگذاری محیط کاری
               </h2>
             </div>
-            <p className="text-sm text-[#57534E] leading-7 break-words">
+            <p className="text-sm text-[#57534E] dark:text-[#A8B3C5] leading-7 break-words">
               {this.state.message}
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -56,7 +56,7 @@ export class ErrorBoundary extends React.Component<
                 onClick={() => {
                   this.setState({ hasError: false, message: '' });
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1E3A5F] text-white text-sm font-medium hover:bg-[#162C49] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white text-sm font-medium hover:bg-[#162C49] dark:hover:bg-[#356CB8] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 تلاش مجدد بدون رفرش
@@ -67,7 +67,7 @@ export class ErrorBoundary extends React.Component<
                   this.setState({ hasError: false, message: '' });
                   window.location.reload();
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D8D2C5] bg-white text-[#1A1816] text-sm font-medium hover:bg-[#F5F2EB] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#1A1816] dark:text-[#E8ECF2] text-sm font-medium hover:bg-[#F5F2EB] dark:hover:bg-[#232E3E] transition-colors cursor-pointer"
               >
                 بارگذاری مجدد کامل صفحه
               </button>

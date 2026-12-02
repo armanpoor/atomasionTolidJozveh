@@ -1291,6 +1291,15 @@ export function createProjectRouter(): Router {
               '| دور آرام گرم | 750 تا 850 | RPM |',
               '| آدرس پایه مپ KFZW | 0x1A4F0 | HEX |',
             ].join('\n'),
+            [
+              '## ۱-۲. جدول آوانس جرقه KFZW (WinOLS 2.24)',
+              'نقشه آوانس جرقه KFZW در ایسیو ME7.4.4 (آدرس 0x1A4F0 در WinOLS):',
+              'Load \\ RPM\t1500\t2500\t3500\t4500\t5500',
+              '25%\t16.5\t22.0\t27.5\t31.0\t33.5',
+              '50%\t14.0\t19.5\t24.5\t28.0\t30.0',
+              '75%\t11.5\t16.0\t20.5\t23.5\t25.5',
+              '100%\t8.5\t12.5\t16.0\t18.5\t20.5',
+            ].join('\n'),
             'نمودار منحنی گشتاور موتور TU5 (نسخه مرجع): 2000 RPM = 122 Nm | 3000 RPM = 138 Nm | 4000 RPM = 147 Nm | 5000 RPM = 142 Nm | 6000 RPM = 126 Nm',
             '# فصل ۲: عیب‌یابی سنسور اکسیژن و کدهای خطا',
             'سنسور اکسیژن بالادست وظیفه تنظیم حلقه بسته پاشش سوخت را بر عهده دارد و خطای P0420 به راندمان کاتالیزور مرتبط است.',
@@ -4916,6 +4925,7 @@ export function createProjectRouter(): Router {
         'ai_provider_changed',
         'audio_transcribed',
         'settings_updated',
+        'drive_synced',
       ]);
 
       const actionType: RevisionActionType =

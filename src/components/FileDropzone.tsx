@@ -77,24 +77,24 @@ const UPLOAD_STATUS_META: Record<
     labelFa: 'در انتظار (Pending)',
     labelEn: 'pending',
     barColorClass: 'bg-[#9CA3AF]',
-    trackColorClass: 'bg-[#EAE5DA]',
-    textColorClass: 'text-[#57534E]',
+    trackColorClass: 'bg-[#EAE5DA] dark:bg-[#232E3E]',
+    textColorClass: 'text-[#57534E] dark:text-[#A8B3C5]',
     defaultProgress: 12,
   },
   uploading: {
     labelFa: 'در حال آپلود (Uploading)',
     labelEn: 'uploading',
-    barColorClass: 'bg-[#1E3A5F] animate-pulse',
-    trackColorClass: 'bg-[#DCE6F2]',
-    textColorClass: 'text-[#1E3A5F]',
+    barColorClass: 'bg-[#1E3A5F] dark:bg-[#2B5B9E] animate-pulse',
+    trackColorClass: 'bg-[#DCE6F2] dark:bg-[#172436]',
+    textColorClass: 'text-[#1E3A5F] dark:text-[#7EB3F5]',
     defaultProgress: 65,
   },
   complete: {
     labelFa: 'تکمیل‌شده (Complete)',
     labelEn: 'complete',
     barColorClass: 'bg-[#15803D]',
-    trackColorClass: 'bg-[#DCFCE7]',
-    textColorClass: 'text-[#14532D]',
+    trackColorClass: 'bg-[#DCFCE7] dark:bg-[#153526]',
+    textColorClass: 'text-[#14532D] dark:text-[#6EE7B7]',
     defaultProgress: 100,
   },
 };
@@ -571,7 +571,7 @@ export function FileDropzone({
         <div
           role="tablist"
           aria-label="حالت نمایش بخش فایل‌های ورودی"
-          className="grid grid-cols-2 gap-1 rounded-lg bg-[#EFECE4] p-1"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-[#EFECE4] dark:bg-[#1F2937] p-1"
         >
           <button
             type="button"
@@ -581,7 +581,7 @@ export function FileDropzone({
             onClick={() => setMode('upload')}
             className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11.5px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'upload'
-                ? 'bg-white text-[#1E3A5F] shadow-xs'
+                ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] shadow-xs'
                 : 'text-[#57534E] hover:text-[#1A1816]'
             }`}
           >
@@ -597,7 +597,7 @@ export function FileDropzone({
             onClick={() => setMode('diff')}
             className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11.5px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'diff'
-                ? 'bg-white text-[#1E3A5F] shadow-xs'
+                ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] shadow-xs'
                 : 'text-[#57534E] hover:text-[#1A1816]'
             }`}
           >
@@ -619,10 +619,10 @@ export function FileDropzone({
             onDrop={handleDrop}
             className={`relative rounded-md border-2 border-dashed transition-colors duration-150 ${
               isDragging
-                ? 'border-[#1E3A5F] bg-[#EBF2FA]'
+                ? 'border-[#1E3A5F] bg-[#EBF2FA] dark:bg-[#172436]'
                 : hasFiles
-                ? 'border-[#CFC8B9] bg-[#FBF9F5] hover:border-[#1E3A5F] hover:bg-[#F5F7FA]'
-                : 'border-[#CFC8B9] bg-[#FBF9F5] hover:border-[#1E3A5F] hover:bg-[#F5F7FA]'
+                ? 'border-[#CFC8B9] bg-[#FBF9F5] dark:bg-[#161D27] hover:border-[#1E3A5F] hover:bg-[#F5F7FA] dark:hover:bg-[#232E3E]'
+                : 'border-[#CFC8B9] bg-[#FBF9F5] dark:bg-[#161D27] hover:border-[#1E3A5F] hover:bg-[#F5F7FA] dark:hover:bg-[#232E3E]'
             } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
           >
             <button
@@ -643,11 +643,11 @@ export function FileDropzone({
               {hasFiles ? (
                 <>
                   <div className="flex items-center gap-3 text-right">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#E9F0F8] text-[#1E3A5F]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#E9F0F8] dark:bg-[#172436] text-[#1E3A5F]">
                       <UploadCloud className="h-5 w-5" />
                     </span>
                     <div>
-                      <div className="text-xs font-bold text-[#1A1816] sm:text-sm">
+                      <div className="text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] sm:text-sm">
                         {isDragging
                           ? 'فایل‌ها را اینجا رها کنید تا اضافه شوند'
                           : 'فایل‌های بیشتری بکشید و رها کنید یا از دستگاه انتخاب نمایید'}
@@ -661,7 +661,7 @@ export function FileDropzone({
                     </div>
                   </div>
 
-                  <span className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-sm bg-[#1E3A5F] px-4 py-2 text-xs font-semibold text-white sm:w-auto">
+                  <span className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-sm bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white sm:w-auto">
                     <Plus className="h-4 w-4" />
                     <span className="whitespace-nowrap">افزودن فایل</span>
                   </span>
@@ -672,7 +672,7 @@ export function FileDropzone({
                     className={`flex h-12 w-12 items-center justify-center rounded-md transition-transform duration-150 ${
                       isDragging
                         ? 'scale-105 bg-[#1E3A5F] text-white'
-                        : 'bg-[#E9F0F8] text-[#1E3A5F]'
+                        : 'bg-[#E9F0F8] dark:bg-[#172436] text-[#1E3A5F]'
                     }`}
                   >
                     <UploadCloud className="h-6 w-6" />
@@ -691,7 +691,7 @@ export function FileDropzone({
                     </span>
                   </div>
 
-                  <span className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-sm bg-[#1E3A5F] px-5 py-2 text-xs font-semibold text-white">
+                  <span className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-sm bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2 text-xs font-semibold text-white">
                     <Plus className="h-4 w-4" />
                     <span className="whitespace-nowrap">انتخاب فایل از دستگاه</span>
                   </span>
@@ -704,7 +704,7 @@ export function FileDropzone({
           {notice && (
             <div
               role="status"
-              className="flex items-start justify-between gap-2 rounded-sm border border-[#E6CFC2] bg-[#FDF6F2] px-3 py-2.5 text-xs text-[#9A3412]"
+              className="flex items-start justify-between gap-2 rounded-sm border border-[#E6CFC2] dark:border-[#5C2E26] bg-[#FDF6F2] dark:bg-[#161D27] px-3 py-2.5 text-xs text-[#9A3412]"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -714,7 +714,7 @@ export function FileDropzone({
                 type="button"
                 onClick={() => setNotice(null)}
                 aria-label="بستن پیام فایل"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-[#9A3412] hover:bg-[#F7E5DC]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#F7E5DC] dark:hover:bg-[#3A1C1C]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -770,7 +770,7 @@ export function FileDropzone({
                     setNotice(null);
                     onClearFiles();
                   }}
-                  className="min-h-[36px] shrink-0 px-2 text-xs font-semibold text-[#9A3412] hover:underline cursor-pointer"
+                  className="min-h-[36px] shrink-0 px-2 text-xs font-semibold text-[#9A3412] dark:text-[#FCA5A5] hover:underline cursor-pointer"
                 >
                   پاک کردن همه
                 </button>
@@ -780,7 +780,7 @@ export function FileDropzone({
               {!isSelectionControlled && effectiveSelectedIds.length > 0 && (
                 <div
                   data-testid="file-queue-bulk-toolbar"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1E3A5F] bg-[#EEF3F8] px-2.5 py-2 text-[11px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-2.5 py-2 text-[11px]"
                 >
                   <span className="font-bold text-[#1E3A5F] tabular-nums">
                     {toPersianDigits(effectiveSelectedIds.length)} فایل انتخاب‌شده
@@ -796,7 +796,7 @@ export function FileDropzone({
                           effectiveSelectedIds.forEach((id) => onSetFileRole(id, role));
                           e.target.value = '';
                         }}
-                        className="rounded border border-[#C6D5E6] bg-white px-2 py-1 text-[10.5px] font-bold text-[#1A1816]"
+                        className="rounded border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#161D27] px-2 py-1 text-[10.5px] font-bold text-[#1A1816]"
                       >
                         <option value="" disabled>
                           تغییر نقش گروهی...
@@ -817,7 +817,7 @@ export function FileDropzone({
                         }
                         setInternalSelectedIds([]);
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-[#E6CFC2] bg-[#FEF2F2] px-2 py-1 text-[10.5px] font-bold text-[#9A3412] hover:bg-[#FEE2E2] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded border border-[#E6CFC2] bg-[#FEF2F2] dark:bg-[#161D27] px-2 py-1 text-[10.5px] font-bold text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FEE2E2] dark:hover:bg-[#3A1C1C] cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>حذف گروهی</span>
@@ -827,7 +827,7 @@ export function FileDropzone({
               )}
 
               {visibleQueuedFiles.length === 0 ? (
-                <div className="rounded-md border border-[#E5E0D6] bg-white px-3 py-2.5 text-[11px] text-[#78716C]">
+                <div className="rounded-md border border-[#E5E0D6] bg-white dark:bg-[#161D27] px-3 py-2.5 text-[11px] text-[#78716C]">
                   فایلی در صف آپلود با عبارت «{fileNameFilter.trim()}» مطابقت ندارد.
                 </div>
               ) : (
@@ -858,10 +858,10 @@ export function FileDropzone({
                         data-selected={isSelected ? 'true' : 'false'}
                         className={`flex flex-col gap-2 rounded-md border px-3 py-2.5 transition-colors ${
                           isSelected
-                            ? 'border-[#1E3A5F] bg-[#EEF3F8]'
+                            ? 'border-[#1E3A5F] bg-[#EEF3F8] dark:bg-[#1C2532]'
                             : isMaster
-                            ? 'border-[#1E3A5F] bg-[#F2F6FA]'
-                            : 'border-[#E5E0D6] bg-[#FCFBF8] hover:border-[#C9C1B2]'
+                            ? 'border-[#1E3A5F] bg-[#F2F6FA] dark:bg-[#161D27]'
+                            : 'border-[#E5E0D6] bg-[#FCFBF8] dark:bg-[#161D27] hover:border-[#C9C1B2]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -894,7 +894,7 @@ export function FileDropzone({
                               >
                                 {item.name}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#78716C] tabular-nums">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
                                 <span>{toPersianDigits(idx + 1)}</span>
                                 <span aria-hidden="true">·</span>
                                 <span>{formatCompactFileSize(item.sizeBytes)}</span>
@@ -908,7 +908,7 @@ export function FileDropzone({
                                         setSelectedSourceChoice(`queued:${item.id}`);
                                         setMode('diff');
                                       }}
-                                      className="font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                                      className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                                     >
                                       مقایسه با نسخه سیستم
                                     </button>
@@ -926,23 +926,23 @@ export function FileDropzone({
                                       isMaster
                                         ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
                                         : currentRole === 'supplement'
-                                        ? 'border-[#C8B99E] bg-[#EFE9DC] text-[#44403C]'
-                                        : 'border-[#D6D0C4] bg-white text-[#57534E]'
+                                        ? 'border-[#C8B99E] bg-[#EFE9DC] dark:bg-[#1C2532] text-[#44403C]'
+                                        : 'border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#57534E]'
                                     }`}
                                   >
-                                    <option value="standard" className="bg-white text-[#1A1816]">
+                                    <option value="standard" className="bg-white dark:bg-[#161D27] text-[#1A1816]">
                                       استاندارد (Standard)
                                     </option>
-                                    <option value="master" className="bg-white text-[#1A1816]">
+                                    <option value="master" className="bg-white dark:bg-[#161D27] text-[#1A1816]">
                                       سند مرجع (Master)
                                     </option>
-                                    <option value="supplement" className="bg-white text-[#1A1816]">
+                                    <option value="supplement" className="bg-white dark:bg-[#161D27] text-[#1A1816]">
                                       فایل تکمیلی (Supplement)
                                     </option>
                                   </select>
                                 ) : (
                                   showRoleSelector && (
-                                    <span className="mr-1 rounded-sm bg-[#EAE5DA] px-1.5 py-0.5 text-[10px] font-bold text-[#57534E]">
+                                    <span className="mr-1 rounded-sm bg-[#EAE5DA] dark:bg-[#232E3E] px-1.5 py-0.5 text-[10px] font-bold text-[#57534E]">
                                       {FILE_ROLE_LABEL_FA[currentRole]}
                                     </span>
                                   )
@@ -960,7 +960,7 @@ export function FileDropzone({
                                   disabled={idx === 0}
                                   onClick={() => onMoveFile(item.id, 'up')}
                                   aria-label={`انتقال فایل ${item.name} به بالا`}
-                                  className="flex h-8 w-7 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#EFECE4] hover:text-[#1E3A5F] disabled:opacity-25 cursor-pointer"
+                                  className="flex h-8 w-7 items-center justify-center rounded-sm text-[#57534E] dark:text-[#A8B3C5] transition-colors hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] disabled:opacity-25 cursor-pointer"
                                 >
                                   <ArrowUp className="h-3.5 w-3.5" />
                                 </button>
@@ -969,7 +969,7 @@ export function FileDropzone({
                                   disabled={idx === visibleQueuedFiles.length - 1}
                                   onClick={() => onMoveFile(item.id, 'down')}
                                   aria-label={`انتقال فایل ${item.name} به پایین`}
-                                  className="flex h-8 w-7 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#EFECE4] hover:text-[#1E3A5F] disabled:opacity-25 cursor-pointer"
+                                  className="flex h-8 w-7 items-center justify-center rounded-sm text-[#57534E] dark:text-[#A8B3C5] transition-colors hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] disabled:opacity-25 cursor-pointer"
                                 >
                                   <ArrowDown className="h-3.5 w-3.5" />
                                 </button>
@@ -980,7 +980,7 @@ export function FileDropzone({
                               type="button"
                               onClick={() => onRemoveFile(item.id)}
                               aria-label={`حذف فایل ${item.name}`}
-                              className="flex h-8 w-7 items-center justify-center rounded-sm text-[#9A3412] transition-colors hover:bg-[#FDF2F0] cursor-pointer"
+                              className="flex h-8 w-7 items-center justify-center rounded-sm text-[#9A3412] transition-colors hover:bg-[#FDF2F0] dark:hover:bg-[#232E3E] cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -990,7 +990,7 @@ export function FileDropzone({
                         {/* Granular Upload Queue Visual Progress Bar (pending, uploading, complete) */}
                         <div
                           data-testid={`upload-queue-progress-${item.id}`}
-                          className="space-y-1 border-t border-[#EAE5DA] pt-1.5"
+                          className="space-y-1 border-t border-[#EAE5DA] dark:border-[#263142] pt-1.5"
                         >
                           <div className="flex items-center justify-between text-[10px] font-semibold tabular-nums">
                             <span
@@ -1023,10 +1023,10 @@ export function FileDropzone({
                               data-preprocess-classification={item.preprocessReport.classification}
                               className={`mt-1 flex flex-wrap items-center justify-between gap-1 rounded px-2 py-1 text-[10px] font-semibold leading-4 ${
                                 item.preprocessReport.classification === 'rejected_non_automotive'
-                                  ? 'border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]'
+                                  ? 'border border-[#FCA5A5] bg-[#FEF2F2] dark:bg-[#161D27] text-[#991B1B]'
                                   : item.preprocessReport.classification === 'mixed_hybrid_pruned'
-                                    ? 'border border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
-                                    : 'border border-[#BBF7D0] bg-[#F0FDF4] text-[#14532D]'
+                                    ? 'border border-[#FCD34D] bg-[#FFFBEB] dark:bg-[#1C2532] text-[#92400E]'
+                                    : 'border border-[#BBF7D0] bg-[#F0FDF4] dark:bg-[#161D27] text-[#14532D]'
                               }`}
                             >
                               <span>
@@ -1056,11 +1056,11 @@ export function FileDropzone({
         /* Visual Diff View Mode */
         <div
           data-testid="dropzone-diff-view"
-          className="space-y-3 rounded-lg border border-[#E2DDD3] bg-white p-3"
+          className="space-y-3 rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3"
         >
           {sourceFiles.length === 0 ? (
             <div className="space-y-2.5 py-4 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md bg-[#EEF3F8] text-[#1E3A5F]">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F]">
                 <GitCompareArrows className="h-5 w-5" />
               </div>
               <div className="text-xs font-bold text-[#1A1816]">
@@ -1072,7 +1072,7 @@ export function FileDropzone({
               <button
                 type="button"
                 onClick={() => setMode('upload')}
-                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] cursor-pointer"
+                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer"
               >
                 <UploadCloud className="h-3.5 w-3.5" />
                 <span>بازگشت به آپلود فایل</span>
@@ -1093,7 +1093,7 @@ export function FileDropzone({
                     id="diff-ingested-file-select"
                     value={selectedIngestedId}
                     onChange={(e) => setSelectedIngestedId(e.target.value)}
-                    className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 text-[11.5px] text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+                    className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-1.5 text-[11.5px] text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
                   >
                     {sourceFiles.map((sf) => (
                       <option key={sf.id} value={sf.id}>
@@ -1125,7 +1125,7 @@ export function FileDropzone({
                     id="diff-source-file-select"
                     value={selectedSourceChoice}
                     onChange={(e) => setSelectedSourceChoice(e.target.value)}
-                    className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 text-[11.5px] text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+                    className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-1.5 text-[11.5px] text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
                   >
                     <option value="ingested_raw">
                       متن خام استخراج‌شده در برابر نسخه فعال پس از ادغام
@@ -1201,7 +1201,7 @@ export function FileDropzone({
                   data-testid="open-side-by-side-diff"
                   disabled={!diffResult || loadingSourceText}
                   onClick={() => setModalOpen(true)}
-                  className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] hover:border-[#1E3A5F] hover:bg-[#EEF3F8] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:bg-[#EEF3F8] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Maximize2 className="h-3 w-3" />
                   <span>نمای دو ستونه</span>
@@ -1215,11 +1215,11 @@ export function FileDropzone({
                   <span>در حال خواندن و استخراج متن فایل منبع...</span>
                 </div>
               ) : sourceReadError ? (
-                <div className="rounded-md border border-[#E6CFC2] bg-[#FDF6F2] p-2.5 text-[11px] text-[#9A3412]">
+                <div className="rounded-md border border-[#E6CFC2] bg-[#FDF6F2] dark:bg-[#161D27] p-2.5 text-[11px] text-[#9A3412]">
                   {sourceReadError}
                 </div>
               ) : diffResult && visibleDiffLines.length === 0 ? (
-                <div className="rounded-md border border-[#D8E7DC] bg-[#F3FAF5] px-3 py-3 text-center text-[11.5px] font-semibold text-[#14532D]">
+                <div className="rounded-md border border-[#D8E7DC] bg-[#F3FAF5] dark:bg-[#161D27] px-3 py-3 text-center text-[11.5px] font-semibold text-[#14532D]">
                   نسخه منبع و نسخه ثبت‌شده در سیستم کاملاً منطبق هستند (۰ تغییر).
                 </div>
               ) : diffResult ? (
@@ -1231,15 +1231,15 @@ export function FileDropzone({
                   )}
                   <div
                     data-testid="inline-diff-lines"
-                    className="max-h-64 overflow-y-auto rounded-md border border-[#E5E0D6] bg-[#FCFBF8] font-mono text-[11px] leading-5"
+                    className="max-h-64 overflow-y-auto rounded-md border border-[#E5E0D6] bg-[#FCFBF8] dark:bg-[#161D27] font-mono text-[11px] leading-5"
                   >
                     {visibleDiffLines.map((line, i) => {
                       const rowBg =
                         line.kind === 'added'
-                          ? 'bg-[#EEF8F2] text-[#124E32]'
+                          ? 'bg-[#EEF8F2] dark:bg-[#1C2532] text-[#124E32]'
                           : line.kind === 'removed'
-                          ? 'bg-[#FDF2F0] text-[#9A3412]'
-                          : 'bg-white text-[#292524]';
+                          ? 'bg-[#FDF2F0] dark:bg-[#161D27] text-[#9A3412]'
+                          : 'bg-white dark:bg-[#161D27] text-[#292524]';
                       const marker =
                         line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' ';
                       const lineNum = line.rightLineNumber ?? line.leftLineNumber ?? i + 1;
@@ -1247,7 +1247,7 @@ export function FileDropzone({
                       return (
                         <div
                           key={`${line.kind}-${i}`}
-                          className={`flex items-start gap-2 border-b border-[#EFECE4] px-2 py-1 last:border-b-0 ${rowBg}`}
+                          className={`flex items-start gap-2 border-b border-[#EFECE4] dark:border-[#222D3D] px-2 py-1 last:border-b-0 ${rowBg}`}
                         >
                           <span
                             className="w-6 shrink-0 select-none text-left text-[10px] opacity-65 tabular-nums"
@@ -1296,14 +1296,14 @@ export function FileDropzone({
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#D6D0C4] bg-white shadow-2xl">
+          <div className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] shadow-2xl">
             {/* Modal Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DDD3] bg-[#FCFBF8] px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DDD3] bg-[#FCFBF8] dark:bg-[#161D27] px-5 py-3.5">
               <div className="min-w-0 space-y-0.5">
                 <h3 className="truncate text-sm font-extrabold text-[#1A1816]" dir="auto">
                   مقایسه بصری نسخه منبع و نسخه ثبت‌شده — {selectedIngestedFile.fileName}
                 </h3>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                   <span className="font-bold text-[#14532D]">
                     +{toPersianDigits(diffResult.addedCount)} خط افزوده
                   </span>
@@ -1337,7 +1337,7 @@ export function FileDropzone({
                   type="button"
                   onClick={() => setModalOpen(false)}
                   aria-label="بستن پنجره مقایسه"
-                  className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D0C4] bg-white text-[#44403C] hover:bg-[#EFECE4] cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#44403C] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1345,7 +1345,7 @@ export function FileDropzone({
             </div>
 
             {/* Dual-Column Sticky Labels */}
-            <div className="grid grid-cols-1 border-b border-[#E2DDD3] bg-[#F5F3EE] text-xs font-bold text-[#1E3A5F] md:grid-cols-2">
+            <div className="grid grid-cols-1 border-b border-[#E2DDD3] bg-[#F5F3EE] dark:bg-[#1C2532] text-xs font-bold text-[#1E3A5F] md:grid-cols-2">
               <div className="border-b border-[#E2DDD3] px-4 py-2 md:border-b-0 md:border-l">
                 {diffLeftLabel}
               </div>
@@ -1355,7 +1355,7 @@ export function FileDropzone({
             </div>
 
             {/* Aligned Side-by-Side Rows */}
-            <div className="flex-1 overflow-y-auto divide-y divide-[#EFECE4] text-xs">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#EFECE4] dark:divide-[#263142] text-xs">
               {visibleSideBySideRows.length === 0 ? (
                 <div className="p-8 text-center font-semibold text-[#14532D]">
                   هیچ تفاوتی میان نسخه منبع و نسخه ثبت‌شده در سیستم وجود ندارد.
@@ -1367,10 +1367,10 @@ export function FileDropzone({
                     <div
                       className={`flex items-start gap-2.5 px-3 py-1.5 md:border-l md:border-[#EFECE4] ${
                         row.leftKind === 'removed'
-                          ? 'bg-[#FDF2F0] text-[#9A3412]'
+                          ? 'bg-[#FDF2F0] dark:bg-[#161D27] text-[#9A3412]'
                           : row.leftKind === 'empty'
-                          ? 'bg-[#F8F6F1] text-[#A8A29E]'
-                          : 'bg-white text-[#292524]'
+                          ? 'bg-[#F8F6F1] dark:bg-[#161D27] text-[#A8A29E]'
+                          : 'bg-white dark:bg-[#161D27] text-[#292524]'
                       }`}
                     >
                       <span className="w-7 shrink-0 select-none text-left text-[10.5px] opacity-60 tabular-nums">
@@ -1388,10 +1388,10 @@ export function FileDropzone({
                     <div
                       className={`flex items-start gap-2.5 px-3 py-1.5 ${
                         row.rightKind === 'added'
-                          ? 'bg-[#EEF8F2] text-[#124E32]'
+                          ? 'bg-[#EEF8F2] dark:bg-[#1C2532] text-[#124E32]'
                           : row.rightKind === 'empty'
-                          ? 'bg-[#F8F6F1] text-[#A8A29E]'
-                          : 'bg-white text-[#292524]'
+                          ? 'bg-[#F8F6F1] dark:bg-[#161D27] text-[#A8A29E]'
+                          : 'bg-white dark:bg-[#161D27] text-[#292524]'
                       }`}
                     >
                       <span className="w-7 shrink-0 select-none text-left text-[10.5px] opacity-60 tabular-nums">

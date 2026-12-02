@@ -85,22 +85,22 @@ const QuarantineCard: React.FC<{
   };
 
   return (
-    <div className="rounded-lg border border-[#E5C6BD] bg-[#FFFBF9] p-4 space-y-3">
+    <div className="rounded-lg border border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFFBF9] dark:bg-[#161D27] p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F2DCD6] pb-2.5">
         <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A3412]">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A3412] dark:text-[#FCA5A5]">
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span className="truncate">
               {item.chapterTitle} — {item.sectionTitle}
             </span>
           </div>
-          <div className="text-[11px] text-[#78716C] tabular-nums">
+          <div className="text-[11px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
             تلاش‌های ترمیم جراحی: {toPersianDigits(item.attempts)} از {toPersianDigits(item.maxAttempts)} ·{' '}
             {toPersianDigits(item.sourceChunkIds.length)} قطعه منبع مرتبط
           </div>
         </div>
         {item.resolved ? (
-          <span className="text-[11px] font-bold text-[#14532D] inline-flex items-center gap-1">
+          <span className="text-[11px] font-bold text-[#14532D] dark:text-[#6EE7B7] inline-flex items-center gap-1">
             <CheckCircle2 className="h-3.5 w-3.5" />
             تعیین‌تکلیف شد
           </span>
@@ -109,7 +109,7 @@ const QuarantineCard: React.FC<{
             type="button"
             disabled={retrying || resolving || running}
             onClick={() => void onRetryFlagship(item.sectionId)}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             {retrying ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -124,9 +124,9 @@ const QuarantineCard: React.FC<{
       {/* Layer 1 & Layer 2 Audit Errors */}
       <div className="space-y-1.5 text-[11.5px]">
         {item.layer1Issues.length > 0 && (
-          <div className="rounded-md bg-white border border-[#EFE3DF] p-2.5 space-y-1">
-            <div className="font-bold text-[#9A3412]">یافته‌های گارد قطعی لایه ۱ (۰ توکن):</div>
-            <ul className="list-disc pr-4 space-y-0.5 text-[#57534E]">
+          <div className="rounded-md bg-white dark:bg-[#161D27] border border-[#EFE3DF] p-2.5 space-y-1">
+            <div className="font-bold text-[#9A3412] dark:text-[#FCA5A5]">یافته‌های گارد قطعی لایه ۱ (۰ توکن):</div>
+            <ul className="list-disc pr-4 space-y-0.5 text-[#57534E] dark:text-[#A8B3C5]">
               {item.layer1Issues.slice(0, 6).map((iss) => (
                 <li key={iss.id}>{iss.messageFa}</li>
               ))}
@@ -134,9 +134,9 @@ const QuarantineCard: React.FC<{
           </div>
         )}
         {item.layer2Issues.length > 0 && (
-          <div className="rounded-md bg-white border border-[#EFE3DF] p-2.5 space-y-1">
+          <div className="rounded-md bg-white dark:bg-[#161D27] border border-[#EFE3DF] p-2.5 space-y-1">
             <div className="font-bold text-[#7C4706]">یافته‌های ممیز معنایی لایه ۲:</div>
-            <ul className="list-disc pr-4 space-y-0.5 text-[#57534E]">
+            <ul className="list-disc pr-4 space-y-0.5 text-[#57534E] dark:text-[#A8B3C5]">
               {item.layer2Issues.slice(0, 6).map((iss) => (
                 <li key={iss.id}>{iss.messageFa}</li>
               ))}
@@ -148,17 +148,17 @@ const QuarantineCard: React.FC<{
       {/* Bug #11 Fix: Structured AST Block Editor */}
       {!item.resolved && (
         <div className="space-y-3">
-          <div className="text-[11px] font-bold text-[#44403C]">
+          <div className="text-[11px] font-bold text-[#44403C] dark:text-[#B8C4D6]">
             ویرایشگر ساختاریافته بلوک‌های Semantic IR پیش از تأیید دستی:
           </div>
           {blocks.map((blk, idx) => (
             <div
               key={blk.id}
-              className="rounded-lg border border-[#E2DDD3] bg-white p-3 space-y-2"
+              className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3 space-y-2"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#78716C] border-b border-[#F2EFE8] pb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#78716C] dark:text-[#8E9BB0] border-b border-[#F2EFE8] pb-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#1E3A5F]">
+                  <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {BLOCK_KIND_LABELS[blk.kind] || blk.kind}
                   </span>
                   <span className="font-mono text-[10px]" dir="ltr">
@@ -174,7 +174,7 @@ const QuarantineCard: React.FC<{
                       type="button"
                       onClick={() => removeBlock(idx)}
                       title="حذف این بلوک"
-                      className="inline-flex items-center gap-0.5 text-[#9A3412] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[#9A3412] dark:text-[#FCA5A5] hover:underline cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>حذف</span>
@@ -195,7 +195,7 @@ const QuarantineCard: React.FC<{
                   }
                   placeholder="عنوان بلوک / تیتر..."
                   dir="rtl"
-                  className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-bold text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                  className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
                 />
               )}
 
@@ -215,7 +215,7 @@ const QuarantineCard: React.FC<{
                   }
                   rows={3}
                   dir="rtl"
-                  className="w-full rounded-md border border-[#D6D0C4] bg-white px-3 py-2 text-xs leading-6 text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+                  className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs leading-6 text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
                 />
               )}
 
@@ -223,7 +223,7 @@ const QuarantineCard: React.FC<{
                 <div className="space-y-1.5">
                   {(blk.items || []).map((stepText, sIdx) => (
                     <div key={sIdx} className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-[#78716C] tabular-nums w-5 text-center shrink-0">
+                      <span className="text-[11px] font-bold text-[#78716C] dark:text-[#8E9BB0] tabular-nums w-5 text-center shrink-0">
                         {toPersianDigits(sIdx + 1)}.
                       </span>
                       <input
@@ -237,7 +237,7 @@ const QuarantineCard: React.FC<{
                           })
                         }
                         dir="rtl"
-                        className="flex-1 rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                        className="flex-1 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -248,7 +248,7 @@ const QuarantineCard: React.FC<{
                           }))
                         }
                         aria-label="حذف گام"
-                        className="p-1 text-[#9A3412] hover:bg-[#FFF5F2] rounded cursor-pointer"
+                        className="p-1 text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FFF5F2] dark:hover:bg-[#232E3E] rounded cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -262,7 +262,7 @@ const QuarantineCard: React.FC<{
                         items: [...(prev.items || []), ''],
                       }))
                     }
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
                     <span>افزودن مورد به فهرست</span>
@@ -286,7 +286,7 @@ const QuarantineCard: React.FC<{
                           })
                         }
                         placeholder={`ستون ${hIdx + 1}`}
-                        className="min-w-[110px] flex-1 rounded border border-[#CBD5E1] bg-[#EEF3F8] px-2 py-1 text-[11px] font-bold text-[#1E3A5F]"
+                        className="min-w-[110px] flex-1 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#EEF3F8] dark:bg-[#172436] px-2 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]"
                       />
                     ))}
                   </div>
@@ -308,7 +308,7 @@ const QuarantineCard: React.FC<{
                                 return { ...prev, rows: nextRows };
                               })
                             }
-                            className="min-w-[110px] flex-1 rounded border border-[#D6D0C4] bg-white px-2 py-1 text-[11px] text-[#1A1816]"
+                            className="min-w-[110px] flex-1 rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2 py-1 text-[11px] text-[#1A1816] dark:text-[#E8ECF2]"
                           />
                         ))}
                         <button
@@ -320,7 +320,7 @@ const QuarantineCard: React.FC<{
                             }))
                           }
                           aria-label="حذف ردیف جدول"
-                          className="p-1 text-[#9A3412] hover:bg-[#FFF5F2] rounded cursor-pointer shrink-0"
+                          className="p-1 text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FFF5F2] dark:hover:bg-[#232E3E] rounded cursor-pointer shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -338,7 +338,7 @@ const QuarantineCard: React.FC<{
                         };
                       })
                     }
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
                     <span>افزودن ردیف به جدول</span>
@@ -349,7 +349,7 @@ const QuarantineCard: React.FC<{
               {blk.kind === 'formula' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#78716C]">عبارت LaTeX / فرمول:</span>
+                    <span className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">عبارت LaTeX / فرمول:</span>
                     <input
                       type="text"
                       dir="ltr"
@@ -357,11 +357,11 @@ const QuarantineCard: React.FC<{
                       onChange={(e) =>
                         updateBlock(idx, (prev) => ({ ...prev, latex: e.target.value }))
                       }
-                      className="w-full rounded-md border border-[#D6D0C4] bg-[#FAF9F6] px-2.5 py-1.5 font-mono text-xs text-[#1A1816]"
+                      className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 font-mono text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#78716C]">توضیح فارسی خوانا:</span>
+                    <span className="text-[10px] text-[#78716C] dark:text-[#8E9BB0]">توضیح فارسی خوانا:</span>
                     <input
                       type="text"
                       dir="rtl"
@@ -369,7 +369,7 @@ const QuarantineCard: React.FC<{
                       onChange={(e) =>
                         updateBlock(idx, (prev) => ({ ...prev, readable: e.target.value }))
                       }
-                      className="w-full rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-xs text-[#1A1816]"
+                      className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                 </div>
@@ -384,7 +384,7 @@ const QuarantineCard: React.FC<{
                       updateBlock(idx, (prev) => ({ ...prev, gapReason: e.target.value }))
                     }
                     placeholder="دلیل نقص منبع..."
-                    className="w-full rounded-md border border-[#D6D0C4] bg-[#FFFBEB] px-2.5 py-1.5 text-xs text-[#78350F]"
+                    className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FFFBEB] dark:bg-[#2A2010] px-2.5 py-1.5 text-xs text-[#78350F] dark:text-[#FCD34D]"
                   />
                   <input
                     type="text"
@@ -393,7 +393,7 @@ const QuarantineCard: React.FC<{
                       updateBlock(idx, (prev) => ({ ...prev, missingInfo: e.target.value }))
                     }
                     placeholder="اطلاعات ناموجود یا نیازمند تکمیل..."
-                    className="w-full rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-xs text-[#1A1816]"
+                    className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                   />
                 </div>
               )}
@@ -407,7 +407,7 @@ const QuarantineCard: React.FC<{
                       updateBlock(idx, (prev) => ({ ...prev, conflictTopic: e.target.value }))
                     }
                     placeholder="موضوع تناقض بین منابع..."
-                    className="w-full rounded-md border border-[#D6D0C4] bg-[#FFF5F2] px-2.5 py-1.5 text-xs font-bold text-[#9A3412]"
+                    className="w-full rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FFF5F2] dark:bg-[#161D27] px-2.5 py-1.5 text-xs font-bold text-[#9A3412] dark:text-[#FCA5A5]"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     <input
@@ -417,7 +417,7 @@ const QuarantineCard: React.FC<{
                         updateBlock(idx, (prev) => ({ ...prev, conflictSourceA: e.target.value }))
                       }
                       placeholder="روایت فایل اول..."
-                      className="rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-xs text-[#1A1816]"
+                      className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                     <input
                       type="text"
@@ -426,7 +426,7 @@ const QuarantineCard: React.FC<{
                         updateBlock(idx, (prev) => ({ ...prev, conflictSourceB: e.target.value }))
                       }
                       placeholder="روایت فایل دوم..."
-                      className="rounded-md border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-xs text-[#1A1816]"
+                      className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                 </div>
@@ -440,7 +440,7 @@ const QuarantineCard: React.FC<{
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="یادداشت کوتاه تأیید (اختیاری)..."
-              className="flex-1 rounded-md border border-[#D6D0C4] bg-white px-3 py-2 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+              className="flex-1 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
             />
             <button
               type="button"
@@ -451,7 +451,7 @@ const QuarantineCard: React.FC<{
                   resolutionNote: note || 'تأیید و اصلاح دستی از صف قرنطینه',
                 })
               }
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#14532D] dark:bg-[#1D6B40] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               {resolving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -538,19 +538,19 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
     <section
       data-testid="harness-control-panel"
       aria-label="موتور هارنس تولید و ممیزی کتاب"
-      className="rounded-xl border border-[#D8D1C4] bg-white overflow-hidden"
+      className="rounded-xl border border-[#D8D1C4] bg-white dark:bg-[#161D27] overflow-hidden"
     >
       {/* Top Bar */}
-      <div className="border-b border-[#EFECE4] bg-[#FCFBF8] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-[#EFECE4] dark:border-[#222D3D] bg-[#FCFBF8] dark:bg-[#131922] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-extrabold text-[#1A1816]">
-            <Cpu className="h-4 w-4 text-[#1E3A5F] shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
+            <Cpu className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5] shrink-0" />
             <span>موتور هارنس مرحله‌محور و ممیزی دولایه (بدون افت و بدون توهم)</span>
             <span
               className={`rounded border px-2 py-0.5 text-[10.5px] font-bold ${
                 effectiveDomain === 'ecu_winols'
-                  ? 'border-[#D4E5D9] bg-[#F4FAF6] text-[#14532D]'
-                  : 'border-[#DCE5F0] bg-[#EEF3F8] text-[#1E3A5F]'
+                  ? 'border-[#D4E5D9] bg-[#F4FAF6] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7]'
+                  : 'border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
               }`}
             >
               {effectiveDomain === 'ecu_winols'
@@ -558,9 +558,9 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 : 'حالت عمومی فنی فارسی'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
             <span className="inline-flex items-center gap-1">
-              <Database className="h-3 w-3 text-[#14532D]" />
+              <Database className="h-3 w-3 text-[#14532D] dark:text-[#6EE7B7]" />
               ذخیره ترکیبی Cloud SQL + IndexedDB
             </span>
             <span aria-hidden="true">·</span>
@@ -575,7 +575,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             <button
               type="button"
               onClick={onOpenProviderSettings}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#44403C] hover:bg-[#F5F3EE] cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-[11px] font-semibold text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E] cursor-pointer whitespace-nowrap"
             >
               تنظیم مدل‌ها / درگاه ایرانی / ۳لایه
             </button>
@@ -592,7 +592,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
               })
             }
             data-testid="harness-init-blueprint-btn"
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E3A5F]/30 bg-[#EEF3F8] px-3 py-1.5 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#E1EBF5] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E1EBF5] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             {initializing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -610,14 +610,14 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
 
       {/* Sub-Tabs when initialized */}
       {harnessState && (
-        <div className="border-b border-[#EFECE4] bg-white px-4 flex flex-wrap items-center gap-1">
+        <div className="border-b border-[#EFECE4] dark:border-[#222D3D] bg-white dark:bg-[#161D27] px-4 flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('gate_and_run')}
             className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'gate_and_run'
-                ? 'border-[#1E3A5F] text-[#1E3A5F]'
-                : 'border-transparent text-[#57534E] hover:text-[#1A1816]'
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-transparent text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
             }`}
           >
             دروازه ۱ (تأیید نقشه راه) و اجرا
@@ -628,10 +628,10 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             data-testid="harness-quarantine-tab"
             className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
               activeTab === 'quarantine'
-                ? 'border-[#9A3412] text-[#9A3412]'
+                ? 'border-[#9A3412] text-[#9A3412] dark:text-[#FCA5A5]'
                 : unresolvedQuarantines.length > 0
-                  ? 'border-transparent text-[#9A3412] hover:text-[#7C2D12]'
-                  : 'border-transparent text-[#57534E] hover:text-[#1A1816]'
+                  ? 'border-transparent text-[#9A3412] dark:text-[#FCA5A5] hover:text-[#7C2D12]'
+                  : 'border-transparent text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
             }`}
           >
             <span>دروازه ۲: صف قرنطینه</span>
@@ -644,8 +644,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             onClick={() => setActiveTab('glossary')}
             className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'glossary'
-                ? 'border-[#14532D] text-[#14532D]'
-                : 'border-transparent text-[#57534E] hover:text-[#1A1816]'
+                ? 'border-[#14532D] dark:border-[#2D7A52] text-[#14532D] dark:text-[#6EE7B7]'
+                : 'border-transparent text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
             }`}
           >
             واژه‌نامه زنده ({toPersianDigits(harnessState.glossary.entries.length)})
@@ -656,7 +656,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
       {/* Body */}
       <div className="p-4 space-y-4">
         {error && (
-          <div className="rounded-lg border border-[#E5C6BD] bg-[#FFF5F2] px-3.5 py-2.5 text-xs text-[#9A3412] flex items-center justify-between gap-2">
+          <div className="rounded-lg border border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFF5F2] dark:bg-[#161D27] px-3.5 py-2.5 text-xs text-[#9A3412] dark:text-[#FCA5A5] flex items-center justify-between gap-2">
             <span>{error}</span>
             <button
               type="button"
@@ -669,14 +669,14 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
         )}
 
         {lastStepMessage && !error && (
-          <div className="rounded-lg border border-[#D4E5D9] bg-[#F4FAF6] px-3.5 py-2 text-xs text-[#14532D]">
+          <div className="rounded-lg border border-[#D4E5D9] bg-[#F4FAF6] dark:bg-[#112A1E] px-3.5 py-2 text-xs text-[#14532D] dark:text-[#6EE7B7]">
             {lastStepMessage}
           </div>
         )}
 
         {/* Dual-Mode Validation Domain Quick Switcher when Blueprint isn't frozen yet */}
         {onChangeValidationDomain && (!harnessState || !harnessState.blueprint.approved) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAE5DA] bg-[#FCFBF8] px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAE5DA] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] px-3 py-2 text-xs">
             <span className="font-bold text-[#44403C]">
               حوزه اعتبارسنجی و ممیزی هارنس:
             </span>
@@ -688,7 +688,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                   effectiveDomain === 'ecu_winols'
                     ? 'border-[#14532D] bg-[#14532D] text-white'
-                    : 'border-[#D6D0C4] bg-white text-[#44403C] hover:bg-[#F5F3EE]'
+                    : 'border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#44403C] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E]'
                 }`}
               >
                 تخصصی ECU / WinOLS
@@ -700,7 +700,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                   effectiveDomain === 'general_persian_technical'
                     ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                    : 'border-[#D6D0C4] bg-white text-[#44403C] hover:bg-[#F5F3EE]'
+                    : 'border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#44403C] hover:bg-[#F5F3EE] dark:hover:bg-[#232E3E]'
                 }`}
               >
                 متون فنی و آموزشی عمومی فارسی
@@ -710,8 +710,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
         )}
 
         {!harnessState ? (
-          <div className="rounded-lg border border-dashed border-[#D6D0C4] bg-[#FCFBF8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1 text-xs text-[#57534E] leading-6">
+          <div className="rounded-lg border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6">
               <div className="font-extrabold text-[#1A1816]">
                 آماده ساخت نقشه راه (MasterBlueprint) و برآورد شفاف هزینه پیش از اولین فراخوانی مدل
               </div>
@@ -728,7 +728,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                   validationDomain: effectiveDomain,
                 })
               }
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-60 cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer shrink-0 whitespace-nowrap"
             >
               {initializing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -742,8 +742,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
           <div className="space-y-4">
             {/* Gate 2 Warning Banner if unresolved quarantined sections exist */}
             {unresolvedQuarantines.length > 0 && (
-              <div className="rounded-lg border border-[#E5C6BD] bg-[#FFF5F2] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-[#9A3412] font-bold">
+              <div className="rounded-lg border border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFF5F2] dark:bg-[#161D27] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-[#9A3412] dark:text-[#FCA5A5] font-bold">
                   <ShieldAlert className="h-4 w-4 shrink-0" />
                   <span>
                     دروازه ۲ (بازبینی قرنطینه): {toPersianDigits(unresolvedQuarantines.length)} زیربخش نیازمند تأیید یا بازنویسی پرچمدار است.
@@ -752,7 +752,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('quarantine')}
-                  className="rounded-md bg-[#9A3412] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#7C2D12] cursor-pointer"
+                  className="rounded-md bg-[#9A3412] dark:bg-[#B44118] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#7C2D12] cursor-pointer"
                 >
                   مشاهده و ویرایش صف قرنطینه
                 </button>
@@ -760,7 +760,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             )}
 
             {/* Blueprint + Cost + Routing KPI Strip */}
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-[#EFECE4] pb-3.5 text-xs tabular-nums">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-[#EFECE4] dark:border-[#222D3D] pb-3.5 text-xs tabular-nums">
               <div className="space-y-0.5">
                 <dt className="text-[11px] text-[#78716C]">زیربخش‌ها و قطعات منبع</dt>
                 <dd className="font-extrabold text-[#1A1816]">
@@ -773,7 +773,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 <dd className="font-extrabold text-[#1E3A5F]">
                   ${harnessState.blueprint.estimatedTotalCostUsd.toFixed(4)}
                   {harnessState.blueprint.estimatedSavingsPercent > 0 && (
-                    <span className="text-[10.5px] font-semibold text-[#14532D] mr-1">
+                    <span className="text-[10.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7] mr-1">
                       (-{toPersianDigits(harnessState.blueprint.estimatedSavingsPercent)}٪ کش)
                     </span>
                   )}
@@ -804,13 +804,13 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                   ) : (
                     <>
                       {toPersianDigits(cacheHitPercent)}٪
-                      <span className="text-[10.5px] font-normal text-[#78716C] mr-1">
+                      <span className="text-[10.5px] font-normal text-[#78716C] dark:text-[#8E9BB0] mr-1">
                         ({toPersianDigits(harnessState.telemetry.cachedInputTokens.toLocaleString('en-US'))} توکن)
                       </span>
                     </>
                   )}
                   {(avgStepLatencyMs !== null || etaSeconds !== null) && (
-                    <span className="flex items-center gap-1 text-[10px] font-normal text-[#1E3A5F] mt-0.5">
+                    <span className="flex items-center gap-1 text-[10px] font-normal text-[#1E3A5F] dark:text-[#7EB3F5] mt-0.5">
                       <Clock className="h-3 w-3 shrink-0" />
                       <span>
                         گام: {avgStepLatencyMs ? `${toPersianDigits((avgStepLatencyMs / 1000).toFixed(1))}ث` : '—'} · باقیمانده: {formatEtaFa(etaSeconds)}
@@ -827,8 +827,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 data-testid="harness-blueprint-audit"
                 className={`rounded-lg border px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 tabular-nums ${
                   harnessState.blueprint.blueprintAudit.passed
-                    ? 'border-[#D4E5D9] bg-[#F7FBF8] text-[#14532D]'
-                    : 'border-[#E5C6BD] bg-[#FFF8F6] text-[#9A3412]'
+                    ? 'border-[#D4E5D9] bg-[#F7FBF8] dark:bg-[#161D27] text-[#14532D]'
+                    : 'border-[#E5C6BD] bg-[#FFF8F6] dark:bg-[#161D27] text-[#9A3412]'
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -860,7 +860,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             {harnessState.telemetry.prefixCacheWarningFa && (
               <div
                 data-testid="harness-prefix-cache-warning"
-                className="rounded-lg border border-[#E6D6B8] bg-[#FFFBF2] px-3 py-2 text-[11px] text-[#8C6226] leading-5"
+                className="rounded-lg border border-[#E6D6B8] bg-[#FFFBF2] dark:bg-[#161D27] px-3 py-2 text-[11px] text-[#8C6226] dark:text-[#FBBF24] leading-5"
               >
                 <strong className="font-extrabold">یادداشت آستانه/TTL کش پیشوند: </strong>
                 {harnessState.telemetry.prefixCacheWarningFa}
@@ -870,7 +870,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             {(harnessState.telemetry.modelMismatchWarnings?.length || 0) > 0 && (
               <div
                 data-testid="harness-model-mismatch-warning"
-                className="rounded-lg border border-[#E5C6BD] bg-[#FFF8F6] px-3 py-2 text-[11px] text-[#9A3412] leading-5 space-y-0.5"
+                className="rounded-lg border border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFF8F6] dark:bg-[#161D27] px-3 py-2 text-[11px] text-[#9A3412] leading-5 space-y-0.5"
               >
                 <div className="font-extrabold">هشدار مغایرت مدل برگشتی از درگاه (model_mismatch):</div>
                 {harnessState.telemetry.modelMismatchWarnings!.slice(-2).map((w, idx) => (
@@ -880,7 +880,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
             )}
 
             {/* Active 3-Tier Models & Budget Cap Control */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-lg bg-[#FCFBF8] border border-[#EAE5DA] p-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-lg bg-[#FCFBF8] dark:bg-[#131922] border border-[#EAE5DA] p-3">
               <div className="space-y-1 text-[11px] text-[#57534E]">
                 <div className="font-bold text-[#1A1816]">توزیع ۳لایه مدل‌های فعال هارنس:</div>
                 <div
@@ -914,7 +914,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                     value={budgetCapInput}
                     onChange={(e) => setBudgetCapInput(e.target.value)}
                     disabled={running}
-                    className="w-20 rounded-md border border-[#D6D0C4] bg-white px-2 py-1 text-xs font-mono text-center text-[#1A1816]"
+                    className="w-20 rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2 py-1 text-xs font-mono text-center text-[#1A1816]"
                   />
                 </label>
 
@@ -948,7 +948,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                           onClick={() => void startRun()}
                           disabled={stats?.pendingSections === 0 && stats?.draftedSections === 0}
                           data-testid="harness-run-all-btn"
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                         >
                           <Play className="h-3.5 w-3.5" />
                           <span>اجرای پیوسته هارنس</span>
@@ -958,7 +958,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                           onClick={() => void runSingleStep()}
                           disabled={stats?.pendingSections === 0 && stats?.draftedSections === 0}
                           data-testid="harness-single-step-btn"
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-white px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                         >
                           <StepForward className="h-3.5 w-3.5" />
                           <span>اجرای ۱ زیربخش</span>
@@ -979,7 +979,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                       type="button"
                       disabled={syncingBook || running}
                       onClick={() => void syncBookFromHarness()}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#14532D] bg-[#F4FAF6] px-3 py-1.5 text-xs font-bold text-[#14532D] hover:bg-[#E7F5EC] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#14532D] bg-[#F4FAF6] dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#14532D] hover:bg-[#E7F5EC] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       {syncingBook ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -995,7 +995,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
 
             {/* Budget Circuit Breaker Override Alert */}
             {harnessState.telemetry.pausedByBudgetCap && (
-              <div className="rounded-lg border border-[#DFC690] bg-[#FFFDF6] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="rounded-lg border border-[#DFC690] bg-[#FFFDF6] dark:bg-[#161D27] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2 text-xs text-[#744005]">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#92580E]" />
                   <div>
@@ -1044,7 +1044,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="h-2 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-[#EFECE4] dark:bg-[#1F2937] overflow-hidden">
                   <div
                     className="h-full bg-[#1E3A5F] transition-all duration-300"
                     style={{ width: `${progressPct}%` }}
@@ -1052,7 +1052,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 </div>
 
                 {/* Compact Subsection Ledger Preview */}
-                <div className="max-h-44 overflow-y-auto rounded-lg border border-[#EFECE4] divide-y divide-[#F4F1EA]">
+                <div className="max-h-44 overflow-y-auto rounded-lg border border-[#EFECE4] dark:border-[#222D3D] divide-y divide-[#F4F1EA]">
                   {harnessState.blueprint.sections.map((sec, idx) => {
                     const cov = harnessState.coverageLedger.bySectionId[sec.sectionId];
                     const status = cov?.status || 'pending';
@@ -1080,10 +1080,10 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                     return (
                       <div
                         key={sec.sectionId}
-                        className="px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] bg-white hover:bg-[#FCFBF8]"
+                        className="px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] bg-white dark:bg-[#161D27] hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]"
                       >
                         <div className="min-w-0 flex items-center gap-2">
-                          <span className="text-[10.5px] font-bold text-[#78716C] tabular-nums shrink-0">
+                          <span className="text-[10.5px] font-bold text-[#78716C] dark:text-[#8E9BB0] tabular-nums shrink-0">
                             {toPersianDigits(idx + 1)}.
                           </span>
                           <span className="font-semibold text-[#1A1816] truncate">
@@ -1107,8 +1107,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
         ) : activeTab === 'quarantine' ? (
           <div className="space-y-3">
             {harnessState.quarantineQueue.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#D6D0C4] bg-[#FCFBF8] p-6 text-center space-y-1">
-                <BookCheck className="h-5 w-5 text-[#14532D] mx-auto" />
+              <div className="rounded-lg border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922] p-6 text-center space-y-1">
+                <BookCheck className="h-5 w-5 text-[#14532D] dark:text-[#6EE7B7] mx-auto" />
                 <div className="text-xs font-bold text-[#1A1816]">صف قرنطینه خالی است</div>
                 <p className="text-[11px] text-[#57534E]">
                   هر زیربخشی که پس از ۲ بار ترمیم جراحی همچنان خطای لایه ۱ یا لایه ۲ داشته باشد، اینجا برای ویرایش ساختاریافته یا بازنویسی با مدل پرچمدار ثبت می‌شود.
@@ -1139,7 +1139,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
               </span>
             </div>
             {harnessState.glossary.entries.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#D6D0C4] bg-[#FCFBF8] p-4 text-center text-xs text-[#78716C]">
+              <div className="rounded-lg border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922] p-4 text-center text-xs text-[#78716C]">
                 هنوز اصطلاح تخصصی یا کلیدواژه‌ای در متن منابع ثبت نشده است.
               </div>
             ) : (
@@ -1147,17 +1147,17 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 {harnessState.glossary.entries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs bg-white"
+                    className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs bg-white dark:bg-[#161D27]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono font-extrabold text-[#1E3A5F]" dir="ltr">
                         {entry.canonicalTerm}
                       </span>
-                      <span className="text-[11px] text-[#57534E] truncate">
+                      <span className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] truncate">
                         {entry.definitionFa || entry.faEquivalents.join('، ')}
                       </span>
                     </div>
-                    <span className="text-[10.5px] font-semibold text-[#78716C] uppercase">
+                    <span className="text-[10.5px] font-semibold text-[#78716C] dark:text-[#8E9BB0] uppercase">
                       {entry.category}
                     </span>
                   </div>

@@ -22,7 +22,9 @@ export type PhysicalGuardIssueKind =
   | 'dyno_power_torque_decoupling'
   | 'non_monotonic_zigzag_axis'
   | 'axis_plateau_clamp_notice'
-  | 'invalid_asam_rat_func_coeffs';
+  | 'invalid_asam_rat_func_coeffs'
+  | 'wot_lean_afr_risk'
+  | 'lspi_spark_retard_misconception';
 
 export interface AutomotivePhysicalGuardIssue {
   id: string;
@@ -316,9 +318,9 @@ export function evaluateAutomotivePhysicalGuards(rawText: string): AutomotivePhy
     .replace(/٫/g, '.');
   const issues: AutomotivePhysicalGuardIssue[] = [];
 
-  // Split by sentences or table rows for local co-occurrence checks
+  // Split by sentences or table rows for local co-occurrence checks (never split on decimal points like 14.5 or ME7.4.4)
   const clauses = ascii
-    .split(/(?:\r?\n|[.!؟؛])+/)
+    .split(/(?:\r?\n|[!؟؛]|(?<!\d)\.(?!\d))+/)
     .map((s) => s.trim())
     .filter((s) => s.length >= 6);
 
@@ -499,6 +501,91 @@ export function evaluateAutomotivePhysicalGuards(rawText: string): AutomotivePhy
             quarantineToStaging: true,
           });
         }
+      }
+    }
+
+    // 5. WOT Lean AFR Recommendation Guard (NA > 13.0 or Turbo > 12.2)
+    // Flags affirmative tuning recommendations of dangerously lean WOT AFR while exempting
+    // cautionary warnings ("نباید از ۱۳.۰ فقیرتر شود") and stock Euro 5/6 diagnostic descriptions.
+    const mentionsWot =
+      /\b(?:wot|wide\s+open\s+throttle|full\s*load)\b|بار\s*کامل|تخته[\s\u200c]*گاز|تخت[\s\u200c]*گاز/i.test(
+        clause
+      );
+    if (mentionsWot) {
+      const isNegativeOrWarningContext =
+        /(?:نباید|ممنوع|هرگز|خطر|ذوب|فاجعه|کپ|فابریک|استوک|یورو\s*[۴۵۶456]|کارخانه|never|do\s+not|avoid|melt|stock|factory)/i.test(
+          clause
+        );
+      const isRecommendationContext =
+        /(?:تنظیم|کالیبره|پیشنهاد|بهینه|ایمن|هدف|بگذارید|قرار\s*دهید|توصیه|مناسب|ست\s*کنید|ریمپ|target|recommend|set\s+(?:to|at)|tune\s+to|optimal|safe)/i.test(
+          clause
+        );
+      if (isRecommendationContext && !isNegativeOrWarningContext) {
+        const wotAfrMatches = Array.from(
+          clause.matchAll(/\bAFR\s*(?:را\s*)?(?:روی|به|در|=|:|≈)?\s*(\d{2}(?:\.\d+)?)\b|(\d{2}(?:\.\d+)?)\s*(?::\s*1)?\s*AFR\b/gi)
+        );
+        const isTurboCtx =
+          /\b(?:turbo|turbocharged|ef7[\s-]*tc|tgdi|forced\s+induction|boost)\b|توربو|بوست/i.test(
+            clause
+          );
+        const maxSafeAfr = isTurboCtx ? 12.2 : 13.0;
+        for (const m of wotAfrMatches) {
+          const val = Number(m[1] || m[2]);
+          if (Number.isFinite(val) && val > maxSafeAfr && val <= 18.0) {
+            issues.push({
+              id: `phys-wot-lean-${idx}-${val}`,
+              kind: 'wot_lean_afr_risk',
+              severity: 'quarantine_warning',
+              titleFa: isTurboCtx
+                ? 'هشدار فیزیکی: توصیه AFR بیش‌ازحد فقیر در بار کامل موتور توربو'
+                : 'هشدار فیزیکی: توصیه AFR بیش‌ازحد فقیر در بار کامل موتور تنفس طبیعی',
+              messageFa: isTurboCtx
+                ? `تنظیم AFR برابر ${val} در بار کامل (WOT) موتور توربوشارژ بالاتر از سقف ایمن ۱۲.۲ است و ریسک ناک شدید، افزایش بحرانی EGT و ذوب پره‌های توربین/پیستون دارد.`
+                : `تنظیم AFR برابر ${val} در بار کامل (WOT) موتور تنفس طبیعی فقیرتر از مرز ایمن ۱۳.۰ است و موجب افت سرعت شعله، داغ شدن سوپاپ دود و ریسک ناک می‌شود.`,
+              detectedValue: `WOT AFR ${val} (${isTurboCtx ? 'Turbo' : 'NA'})`,
+              expectedReferenceFa: isTurboCtx
+                ? 'موتور توربو در WOT: AFR ایمن ۱۱.۲ تا ۱۲.۰ (حداکثر ۱۲.۲)'
+                : 'موتور تنفس طبیعی در WOT: AFR ایمن ۱۲.۰ تا ۱۲.۸ (حداکثر ۱۳.۰)',
+              quarantineToStaging: true,
+            });
+            break;
+          }
+        }
+      }
+    }
+
+    // 6. LSPI Spark-Retard Misconception Guard
+    // Flags claims that LSPI / Low-Speed Pre-Ignition can be controlled or prevented by retarding spark timing.
+    const mentionsLspi =
+      /\b(?:lspi|low[\s-]*speed\s+pre[\s-]*ignition|super[\s-]*knock)\b|پیش[\s\u200c]*احتراق\s*(?:دور\s*پایین|در\s*دور\s*پایین)?/i.test(
+        clause
+      );
+    const mentionsSparkRetard =
+      /(?:ریتارد(?:\s*کردن)?\s*(?:جرقه|زاویه\s*جرقه|آوانس)?|عقب\s*کشیدن\s*(?:جرقه|آوانس)|کم\s*کردن\s*(?:آوانس|جرقه)|retard(?:ing)?\s+(?:spark|ignition|timing))/i.test(
+        clause
+      );
+    if (mentionsLspi && mentionsSparkRetard) {
+      const hasNegation =
+        /(?:نمی[\s\u200c]*توان(?:ید|د|یم)?|نمی[\s\u200c]*شود|بی[\s\u200c]*اثر|فایده[\s\u200c]*ای\s*ندارد|مؤثر\s*نیست|موثر\s*نیست|کمکی\s*نمی[\s\u200c]*کند|هرگز|غیرممکن|اشتباه|cannot|can't|ineffective|does\s+not\s+(?:stop|control|prevent)|never\s+control)/i.test(
+          clause
+        );
+      const hasControlClaim =
+        /(?:مهار|کنترل|رفع|حذف|حل|جلوگیری|برطرف|کاهش|درمان|control|prevent|solve|stop|fix|eliminate|mitigate)/i.test(
+          clause
+        );
+      if (hasControlClaim && !hasNegation) {
+        issues.push({
+          id: `phys-lspi-retard-${idx}`,
+          kind: 'lspi_spark_retard_misconception',
+          severity: 'quarantine_warning',
+          titleFa: 'خطای فیزیکی احتراق: ادعای کنترل LSPI از طریق ریتارد جرقه',
+          messageFa:
+            'پدیده LSPI (پیش‌احتراق دور پایین) پیش از جرقه زدن شمع بر اثر خودسوزی مخلوط روغن و سوخت رخ می‌دهد؛ بنابراین ریتارد کردن زاویه جرقه در مهار آن کاملاً بی‌اثر است و تنها راه کنترل، محدودسازی فشار بوست/گشتاور در دورهای زیر ۲۵۰۰–۳۰۰۰ RPM و مدیریت پاشش سوخت است.',
+          detectedValue: 'LSPI + Spark Retard Control Claim',
+          expectedReferenceFa:
+            'مهار LSPI فقط از طریق محدودسازی بوست/گشتاور در Low-RPM / High-Load و کالیبراسیون زاویه پاشش/سوخت (نه ریتارد جرقه)',
+          quarantineToStaging: true,
+        });
       }
     }
   }

@@ -3,6 +3,7 @@ import {
   BookOpen,
   Cloud,
   CloudUpload,
+  Cpu,
   HardDrive,
   Layers,
   LogOut,
@@ -25,6 +26,7 @@ import {
   WorkspaceConfirmModal,
   type WorkspaceConfirmRequest,
 } from './WorkspaceConfirmModal';
+import { ThemeToggleButton } from '../ThemeToggleButton';
 
 export type CollabTabId =
   | 'contribute'
@@ -46,6 +48,7 @@ interface Props {
   onSwitchToPersonalStudio: () => void;
   onOpenAdvancedAdminModal: () => void;
   onPersonalOutputFlagChange?: (enabled: boolean) => void;
+  onOpenSkillStudioModal?: () => void;
 }
 
 type BootstrapData = Awaited<ReturnType<ApiClient['getCollabBootstrap']>>;
@@ -61,6 +64,7 @@ export const CollaborativeHubShell: React.FC<Props> = ({
   onSwitchToPersonalStudio,
   onOpenAdvancedAdminModal,
   onPersonalOutputFlagChange,
+  onOpenSkillStudioModal,
 }) => {
   const [activeTab, setActiveTab] = useState<CollabTabId>('contribute');
   const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
@@ -179,20 +183,20 @@ export const CollaborativeHubShell: React.FC<Props> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1A1816]" dir="rtl">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1A1816] overflow-x-hidden" dir="rtl">
       {/* Top Workspace Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E2DDD3] bg-[#FCFBF8]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-[#E2DDD3] bg-[#FCFBF8]/95 backdrop-blur-sm overflow-x-clip">
+        <div className="mx-auto flex max-w-[1440px] w-full flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-6">
           {/* Brand Identity */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] text-white font-extrabold text-sm">
+          <div className="flex items-center gap-2.5 min-w-0 max-w-[calc(100%-150px)] sm:max-w-none">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] text-white font-extrabold text-sm">
               خ
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-[#1A1816] sm:text-base">
+              <h1 className="truncate text-xs sm:text-base font-extrabold text-[#1A1816]">
                 پلتفرم مشارکتی دیتابیس و کتاب‌های مرجع تخصصی خودرو
               </h1>
-              <p className="text-[11px] text-[#6B645B] tabular-nums">
+              <p className="truncate text-[10px] sm:text-[11px] text-[#6B645B] tabular-nums">
                 {bootstrap
                   ? `${bootstrap.stats.volumesCount} جلد مرجع · ${bootstrap.stats.acceptedContributionsCount} مشارکت پذیرفته‌شده · ${bootstrap.stats.winolsAssetsCount} فایل WinOLS`
                   : 'تکمیل تیمی دانش فنی، WinOLS 2.24 و مراجع خودرو'}
@@ -220,6 +224,7 @@ export const CollaborativeHubShell: React.FC<Props> = ({
 
           {/* Right Action Controls */}
           <div className="order-2 flex items-center gap-2 sm:order-3">
+            <ThemeToggleButton variant="compact" />
             <button
               type="button"
               onClick={() => void onConnectWorkspace()}
@@ -232,6 +237,19 @@ export const CollaborativeHubShell: React.FC<Props> = ({
               <Cloud className="h-3.5 w-3.5" />
               {workspaceAccessToken ? 'Google Workspace متصل' : 'اتصال Google Workspace'}
             </button>
+
+            {onOpenSkillStudioModal && (
+              <button
+                type="button"
+                data-testid="skill-studio-modal-button"
+                onClick={onOpenSkillStudioModal}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/20 bg-[#1E3A5F]/5 px-3 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#1E3A5F]/10 transition cursor-pointer"
+                title="مدیریت مهارت‌های بصری و اعتبارسنجی تایر ۲"
+              >
+                <Cpu className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <span>مدیریت مهارت‌ها (Skill Studio)</span>
+              </button>
+            )}
 
             {bootstrap?.enableUserPersonalOutput && (
               <button
@@ -331,6 +349,9 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             workspaceAccessToken={workspaceAccessToken}
             onConnectWorkspace={onConnectWorkspace}
             driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
+            driveRootFolderName={
+              bootstrap?.workspaceConfig.driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو'
+            }
             onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
             refreshSignal={refreshSignal}
           />
@@ -341,6 +362,13 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             apiClient={apiClient}
             workspaceAccessToken={workspaceAccessToken}
             onConnectWorkspace={onConnectWorkspace}
+            onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
+            onWorkspaceOrganized={triggerRefresh}
+            onOpenLibraryVolume={(volumeId, chapterId) => {
+              setSelectedLibraryTarget({ volumeId, chapterId: chapterId || null });
+              setActiveTab('library');
+            }}
+            isOwner={Boolean(bootstrap?.isOwner)}
             refreshSignal={refreshSignal}
           />
         )}

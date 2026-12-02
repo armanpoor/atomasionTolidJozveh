@@ -474,10 +474,9 @@ export async function ensureStarterReferenceVolumes(): Promise<void> {
 
   const existingVolumes = await listMasterVolumes();
   const byId = new Map(existingVolumes.map((v) => [v.id, v]));
-  const byDomain = new Map(existingVolumes.map((v) => [v.automotiveDomain, v]));
 
   for (const spec of STARTER_REFERENCE_VOLUMES) {
-    let targetVol = byId.get(spec.id) || byDomain.get(spec.automotiveDomain);
+    let targetVol = byId.get(spec.id);
 
     if (!targetVol) {
       targetVol = await createMasterVolume({

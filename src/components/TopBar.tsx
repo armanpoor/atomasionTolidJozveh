@@ -1,5 +1,6 @@
 import { BookOpen, Download, History, Loader2, Sparkles, UploadCloud } from 'lucide-react';
 import { toPersianDigits } from '../lib/formatParsers';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 export type StudioTab = 'builder' | 'preview' | 'history';
 
@@ -30,7 +31,7 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 border-b border-[#E2DDD3] bg-[#FBF9F5]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 h-14 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#FBF9F5]/95 dark:bg-[#131922]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-6">
           {/* Zone 1: Clean Wordmark */}
           <button
@@ -38,14 +39,14 @@ export function TopBar({
             onClick={() => onTabChange('builder')}
             className="flex min-w-0 items-center gap-2.5 text-right"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-[#1E3A5F] text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
               <Sparkles className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold text-[#1A1816]">
+              <div className="truncate text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                 یکپارچه‌ساز هوشمند ورد
               </div>
-              <div className="hidden truncate text-[11px] text-[#57534E] sm:block">
+              <div className="hidden truncate text-[11px] text-[#57534E] dark:text-[#A8B3C5] sm:block">
                 وزیر مدیوم · راست‌چین · {activeModelLabel}
               </div>
             </div>
@@ -65,33 +66,34 @@ export function TopBar({
                   onClick={() => onTabChange(item.id)}
                   className={`relative flex h-full items-center gap-2 px-3.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                     active
-                      ? 'font-bold text-[#1E3A5F]'
-                      : 'font-medium text-[#57534E] hover:text-[#1A1816]'
+                      ? 'font-bold text-[#1E3A5F] dark:text-[#7EB3F5]'
+                      : 'font-medium text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                   {item.id === 'history' && historyCount > 0 && (
-                    <span className="text-[11px] font-bold tabular-nums text-[#78716C]">
+                    <span className="text-[11px] font-bold tabular-nums text-[#78716C] dark:text-[#8E9BB0]">
                       ({toPersianDigits(historyCount)})
                     </span>
                   )}
                   {active && (
-                    <span className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#1E3A5F]" />
+                    <span className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#1E3A5F] dark:bg-[#2B5B9E]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Theme Toggle + Primary Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggleButton variant="compact" />
             {hasBook ? (
               <button
                 type="button"
                 onClick={onDownloadDocx}
                 disabled={isExporting}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-sm bg-[#1E3A5F] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#162C49] disabled:opacity-50 sm:px-4 sm:text-[13px]"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-sm bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 sm:px-4 sm:text-[13px]"
               >
                 {isExporting ? (
                   <>
@@ -106,7 +108,7 @@ export function TopBar({
                 )}
               </button>
             ) : (
-              <span className="hidden text-xs font-medium text-[#78716C] sm:inline">
+              <span className="hidden text-xs font-medium text-[#78716C] dark:text-[#8E9BB0] sm:inline">
                 پشتیبانی: DOCX · MD · TXT · JSON
               </span>
             )}
@@ -117,7 +119,7 @@ export function TopBar({
       {/* Mobile Bottom Tab Bar (Thumb-Zone Ergonomics, 44px+ hitboxes) */}
       <nav
         aria-label="ناوبری موبایل"
-        className="fixed right-0 bottom-0 left-0 z-40 grid h-16 grid-cols-3 border-t border-[#E2DDD3] bg-[#FBF9F5]/95 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-40 grid h-16 grid-cols-3 border-t border-[#E2DDD3] dark:border-[#263142] bg-[#FBF9F5]/95 dark:bg-[#131922]/95 backdrop-blur-md md:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -130,7 +132,7 @@ export function TopBar({
               disabled={disabled}
               onClick={() => onTabChange(item.id)}
               className={`flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] transition-colors disabled:opacity-35 ${
-                active ? 'font-bold text-[#1E3A5F]' : 'font-medium text-[#57534E]'
+                active ? 'font-bold text-[#1E3A5F] dark:text-[#7EB3F5]' : 'font-medium text-[#57534E] dark:text-[#A8B3C5]'
               }`}
             >
               <Icon className="h-5 w-5" />

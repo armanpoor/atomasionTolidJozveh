@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
   ExternalLink,
   FileSpreadsheet,
@@ -9,17 +10,23 @@ import {
   Loader2,
   Presentation,
   RefreshCw,
+  RotateCcw,
+  Save,
   Search,
+  SlidersHorizontal,
   Table2,
   UploadCloud,
   X,
 } from 'lucide-react';
-import type {
-  AuditReportDto,
-  ConflictDto,
-  DocxExportConfig,
-  ParsedBook,
-  WorkflowMode,
+import {
+  DEFAULT_DRIVE_AUTO_SYNC_SETTINGS,
+  type AuditReportDto,
+  type ConflictDto,
+  type DocxExportConfig,
+  type DriveAutoSyncSettings,
+  type DriveSyncedFileRecord,
+  type ParsedBook,
+  type WorkflowMode,
 } from '../lib/bookTypes';
 import type { WinolsExtractionReport } from '../lib/winolsMapGuide';
 import type { QueuedUploadFile } from './FileDropzone';
@@ -28,6 +35,7 @@ import {
   createBookGoogleDoc,
   createBookPresentation,
   createBookSpreadsheet,
+  DedicatedDriveWorkspaceStructure,
   downloadDriveFileForImport,
   DriveFileItem,
   GOOGLE_DOC_MIME,
@@ -35,16 +43,20 @@ import {
   GOOGLE_SLIDES_MIME,
   listDriveFiles,
   listSpreadsheetTabs,
+  moveDriveFileToFolder,
+  normalizeDriveAutoSyncSettings,
+  setupDedicatedDriveWorkspace,
   SpreadsheetMetadata,
   updateExistingSpreadsheetTab,
   uploadFinalDocumentToDrive,
 } from '../lib/googleWorkspace';
 import { generateDocxBlob } from '../lib/docxGenerator';
 import { exportBookToMarkdown, toPersianDigits } from '../lib/formatParsers';
+import { formatRevisionTimestampFa } from '../lib/changeLogUtils';
 
 interface GoogleWorkspaceModalProps {
   open: boolean;
-  initialTab?: 'import' | 'export';
+  initialTab?: 'import' | 'export' | 'settings';
   workspaceAccessToken: string | null;
   connectingWorkspace: boolean;
   workflowMode: WorkflowMode;
@@ -53,8 +65,12 @@ interface GoogleWorkspaceModalProps {
   conflicts: ConflictDto[];
   winolsReport: WinolsExtractionReport | null;
   config: DocxExportConfig;
+  driveAutoSyncSettings?: DriveAutoSyncSettings;
+  lastSyncedAt?: string | null;
   onConnectWorkspace: () => Promise<string | null>;
   onImportFiles: (files: QueuedUploadFile[]) => void;
+  onSaveDriveAutoSyncSettings?: (settings: DriveAutoSyncSettings) => Promise<void> | void;
+  onDriveFileSaved?: (record: DriveSyncedFileRecord) => void;
   onClose: () => void;
 }
 
@@ -98,13 +114,22 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
   conflicts,
   winolsReport,
   config,
+  driveAutoSyncSettings,
+  lastSyncedAt = null,
   onConnectWorkspace,
   onImportFiles,
+  onSaveDriveAutoSyncSettings,
+  onDriveFileSaved,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'import' | 'export'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'import' | 'export' | 'settings'>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [onlySpreadsheets, setOnlySpreadsheets] = useState(false);
+
+  const [draftSyncSettings, setDraftSyncSettings] = useState<DriveAutoSyncSettings>(() =>
+    normalizeDriveAutoSyncSettings(driveAutoSyncSettings || config.driveAutoSync)
+  );
+  const [savingSyncSettings, setSavingSyncSettings] = useState(false);
 
   const [driveFiles, setDriveFiles] = useState<DriveFileItem[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
@@ -132,6 +157,10 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newSlidesTitle, setNewSlidesTitle] = useState('');
 
+  const [dedicatedWorkspace, setDedicatedWorkspace] =
+    useState<DedicatedDriveWorkspaceStructure | null>(null);
+  const [settingUpWorkspace, setSettingUpWorkspace] = useState(false);
+
   const [pendingConfirmation, setPendingConfirmation] =
     useState<PendingMutationConfirmation | null>(null);
   const [executingMutation, setExecutingMutation] = useState(false);
@@ -149,6 +178,9 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
       setErrorMsg(null);
       setSuccessInfo(null);
       setPendingConfirmation(null);
+      setDraftSyncSettings(
+        normalizeDriveAutoSyncSettings(driveAutoSyncSettings || config.driveAutoSync)
+      );
       if (book) {
         const cleanTitle = book.title.replace(/[^\u0600-\u06FFa-zA-Z0-9\s_-]/g, '').trim() || 'کتاب_فنی';
         setDriveExportFileName(
@@ -159,7 +191,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
         setNewSlidesTitle(`اسلایدهای ارائه — ${book.title}`);
       }
     }
-  }, [open, initialTab, book, driveExportFormat]);
+  }, [open, initialTab, book, driveExportFormat, driveAutoSyncSettings, config.driveAutoSync]);
 
   const fetchDriveFilesList = useCallback(
     async (tokenOverride?: string) => {
@@ -289,31 +321,69 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
     }
   };
 
+  const ensureWorkspaceFolders = useCallback(async (): Promise<DedicatedDriveWorkspaceStructure | null> => {
+    if (!workspaceAccessToken) return null;
+    if (dedicatedWorkspace) return dedicatedWorkspace;
+    try {
+      setSettingUpWorkspace(true);
+      const ws = await setupDedicatedDriveWorkspace({
+        accessToken: workspaceAccessToken,
+      });
+      setDedicatedWorkspace(ws);
+      return ws;
+    } catch (err) {
+      console.warn('Failed to setup dedicated drive workspace:', err);
+      return null;
+    } finally {
+      setSettingUpWorkspace(false);
+    }
+  }, [workspaceAccessToken, dedicatedWorkspace]);
+
   const handleConfirmMutation = async () => {
     if (!pendingConfirmation || !workspaceAccessToken || !book) return;
     setExecutingMutation(true);
     setErrorMsg(null);
     setSuccessInfo(null);
     try {
+      const ws = await ensureWorkspaceFolders();
+
       if (pendingConfirmation.kind === 'drive_upload') {
         const data: Blob | string =
           pendingConfirmation.format === 'docx'
             ? await generateDocxBlob(book, config)
             : exportBookToMarkdown(book);
 
+        const targetFolderId = ws?.subFolders.documents.id || ws?.rootFolder.id;
         const uploaded = await uploadFinalDocumentToDrive({
           accessToken: workspaceAccessToken,
           fileName: pendingConfirmation.fileName,
           format: pendingConfirmation.format,
           data,
           existingFileId: pendingConfirmation.overwriteFileId,
+          folderId: targetFolderId,
           description: `خروجی نهایی کتاب: ${book.title}`,
+        });
+        const uploadedLink =
+          uploaded.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(uploaded.id)}/view`;
+        onDriveFileSaved?.({
+          fileId: uploaded.id,
+          fileName: uploaded.name,
+          format: pendingConfirmation.format,
+          mimeType: uploaded.mimeType,
+          webViewLink: uploadedLink,
+          folderPath: ws
+            ? `${ws.rootFolder.name}/${ws.subFolders.documents.name}`
+            : undefined,
+          sizeBytes: uploaded.sizeBytes,
+          updated: uploaded.updated,
+          trigger: 'ذخیره دستی در Google Drive',
+          syncedAt: new Date().toISOString(),
         });
         setSuccessInfo({
           message: uploaded.updated
             ? `فایل «${uploaded.name}» در Google Drive به‌روزرسانی شد.`
-            : `فایل «${uploaded.name}» با موفقیت در Google Drive ذخیره شد.`,
-          url: uploaded.webViewLink,
+            : `فایل «${uploaded.name}» با موفقیت در پوشه اختصاصی «${ws?.rootFolder.name || 'Google Drive'}» ذخیره شد.`,
+          url: uploadedLink,
           linkLabel: 'مشاهده در Google Drive',
         });
         void fetchDriveFilesList();
@@ -326,10 +396,30 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           conflicts,
           winolsReport,
         });
+        if (ws?.subFolders.calibration.id) {
+          await moveDriveFileToFolder({
+            accessToken: workspaceAccessToken,
+            fileId: created.spreadsheetId,
+            folderId: ws.subFolders.calibration.id,
+          });
+        }
+        onDriveFileSaved?.({
+          fileId: created.spreadsheetId,
+          fileName: created.title,
+          format: 'gsheet',
+          mimeType: GOOGLE_SHEET_MIME,
+          webViewLink: created.spreadsheetUrl,
+          folderPath: ws
+            ? `${ws.rootFolder.name}/${ws.subFolders.calibration.name}`
+            : undefined,
+          updated: false,
+          trigger: 'ایجاد گزارش Google Sheets',
+          syncedAt: new Date().toISOString(),
+        });
         setSuccessInfo({
           message: `فایل Google Sheets «${created.title}» با ${toPersianDigits(
             pendingConfirmation.tabNames.length
-          )} تب گزارش و نقشه‌های WinOLS ساخته شد.`,
+          )} تب در پوشه «۰۲_جداول_کالیبراسیون_و_WinOLS_2.24» قرار گرفت.`,
           url: created.spreadsheetUrl,
           linkLabel: 'باز کردن در Google Sheets',
         });
@@ -353,11 +443,22 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           sheetTitle: pendingConfirmation.sheetTitle,
           rows: chosenTab.rows,
         });
+        const sheetUrl = `https://docs.google.com/spreadsheets/d/${pendingConfirmation.spreadsheetId}/edit`;
+        onDriveFileSaved?.({
+          fileId: pendingConfirmation.spreadsheetId,
+          fileName: pendingConfirmation.spreadsheetTitle,
+          format: 'gsheet',
+          mimeType: GOOGLE_SHEET_MIME,
+          webViewLink: sheetUrl,
+          updated: true,
+          trigger: `به‌روزرسانی تب «${pendingConfirmation.sheetTitle}» در Google Sheets`,
+          syncedAt: new Date().toISOString(),
+        });
         setSuccessInfo({
           message: `تب «${pendingConfirmation.sheetTitle}» در فایل «${pendingConfirmation.spreadsheetTitle}» (${toPersianDigits(
             res.updatedRows
           )} ردیف) به‌روزرسانی شد.`,
-          url: `https://docs.google.com/spreadsheets/d/${pendingConfirmation.spreadsheetId}/edit`,
+          url: sheetUrl,
           linkLabel: 'باز کردن در Google Sheets',
         });
       } else if (pendingConfirmation.kind === 'doc_create') {
@@ -366,8 +467,28 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           title: pendingConfirmation.docTitle,
           book,
         });
+        if (ws?.subFolders.documents.id) {
+          await moveDriveFileToFolder({
+            accessToken: workspaceAccessToken,
+            fileId: created.documentId,
+            folderId: ws.subFolders.documents.id,
+          });
+        }
+        onDriveFileSaved?.({
+          fileId: created.documentId,
+          fileName: created.title,
+          format: 'gdoc',
+          mimeType: GOOGLE_DOC_MIME,
+          webViewLink: created.documentUrl,
+          folderPath: ws
+            ? `${ws.rootFolder.name}/${ws.subFolders.documents.name}`
+            : undefined,
+          updated: false,
+          trigger: 'ایجاد سند بومی Google Docs',
+          syncedAt: new Date().toISOString(),
+        });
         setSuccessInfo({
-          message: `سند بومی Google Docs «${created.title}» با جهت راست‌چین کامل ساخته شد.`,
+          message: `سند بومی Google Docs «${created.title}» در پوشه «۰۱_فصول_و_مستندات_Word_و_Markdown» ایجاد شد.`,
           url: created.documentUrl,
           linkLabel: 'باز کردن در Google Docs',
         });
@@ -379,10 +500,28 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           book,
           winolsReport,
         });
+        if (ws?.subFolders.dyno.id) {
+          await moveDriveFileToFolder({
+            accessToken: workspaceAccessToken,
+            fileId: created.presentationId,
+            folderId: ws.subFolders.dyno.id,
+          });
+        }
+        onDriveFileSaved?.({
+          fileId: created.presentationId,
+          fileName: created.title,
+          format: 'gslides',
+          mimeType: GOOGLE_SLIDES_MIME,
+          webViewLink: created.presentationUrl,
+          folderPath: ws ? `${ws.rootFolder.name}/${ws.subFolders.dyno.name}` : undefined,
+          updated: false,
+          trigger: 'ایجاد ارائه Google Slides',
+          syncedAt: new Date().toISOString(),
+        });
         setSuccessInfo({
           message: `ارائه Google Slides «${created.title}» با ${toPersianDigits(
             created.slideCount
-          )} اسلاید ساخته شد.`,
+          )} اسلاید در پوشه «۰۳_گراف‌ها_و_آنالیزهای_داینو» ذخیره شد.`,
           url: created.presentationUrl,
           linkLabel: 'باز کردن در Google Slides',
         });
@@ -399,6 +538,27 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
     }
   };
 
+  const handleSaveAutoSyncSettings = async () => {
+    if (!onSaveDriveAutoSyncSettings) return;
+    setSavingSyncSettings(true);
+    setErrorMsg(null);
+    setSuccessInfo(null);
+    try {
+      const normalized = normalizeDriveAutoSyncSettings(draftSyncSettings);
+      await onSaveDriveAutoSyncSettings(normalized);
+      setDraftSyncSettings(normalized);
+      setSuccessInfo({
+        message: 'تنظیمات زمان‌بندی و رویدادهای آپلود خودکار به Google Drive با موفقیت ذخیره شد.',
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات همگام‌سازی Google Drive.'
+      );
+    } finally {
+      setSavingSyncSettings(false);
+    }
+  };
+
   const spreadsheetDriveFiles = driveFiles.filter(
     (f) => f.mimeType === GOOGLE_SHEET_MIME
   );
@@ -411,18 +571,18 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
       aria-modal="true"
       aria-label="اتصال به Google Drive و Google Sheets"
     >
-      <div className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[#D6D0C4] bg-white shadow-xl overflow-hidden">
+      <div className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] shadow-xl overflow-hidden">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-[#E2DDD3] bg-[#FAF9F6] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E3A5F] text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
               <FolderOpen className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#1A1816]">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 اتصال مستقیم به Google Drive، Docs، Sheets و Slides
               </h2>
-              <p className="text-[11px] text-[#57534E]">
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
                 وارد کردن مستقیم جزوه‌ها از Drive/Docs/Sheets/Slides و خروجی گزارش، سند و اسلاید ارائه
               </p>
             </div>
@@ -432,24 +592,25 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="بستن پنجره Google Drive و Sheets"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#EFECE4] cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="flex items-center gap-2 border-b border-[#EFECE4] bg-white px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#EFECE4] dark:border-[#222D3D] bg-white dark:bg-[#161D27] px-5 py-2.5">
           <button
             type="button"
+            data-testid="workspace-tab-import"
             onClick={() => {
               setActiveTab('import');
               setPendingConfirmation(null);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'import'
-                ? 'bg-[#1E3A5F] text-white'
-                : 'bg-[#F5F3EE] text-[#57534E] hover:text-[#1A1816]'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'bg-[#F5F3EE] dark:bg-[#1C2532] text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5" />
@@ -458,32 +619,50 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
           <button
             type="button"
+            data-testid="workspace-tab-export"
             onClick={() => {
               setActiveTab('export');
               setPendingConfirmation(null);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'export'
-                ? 'bg-[#1E3A5F] text-white'
-                : 'bg-[#F5F3EE] text-[#57534E] hover:text-[#1A1816]'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'bg-[#F5F3EE] dark:bg-[#1C2532] text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
             }`}
           >
             <UploadCloud className="h-3.5 w-3.5" />
             <span>ذخیره خروجی در Drive / Sheets</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="workspace-tab-settings"
+            onClick={() => {
+              setActiveTab('settings');
+              setPendingConfirmation(null);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'bg-[#F5F3EE] dark:bg-[#1C2532] text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>تنظیمات همگام‌سازی خودکار</span>
           </button>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {errorMsg && (
-            <div className="flex items-start gap-2 rounded-xl border border-[#F2B8B5] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#9A2E1A]">
+            <div className="flex items-start gap-2 rounded-xl border border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616] px-3.5 py-2.5 text-xs text-[#9A2E1A] dark:text-[#FCA5A5]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span className="leading-6">{errorMsg}</span>
             </div>
           )}
 
           {successInfo && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C7DDD0] bg-[#EEF6F0] px-3.5 py-2.5 text-xs text-[#14532D]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#EEF6F0] dark:bg-[#112A1E] px-3.5 py-2.5 text-xs text-[#14532D] dark:text-[#6EE7B7]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{successInfo.message}</span>
@@ -493,7 +672,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                   href={successInfo.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-[#1E3A5F] underline"
+                  className="inline-flex items-center gap-1 font-bold text-[#1E3A5F] dark:text-[#7EB3F5] underline"
                 >
                   <span>{successInfo.linkLabel || 'باز کردن'}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -502,16 +681,342 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
             </div>
           )}
 
-          {!workspaceAccessToken ? (
-            <div className="rounded-xl border border-[#D8E2EE] bg-[#F5F8FC] p-6 text-center space-y-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white border border-[#D8E2EE] text-[#1E3A5F]">
+          {activeTab === 'settings' ? (
+            <div data-testid="workspace-settings-panel" className="space-y-4">
+              {!workspaceAccessToken && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D8E2EE] dark:border-[#2A3F5C] bg-[#F5F8FC] dark:bg-[#152030] p-3.5 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                      حساب Google Drive هنوز در این نشست متصل نشده است
+                    </div>
+                    <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
+                      می‌توانید تنظیمات زمان‌بندی و رویدادها را ذخیره کنید؛ برای اجرای آپلود خودکار باید به گوگل متصل شوید.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleConnectClick()}
+                    disabled={connectingWorkspace}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
+                  >
+                    {connectingWorkspace && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>اتصال به Google Drive</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Master Toggle */}
+              <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-4 flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
+                    آپلود و همگام‌سازی خودکار فایل‌های نهایی در Google Drive
+                  </div>
+                  <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">
+                    در صورت فعال بودن، خروجی‌های نهایی کتاب در رویدادها یا بازه‌های زمانی انتخاب‌شده به‌صورت خودکار در پوشه پروژه ذخیره و به‌روزرسانی می‌شوند.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="drive-autosync-master-toggle"
+                    checked={draftSyncSettings.enabled}
+                    onChange={(e) =>
+                      setDraftSyncSettings((prev) => ({
+                        ...prev,
+                        enabled: e.target.checked,
+                      }))
+                    }
+                    className="h-4.5 w-4.5 accent-[#1E3A5F] cursor-pointer"
+                  />
+                  <span className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                    {draftSyncSettings.enabled ? 'فعال' : 'غیرفعال'}
+                  </span>
+                </label>
+              </div>
+
+              {/* Event Triggers */}
+              <div
+                className={`rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3 transition-opacity ${
+                  draftSyncSettings.enabled ? '' : 'opacity-55 pointer-events-none'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                  <UploadCloud className="h-4 w-4" />
+                  <span>۱. رویدادهای محرک آپلود خودکار</span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  {(
+                    [
+                      {
+                        key: 'stage4Finalize',
+                        title: 'اتمام مرحله ۴ (صفحه‌آرایی و تولید نسخه نهایی کتاب)',
+                        desc: 'بلافاصله پس از تأیید ساختار فصل‌ها و ساخت سند نهایی، فایل پروژه به درایو ارسال شود.',
+                        recommended: true,
+                      },
+                      {
+                        key: 'deepAiReview',
+                        title: 'پس از اتمام بازبینی عمیق هوش مصنوعی (Deep AI Review)',
+                        desc: 'پس از اعمال اصلاحات و جدول‌های پیشنهادی بازبینی عمیق، نسخه به‌روز ذخیره شود.',
+                      },
+                      {
+                        key: 'webGrounding',
+                        title: 'پس از تکمیل کل سند با جستجوی گوگل (Web Grounding)',
+                        desc: 'پس از افزوده شدن باکس‌های منابع وب به تمام فصل‌ها، نسخه جدید آپلود شود.',
+                      },
+                      {
+                        key: 'aiProposal',
+                        title: 'پس از اعمال پیشنهادهای ساختاریافته دستیار هوشمند',
+                        desc: 'هرگاه تغییری از چت هوشمند روی فصل‌ها یا جداول اعمال شد، فایل همگام شود.',
+                      },
+                      {
+                        key: 'manualExport',
+                        title: 'هنگام دانلود دستی فایل نهایی (.docx یا .md)',
+                        desc: 'همزمان با دانلود فایل روی سیستم کاربر، یک کپی نیز در Google Drive ذخیره شود.',
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const checked = draftSyncSettings.triggerEvents[item.key];
+                    return (
+                      <label
+                        key={item.key}
+                        className={`flex items-start justify-between gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-[#1E3A5F]/40 dark:border-[#7EB3F5]/45 bg-[#F5F8FC] dark:bg-[#152030]'
+                            : 'border-[#EAE5DA] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] hover:border-[#D6D0C4]'
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                            <span>{item.title}</span>
+                            {'recommended' in item && item.recommended && (
+                              <span className="rounded bg-[#EEF6F0] dark:bg-[#112A1E] px-1.5 py-0.5 text-[10px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
+                                پیشنهادی
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">{item.desc}</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          data-testid={`drive-trigger-${item.key}`}
+                          checked={checked}
+                          onChange={(e) =>
+                            setDraftSyncSettings((prev) => ({
+                              ...prev,
+                              triggerEvents: {
+                                ...prev.triggerEvents,
+                                [item.key]: e.target.checked,
+                              },
+                            }))
+                          }
+                          className="mt-1 h-4 w-4 accent-[#1E3A5F] shrink-0 cursor-pointer"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Scheduling & Formats & Folder */}
+              <div
+                className={`grid grid-cols-1 sm:grid-cols-2 gap-3 transition-opacity ${
+                  draftSyncSettings.enabled ? '' : 'opacity-55 pointer-events-none'
+                }`}
+              >
+                {/* Schedule Mode */}
+                <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                    <CalendarClock className="h-4 w-4" />
+                    <span>۲. زمان‌بندی همگام‌سازی</span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="driveSyncScheduleMode"
+                        checked={draftSyncSettings.scheduleMode === 'event_only'}
+                        onChange={() =>
+                          setDraftSyncSettings((prev) => ({
+                            ...prev,
+                            scheduleMode: 'event_only',
+                          }))
+                        }
+                        className="mt-0.5 accent-[#1E3A5F]"
+                      />
+                      <div>
+                        <div className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">فقط مبتنی بر رویدادها</div>
+                        <div className="text-[10.5px] text-[#57534E] dark:text-[#A8B3C5]">
+                          آپلود صرفاً هنگام وقوع رویدادهای تیک‌خورده بالا
+                        </div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="driveSyncScheduleMode"
+                        data-testid="drive-schedule-interval-radio"
+                        checked={draftSyncSettings.scheduleMode === 'interval'}
+                        onChange={() =>
+                          setDraftSyncSettings((prev) => ({
+                            ...prev,
+                            scheduleMode: 'interval',
+                          }))
+                        }
+                        className="mt-0.5 accent-[#1E3A5F]"
+                      />
+                      <div>
+                        <div className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">رویدادها + زمان‌بندی دوره‌ای</div>
+                        <div className="text-[10.5px] text-[#57534E] dark:text-[#A8B3C5]">
+                          در صورت باز بودن استودیو و وجود خروجی، هر چند دقیقه همگام‌سازی انجام شود
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+
+                  {draftSyncSettings.scheduleMode === 'interval' && (
+                    <div className="space-y-1 pt-1">
+                      <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
+                        بازه تکرار همگام‌سازی دوره‌ای
+                      </label>
+                      <select
+                        data-testid="drive-schedule-interval-select"
+                        value={draftSyncSettings.scheduleIntervalMinutes}
+                        onChange={(e) =>
+                          setDraftSyncSettings((prev) => ({
+                            ...prev,
+                            scheduleIntervalMinutes: Number(e.target.value) as 15 | 30 | 60 | 120,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2]"
+                      >
+                        <option value={15}>هر ۱۵ دقیقه یک‌بار</option>
+                        <option value={30}>هر ۳۰ دقیقه یک‌بار</option>
+                        <option value={60}>هر ۱ ساعت یک‌بار</option>
+                        <option value={120}>هر ۲ ساعت یک‌بار</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Formats & Folder Name */}
+                <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
+                    <FileText className="h-4 w-4" />
+                    <span>۳. فرمت خروجی و پوشه مقصد</span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE5DA] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] px-3 py-2 cursor-pointer">
+                      <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2]">نسخه رسمی Word (.docx)</span>
+                      <input
+                        type="checkbox"
+                        checked={draftSyncSettings.formats.docx}
+                        onChange={(e) => {
+                          const nextDocx = e.target.checked;
+                          setDraftSyncSettings((prev) => ({
+                            ...prev,
+                            formats: {
+                              docx: !nextDocx && !prev.formats.markdown ? true : nextDocx,
+                              markdown: prev.formats.markdown,
+                            },
+                          }));
+                        }}
+                        className="h-4 w-4 accent-[#14532D]"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE5DA] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] px-3 py-2 cursor-pointer">
+                      <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2]">نسخه متنی Markdown (.md)</span>
+                      <input
+                        type="checkbox"
+                        checked={draftSyncSettings.formats.markdown}
+                        onChange={(e) => {
+                          const nextMd = e.target.checked;
+                          setDraftSyncSettings((prev) => ({
+                            ...prev,
+                            formats: {
+                              docx: !nextMd && !prev.formats.docx ? true : prev.formats.docx,
+                              markdown: nextMd,
+                            },
+                          }));
+                        }}
+                        className="h-4 w-4 accent-[#14532D]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
+                      نام پوشه ریشه اختصاصی در درایو (اختیاری)
+                    </label>
+                    <input
+                      type="text"
+                      value={draftSyncSettings.customRootFolderName || ''}
+                      onChange={(e) =>
+                        setDraftSyncSettings((prev) => ({
+                          ...prev,
+                          customRootFolderName: e.target.value,
+                        }))
+                      }
+                      placeholder="پیش‌فرض: دیتابیس مرجع تخصصی خودرو"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Save Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-3">
+                <div className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
+                  {lastSyncedAt
+                    ? `آخرین همگام‌سازی موفق: ${formatRevisionTimestampFa(lastSyncedAt)}`
+                    : 'تنظیمات برای پروژه فعلی ذخیره و بلافاصله اعمال می‌شوند.'}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftSyncSettings(
+                        normalizeDriveAutoSyncSettings(DEFAULT_DRIVE_AUTO_SYNC_SETTINGS)
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-semibold text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>پیش‌فرض</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="drive-autosync-save-btn"
+                    disabled={savingSyncSettings}
+                    onClick={() => void handleSaveAutoSyncSettings()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingSyncSettings ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    <span>ذخیره تنظیمات همگام‌سازی</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : !workspaceAccessToken ? (
+            <div className="rounded-xl border border-[#D8E2EE] dark:border-[#2A3F5C] bg-[#F5F8FC] dark:bg-[#152030] p-6 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white dark:bg-[#161D27] border border-[#D8E2EE] dark:border-[#2A3F5C] text-[#1E3A5F] dark:text-[#7EB3F5]">
                 <FileSpreadsheet className="h-6 w-6" />
               </div>
               <div className="space-y-1.5 max-w-md mx-auto">
-                <h3 className="text-sm font-extrabold text-[#1A1816]">
+                <h3 className="text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                   اتصال امن با حساب گوگل لازم است
                 </h3>
-                <p className="text-xs text-[#57534E] leading-6">
+                <p className="text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6">
                   برای خواندن و نوشتن فایل‌ها در Google Drive و Google Sheets، با حساب گوگل خود وارد شوید. توکن دسترسی فقط در حافظه موقت همین نشست نگهداری می‌شود.
                 </p>
               </div>
@@ -520,10 +1025,10 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                   type="button"
                   onClick={() => void handleConnectClick()}
                   disabled={connectingWorkspace}
-                  className="gsi-material-button inline-flex items-center gap-3 rounded-lg border border-[#747775] bg-white px-4 py-2.5 text-sm font-semibold text-[#1F1F1F] shadow-xs hover:bg-[#F8FAFD] disabled:opacity-60 cursor-pointer"
+                  className="gsi-material-button inline-flex items-center gap-3 rounded-lg border border-[#747775] bg-white dark:bg-[#161D27] px-4 py-2.5 text-sm font-semibold text-[#1F1F1F] shadow-xs hover:bg-[#F8FAFD] dark:hover:bg-[#232E3E] disabled:opacity-60 cursor-pointer"
                 >
                   {connectingWorkspace ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#1E3A5F]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   ) : (
                     <svg className="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true">
                       <path
@@ -553,7 +1058,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
               {/* Search & Filter Row */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[200px]">
-                  <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
+                  <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C] dark:text-[#8E9BB0]" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -562,11 +1067,11 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                       if (e.key === 'Enter') void fetchDriveFilesList();
                     }}
                     placeholder="جستجو در نام فایل‌های Google Drive..."
-                    className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] pr-9 pl-3 py-2 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] pr-9 pl-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
                   />
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-3 py-2 text-xs font-semibold text-[#44403C] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs font-semibold text-[#44403C] dark:text-[#B8C4D6] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={onlySpreadsheets}
@@ -580,7 +1085,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                   type="button"
                   onClick={() => void fetchDriveFilesList()}
                   disabled={loadingFiles}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${loadingFiles ? 'animate-spin' : ''}`}
@@ -591,15 +1096,15 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
               {/* Dynamic Sheet Tab Selector (when user selects a Google Sheet) */}
               {selectedSheetMeta && (
-                <div className="rounded-xl border border-[#1E3A5F] bg-[#F5F8FC] p-4 space-y-3">
+                <div className="rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F5F8FC] dark:bg-[#152030] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-extrabold text-[#1E3A5F]">
+                    <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                       انتخاب تب‌های فایل Google Sheet: «{selectedSheetMeta.title}»
                     </div>
                     <button
                       type="button"
                       onClick={() => setSelectedSheetMeta(null)}
-                      className="text-[11px] font-bold text-[#57534E] hover:underline cursor-pointer"
+                      className="text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5] hover:underline cursor-pointer"
                     >
                       بستن
                     </button>
@@ -613,8 +1118,8 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                           key={tab.sheetId}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                             checked
-                              ? 'border-[#1E3A5F] bg-white text-[#1E3A5F]'
-                              : 'border-[#D6D0C4] bg-[#FAF9F6] text-[#57534E]'
+                              ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                              : 'border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#57534E] dark:text-[#A8B3C5]'
                           }`}
                         >
                           <input
@@ -649,7 +1154,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                           void handleImportDriveItem(file, selectedImportTabs);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer"
                     >
                       {importingFileId === selectedSheetMeta.spreadsheetId && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -664,16 +1169,16 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
               {/* Drive File List */}
               {loadingFiles ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#57534E]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#1E3A5F]" />
+                <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#57534E] dark:text-[#A8B3C5]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   <span>در حال دریافت فایل‌ها از Google Drive...</span>
                 </div>
               ) : driveFiles.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#D6D0C4] bg-[#FAF9F6] p-8 text-center text-xs text-[#57534E]">
+                <div className="rounded-xl border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-8 text-center text-xs text-[#57534E] dark:text-[#A8B3C5]">
                   فایل سازگاری در Google Drive یافت نشد. می‌توانید عبارت جستجو را تغییر دهید یا فایل‌های `.md` / `.docx` / `.pdf` / Google Docs / Sheets را در درایو قرار دهید.
                 </div>
               ) : (
-                <ul className="divide-y divide-[#EFECE4] rounded-xl border border-[#E2DDD3] bg-white">
+                <ul className="divide-y divide-[#EFECE4] dark:divide-[#263142] rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
                   {driveFiles.map((file) => {
                     const isSheet = file.mimeType === GOOGLE_SHEET_MIME;
                     const isSlides = file.mimeType === GOOGLE_SLIDES_MIME;
@@ -681,16 +1186,16 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                     return (
                       <li
                         key={file.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[#FCFBF8]"
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div
                             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                               isSheet
-                                ? 'bg-[#EEF6F0] text-[#14532D]'
+                                ? 'bg-[#EEF6F0] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7]'
                                 : isSlides
-                                  ? 'bg-[#FEF6E7] text-[#92400E]'
-                                  : 'bg-[#EEF3F8] text-[#1E3A5F]'
+                                  ? 'bg-[#FEF6E7] dark:bg-[#1C2532] text-[#92400E] dark:text-[#FCD34D]'
+                                  : 'bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
                             }`}
                           >
                             {isSheet ? (
@@ -702,10 +1207,10 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-bold text-[#1A1816]" dir="auto">
+                            <div className="truncate text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]" dir="auto">
                               {file.name}
                             </div>
-                            <div className="text-[11px] text-[#78716C]">
+                            <div className="text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
                               {isSheet
                                 ? 'Google Sheets'
                                 : isSlides
@@ -723,7 +1228,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               type="button"
                               disabled={loadingSheetTabs || busy}
                               onClick={() => void handleInspectSheetForImport(file)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#14532D]/40 bg-[#EEF6F0] px-3 py-1.5 text-xs font-bold text-[#14532D] hover:bg-[#E1F0E5] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#14532D]/40 bg-[#EEF6F0] dark:bg-[#112A1E] px-3 py-1.5 text-xs font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29] disabled:opacity-50 cursor-pointer"
                             >
                               <Table2 className="h-3.5 w-3.5" />
                               <span>انتخاب تب‌ها و ورود</span>
@@ -733,7 +1238,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               type="button"
                               disabled={busy}
                               onClick={() => void handleImportDriveItem(file)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
                             >
                               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                               <span>افزودن به صف مرحله ۱</span>
@@ -747,7 +1252,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
               )}
             </div>
           ) : !book ? (
-            <div className="rounded-xl border border-dashed border-[#D6D0C4] bg-[#FAF9F6] p-8 text-center text-xs text-[#57534E] leading-6">
+            <div className="rounded-xl border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-8 text-center text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6">
               برای ارسال سند کتاب به Google Drive یا ساخت گزارش در Google Sheets، ابتدا مراحل ۱ تا ۳ را اجرا کنید تا خروجی کتاب ساخته شود.
             </div>
           ) : (
@@ -757,12 +1262,12 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                 <div
                   role="alertdialog"
                   aria-label="تأیید عملیات تغییر یا ایجاد در Google Workspace"
-                  className="rounded-xl border-2 border-[#B45309] bg-[#FFFBEB] p-4 space-y-3"
+                  className="rounded-xl border-2 border-[#B45309] bg-[#FFFBEB] dark:bg-[#2A2010] p-4 space-y-3"
                 >
-                  <div className="text-xs sm:text-sm font-extrabold text-[#92400E]">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#92400E] dark:text-[#FCD34D]">
                     تأیید نهایی پیش از اعمال تغییر در حساب گوگل شما
                   </div>
-                  <p className="text-xs text-[#78350F] leading-6">
+                  <p className="text-xs text-[#78350F] dark:text-[#FCD34D] leading-6">
                     {pendingConfirmation.kind === 'drive_upload'
                       ? pendingConfirmation.overwriteFileId
                         ? `فایل موجود «${pendingConfirmation.overwriteFileName}» در Google Drive شما با نسخه جدید («${pendingConfirmation.fileName}») بازنویسی خواهد شد. آیا مطمئن هستید؟`
@@ -782,7 +1287,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                       type="button"
                       disabled={executingMutation}
                       onClick={() => void handleConfirmMutation()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4022] disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] dark:bg-[#1D6B40] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4022] disabled:opacity-60 cursor-pointer"
                     >
                       {executingMutation && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -793,7 +1298,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                       type="button"
                       disabled={executingMutation}
                       onClick={() => setPendingConfirmation(null)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-4 py-2 text-xs font-bold text-[#44403C] hover:bg-[#FAF9F6] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-4 py-2 text-xs font-bold text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
                     >
                       انصراف
                     </button>
@@ -801,27 +1306,57 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                 </div>
               )}
 
+              {/* Dedicated Workspace Folder Banner */}
+              <div className="rounded-xl border border-[#B8D5E5] bg-[#F0F7FB] dark:bg-[#161D27] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
+                    <FolderOpen className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] truncate">
+                      پوشه اختصاصی در Google Drive: «{dedicatedWorkspace?.rootFolder.name || 'کتاب مرجع و دایرةالمعارف کالیبراسیون خودرو و ریمپ — Hossein Roosta'}»
+                    </div>
+                    <div className="text-[11px] text-[#475569] dark:text-[#A8B3C5]">
+                      تمامی خروجی‌های Word، جداول WinOLS 2.24 و اسناد تحلیلی به صورت شسته رفته در زیرپوشه‌های این شاخه تفکیک می‌شوند.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={settingUpWorkspace}
+                  onClick={() => void ensureWorkspaceFolders()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-3 py-1.5 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
+                >
+                  {settingUpWorkspace ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span>همگام‌سازی پوشه اختصاصی</span>
+                </button>
+              </div>
+
               {/* Export Section 1: Save Book to Google Drive */}
-              <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F]">
+              <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                   <UploadCloud className="h-4 w-4" />
                   <span>۱. ذخیره فایل نهایی کتاب در Google Drive</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="block text-[11px] font-bold text-[#57534E]">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                       نام فایل در Google Drive
                     </label>
                     <input
                       type="text"
                       value={driveExportFileName}
                       onChange={(e) => setDriveExportFileName(e.target.value)}
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-[#57534E]">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                       فرمت خروجی
                     </label>
                     <select
@@ -829,7 +1364,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                       onChange={(e) =>
                         setDriveExportFormat(e.target.value as 'docx' | 'md')
                       }
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#1A1816]"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2]"
                     >
                       <option value="docx">Word (.docx)</option>
                       <option value="md">Markdown (.md)</option>
@@ -838,13 +1373,13 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-[#57534E]">
+                  <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                     حالت ذخیره (فایل جدید یا جایگزینی فایل موجود)
                   </label>
                   <select
                     value={overwriteDriveFileId}
                     onChange={(e) => setOverwriteDriveFileId(e.target.value)}
-                    className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                   >
                     <option value="">ایجاد فایل جدید در Google Drive</option>
                     {driveFiles
@@ -878,7 +1413,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                         overwriteFileName: targetFile?.name || null,
                       });
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer"
                   >
                     <UploadCloud className="h-3.5 w-3.5" />
                     <span>ذخیره در Google Drive</span>
@@ -887,9 +1422,9 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
               </div>
 
               {/* Export Section 2: Export Audit + Chapters + WinOLS Maps to Google Sheets */}
-              <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 space-y-3">
+              <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#14532D]">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
                     <Table2 className="h-4 w-4" />
                     <span>۲. خروجی گزارش ممیزی، سرفصل‌ها و نقشه‌های WinOLS در Google Sheets</span>
                   </div>
@@ -920,26 +1455,26 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
                 {sheetExportMode === 'new' ? (
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-[#57534E]">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                       عنوان فایل Google Sheets جدید
                     </label>
                     <input
                       type="text"
                       value={newSheetTitle}
                       onChange={(e) => setNewSheetTitle(e.target.value)}
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-bold text-[#57534E]">
+                      <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                         انتخاب Google Sheet
                       </label>
                       <select
                         value={targetUpdateSheetId}
                         onChange={(e) => setTargetUpdateSheetId(e.target.value)}
-                        className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                        className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                       >
                         <option value="">انتخاب کنید...</option>
                         {spreadsheetDriveFiles.map((f) => (
@@ -951,14 +1486,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-bold text-[#57534E]">
+                      <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                         تب مقصد در شیت
                       </label>
                       <select
                         value={targetUpdateTabTitle}
                         disabled={!targetUpdateSheetMeta || loadingSheetTabs}
                         onChange={(e) => setTargetUpdateTabTitle(e.target.value)}
-                        className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816] disabled:opacity-50"
+                        className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] disabled:opacity-50"
                       >
                         {targetUpdateSheetMeta ? (
                           targetUpdateSheetMeta.tabs.map((t) => (
@@ -973,7 +1508,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-bold text-[#57534E]">
+                      <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                         بخش داده برای نوشتن
                       </label>
                       <select
@@ -983,7 +1518,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                             e.target.value as 'summary' | 'chapters' | 'winols'
                           )
                         }
-                        className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                        className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                       >
                         <option value="winols">جدول نقشه‌های WinOLS</option>
                         <option value="chapters">فهرست فصل‌ها و بخش‌ها</option>
@@ -1024,7 +1559,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4022] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] dark:bg-[#1D6B40] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4022] disabled:opacity-50 cursor-pointer"
                   >
                     <Table2 className="h-3.5 w-3.5" />
                     <span>
@@ -1038,20 +1573,20 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
               {/* Export Section 3: Native Google Docs & Google Slides */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F]">
+                <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     <FileText className="h-4 w-4" />
                     <span>۳. ساخت سند بومی در Google Docs</span>
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-[#57534E]">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                       عنوان سند Google Docs
                     </label>
                     <input
                       type="text"
                       value={newDocTitle}
                       onChange={(e) => setNewDocTitle(e.target.value)}
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                   <div className="flex justify-end">
@@ -1064,7 +1599,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                           docTitle: newDocTitle.trim(),
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       <span>ایجاد در Google Docs</span>
@@ -1072,20 +1607,20 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#92400E]">
+                <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#92400E] dark:text-[#FCD34D]">
                     <Presentation className="h-4 w-4" />
                     <span>۴. ساخت اسلاید ارائه در Google Slides</span>
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-[#57534E]">
+                    <label className="block text-[11px] font-bold text-[#57534E] dark:text-[#A8B3C5]">
                       عنوان ارائه Google Slides
                     </label>
                     <input
                       type="text"
                       value={newSlidesTitle}
                       onChange={(e) => setNewSlidesTitle(e.target.value)}
-                      className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] px-3 py-2 text-xs text-[#1A1816]"
+                      className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                     />
                   </div>
                   <div className="flex justify-end">

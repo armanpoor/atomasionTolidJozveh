@@ -110,18 +110,18 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
   };
 
   const audioIngestCard = onTranscribeAudioFile ? (
-    <div className="rounded-xl border border-[#D8E2EE] bg-[#F5F8FC] p-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-xl border border-[#D8E2EE] dark:border-[#2A3F5C] bg-[#F5F8FC] dark:bg-[#152030] p-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] text-white">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
           <FileAudio className="h-5 w-5" />
         </div>
         <div className="min-w-0 space-y-0.5">
-          <div className="text-xs sm:text-sm font-extrabold text-[#1E3A5F]">
+          <div className="text-xs sm:text-sm font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
             تبدیل ویس کارگاهی به جزوه متنی و افزودن مستقیم به پروژه
           </div>
-          <p className="text-[11px] text-[#475569] leading-5">
+          <p className="text-[11px] text-[#475569] dark:text-[#A8B3C5] leading-5">
             فایل صوتی (MP3 / WAV / M4A / OGG / WEBM) را آپلود کنید تا با موتور{' '}
-            <span className="font-mono font-bold text-[#1E3A5F]" dir="ltr">
+            <span className="font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
               {audioEngineLabel}
             </span>{' '}
             پیاده‌سازی و به‌عنوان منبع جزوه ثبت شود.
@@ -140,7 +140,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
         <button
           type="button"
           onClick={onOpenProviderSettings}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] bg-white px-3 py-1.5 text-[11px] font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#161D27] px-3 py-1.5 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
         >
           <Mic className="h-3.5 w-3.5" />
           <span>تغییر مدل صوت</span>
@@ -149,7 +149,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
           type="button"
           disabled={transcribingAudio || processing}
           onClick={() => audioInputRef.current?.click()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 cursor-pointer"
         >
           {transcribingAudio ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -180,19 +180,19 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 space-y-6">
         {dashboardSection}
         {audioIngestCard}
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-6 sm:p-8 text-center space-y-5">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEF3F8] text-[#1E3A5F]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6 sm:p-8 text-center space-y-5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]">
             <Layers className="h-6 w-6" />
           </div>
 
           <div className="space-y-2 max-w-2xl mx-auto">
-            <p className="text-xs font-bold text-[#1E3A5F]">
+            <p className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
               مرحله ۱ از ۵ · دریافت و استخراج اتمی فایل‌ها
             </p>
-            <h2 className="text-xl font-extrabold text-[#1A1816]">
+            <h2 className="text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
               تدوین مرحله‌به‌مرحله کتاب بدون افت محتوا
             </h2>
-            <p className="text-sm text-[#57534E] leading-7">
+            <p className="text-sm text-[#57534E] dark:text-[#A8B3C5] leading-7">
               در این استودیو همه کارها یک‌جا و بی‌کنترل انجام نمی‌شوند. در مرحله اول فقط فایل‌های ورودی شما خوانده و واحدهای متنی استخراج می‌شوند؛ سپس در مراحل بعدی با تأیید شما ادغام، فصل‌بندی، کادربندی و خروجی نهایی انجام می‌گیرد.
             </p>
           </div>
@@ -204,7 +204,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
                 disabled={ingestingWorkspaceQueue || processing}
                 onClick={() => void onIngestWorkspaceQueue()}
                 data-testid="stage1-ingest-workspace-queue-btn"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#14532D] px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer shadow-xs"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#14532D] dark:bg-[#1D6B40] px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer shadow-xs"
               >
                 {ingestingWorkspaceQueue ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -224,7 +224,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
                 type="button"
                 disabled={processing}
                 onClick={() => void onRunStage1Ingest()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1E3A5F] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#162C49] disabled:opacity-60 cursor-pointer shadow-xs"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer shadow-xs"
               >
                 {processing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -241,7 +241,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               <button
                 type="button"
                 onClick={onLoadDemoFiles}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E3A5F] bg-white px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" />
                 بارگذاری ۲ فایل نمونه برای تست مرحله‌به‌مرحله
@@ -252,7 +252,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenGoogleDriveImport}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer"
               >
                 <FolderOpen className="h-4 w-4" />
                 افزودن از Google Drive / Sheets
@@ -262,7 +262,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             <button
               type="button"
               onClick={onOpenMobileSidebar}
-              className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1E3A5F] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
+              className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
             >
               انتخاب فایل از دستگاه
             </button>
@@ -270,12 +270,12 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
         </div>
 
         {/* 5-Stage Authoring Workflow Overview */}
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-5 space-y-3.5">
-          <div className="flex items-center justify-between border-b border-[#EFECE4] pb-2.5">
-            <h3 className="text-sm font-extrabold text-[#1A1816]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#EFECE4] dark:border-[#222D3D] pb-2.5">
+            <h3 className="text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
               نقشه راه ۵ مرحله‌ای تدوین کتاب
             </h3>
-            <span className="text-[11px] text-[#78716C]">
+            <span className="text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
               هر مرحله یک وظیفه مشخص و مستقل دارد
             </span>
           </div>
@@ -286,14 +286,14 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
                 key={st.stage}
                 className={`rounded-lg border p-3 space-y-1.5 ${
                   st.stage === 1
-                    ? 'border-[#1E3A5F] bg-[#F5F8FC]'
-                    : 'border-[#E7E2D8] bg-[#FAF9F6]'
+                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F5F8FC] dark:bg-[#152030]'
+                    : 'border-[#E7E2D8] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117]'
                 }`}
               >
-                <div className="text-xs font-extrabold text-[#1E3A5F]">
+                <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
                   {st.shortTitleFa}
                 </div>
-                <p className="text-[11px] text-[#57534E] leading-5">
+                <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] leading-5">
                   {st.singleResponsibilityFa}
                 </p>
               </li>
@@ -307,15 +307,15 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 space-y-6">
       {dashboardSection}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] dark:border-[#263142] pb-4">
         <div className="space-y-1">
-          <p className="text-xs font-bold text-[#14532D]">
+          <p className="text-xs font-bold text-[#14532D] dark:text-[#6EE7B7]">
             مرحله ۱ تکمیل شد · استخراج اتمی بدون تغییر یا حذف محتوا
           </p>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816]">
+          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
             فایل‌های منبع ثبت‌شده در پروژه
           </h2>
-          <p className="text-xs sm:text-sm text-[#57534E]">
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A8B3C5]">
             فایل‌های زیر استخراج و در پایگاه داده ثبت شده‌اند. هنوز ادغام یا تغییر فصل‌بندی انجام نشده تا ابتدا صحت ورودی‌ها را بررسی کنید.
           </p>
         </div>
@@ -327,7 +327,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               disabled={ingestingWorkspaceQueue || processing}
               onClick={() => void onIngestWorkspaceQueue()}
               data-testid="stage1-header-ingest-workspace-queue-btn"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#14532D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0F3F22] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#14532D] dark:bg-[#1D6B40] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0F3F22] disabled:opacity-50 cursor-pointer"
             >
               {ingestingWorkspaceQueue ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -345,7 +345,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             <button
               type="button"
               onClick={onOpenGoogleDriveImport}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] bg-white px-3.5 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#EEF3F8] cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#161D27] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
             >
               <FolderOpen className="h-4 w-4" />
               <span>افزودن از Google Drive / Sheets</span>
@@ -356,7 +356,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               type="button"
               disabled={processing}
               onClick={() => void onRunStage1Ingest()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer"
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -373,38 +373,38 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
 
       {/* Stage 1 KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-          <div className="text-xs text-[#57534E]">تعداد فایل‌های منبع</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+          <div className="text-xs text-[#57534E] dark:text-[#A8B3C5]">تعداد فایل‌های منبع</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
             {toPersianDigits(sourceFiles.length)}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C]">ذخیره‌شده با شناسه منبع</div>
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">ذخیره‌شده با شناسه منبع</div>
         </div>
 
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-          <div className="text-xs text-[#57534E]">واحدهای متنی اتمی استخراج‌شده</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+          <div className="text-xs text-[#57534E] dark:text-[#A8B3C5]">واحدهای متنی اتمی استخراج‌شده</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D] dark:text-[#6EE7B7]">
             {toPersianDigits(contentUnitsCount)}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C]">پاراگراف‌ها، جداول و تیترها</div>
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">پاراگراف‌ها، جداول و تیترها</div>
         </div>
 
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-          <div className="text-xs text-[#57534E]">مجموع کلمات ورودی</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1A1816]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+          <div className="text-xs text-[#57534E] dark:text-[#A8B3C5]">مجموع کلمات ورودی</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1A1816] dark:text-[#E8ECF2]">
             {toPersianDigits(totalWords.toLocaleString('en-US'))}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C]">آماده برای ممیزی مرحله ۲</div>
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">آماده برای ممیزی مرحله ۲</div>
         </div>
       </div>
 
       {audioIngestCard}
 
       {/* Ingested Source Files Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] bg-white">
+      <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
         <table className="w-full text-right text-xs">
           <thead>
-            <tr className="bg-[#FAF9F6] border-b border-[#E2DDD3] text-[#44403C]">
+            <tr className="bg-[#FAF9F6] dark:bg-[#0D1117] border-b border-[#E2DDD3] dark:border-[#263142] text-[#44403C] dark:text-[#B8C4D6]">
               <th className="px-4 py-2.5 font-bold">#</th>
               <th className="px-4 py-2.5 font-bold">نام فایل</th>
               <th className="px-4 py-2.5 font-bold">فرمت</th>
@@ -412,20 +412,20 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               <th className="px-4 py-2.5 font-bold">تعداد کلمات</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EFECE4]">
+          <tbody className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
             {sourceFiles.map((file, idx) => (
-              <tr key={file.id} className="hover:bg-[#FCFBF8]">
-                <td className="px-4 py-2.5 tabular-nums text-[#78716C]">
+              <tr key={file.id} className="hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]">
+                <td className="px-4 py-2.5 tabular-nums text-[#78716C] dark:text-[#8E9BB0]">
                   {toPersianDigits(idx + 1)}
                 </td>
-                <td className="px-4 py-2.5 font-semibold text-[#1A1816]">{file.fileName}</td>
-                <td className="px-4 py-2.5 uppercase font-mono text-[11px] text-[#57534E]">
+                <td className="px-4 py-2.5 font-semibold text-[#1A1816] dark:text-[#E8ECF2]">{file.fileName}</td>
+                <td className="px-4 py-2.5 uppercase font-mono text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
                   {file.format}
                 </td>
-                <td className="px-4 py-2.5 text-[#57534E]">
+                <td className="px-4 py-2.5 text-[#57534E] dark:text-[#A8B3C5]">
                   {ROLE_LABELS[file.fileRole] || file.fileRole}
                 </td>
-                <td className="px-4 py-2.5 tabular-nums font-semibold text-[#1E3A5F]">
+                <td className="px-4 py-2.5 tabular-nums font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                   {toPersianDigits((file.wordCount || 0).toLocaleString('en-US'))}
                 </td>
               </tr>
@@ -435,9 +435,9 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
       </div>
 
       {/* Clear Next-Stage Transition CTA */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-[#C6D5E6] bg-[#EEF3F8] p-4 sm:p-5">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] p-4 sm:p-5">
         <div className="space-y-1 text-right">
-          <div className="text-sm font-extrabold text-[#1E3A5F]">
+          <div className="text-sm font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
             گام بعدی: مرحله ۲ — ادغام بدون افت و کشف تناقض‌ها
           </div>
           <p className="text-xs text-[#3B5578] leading-6">
@@ -450,7 +450,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             <button
               type="button"
               onClick={onGoToStage2}
-              className="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#1E3A5F] bg-white px-4 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#F5F8FC] cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-4 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F5F8FC] dark:hover:bg-[#232E3E] cursor-pointer"
             >
               <span>مشاهده نتایج مرحله ۲</span>
               <ArrowLeft className="h-4 w-4" />
@@ -460,7 +460,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             type="button"
             disabled={processing}
             onClick={() => void onRunStage2Dedup()}
-            className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#162C49] disabled:opacity-60 cursor-pointer shadow-xs"
+            className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer shadow-xs"
           >
             {processing ? (
               <>
@@ -556,15 +556,15 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2DDD3] dark:border-[#263142] pb-4">
         <div className="space-y-1">
-          <p className="text-xs font-bold text-[#14532D]">
+          <p className="text-xs font-bold text-[#14532D] dark:text-[#6EE7B7]">
             مرحله ۵ از ۵ · تأیید نهایی و استودیو خروجی استاندارد
           </p>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816]">
+          <h2 className="text-lg sm:text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
             سند نهایی آماده انتشار و دانلود است
           </h2>
-          <p className="text-xs sm:text-sm text-[#57534E]">
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A8B3C5]">
             «{book.title}» با کادرهای رنگی تفکیک‌شده، راست‌چین استاندارد و فونت {config.fontFamily} برای خروجی آماده است.
           </p>
         </div>
@@ -573,7 +573,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           <button
             type="button"
             onClick={onGoToStage4Preview}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] bg-white px-3 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#FAF9F6] cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
             <span>بازگشت به پیش‌نمایش (مرحله ۴)</span>
@@ -583,20 +583,20 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
 
       {/* Final Sign-Off Checklist */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[#C7DDD0] bg-[#F2F7F4] p-4">
-          <div className="text-xs font-medium text-[#14532D]">نرخ پوشش بدون افت</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D]">
+        <div className="rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] p-4">
+          <div className="text-xs font-medium text-[#14532D] dark:text-[#6EE7B7]">نرخ پوشش بدون افت</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D] dark:text-[#6EE7B7]">
             {toPersianDigits(coverage)}٪
           </div>
           <div className="mt-0.5 text-[11px] text-[#3F6B50]">تمام نکات یکتا حفظ شده</div>
         </div>
 
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-          <div className="text-xs font-medium text-[#57534E]">ساختار نهایی کتاب</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+          <div className="text-xs font-medium text-[#57534E] dark:text-[#A8B3C5]">ساختار نهایی کتاب</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
             {toPersianDigits(book.chapters.length)} فصل
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C]">
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
             {toPersianDigits(
               book.chapters.reduce((sum, ch) => sum + ch.sections.length, 0)
             )}{' '}
@@ -604,12 +604,12 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4">
-          <div className="text-xs font-medium text-[#57534E]">کادرهای رنگی و جداول</div>
-          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F]">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
+          <div className="text-xs font-medium text-[#57534E] dark:text-[#A8B3C5]">کادرهای رنگی و جداول</div>
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
             {toPersianDigits(totalCallouts + totalTables)}
           </div>
-          <div className="mt-0.5 text-[11px] text-[#78716C]">
+          <div className="mt-0.5 text-[11px] text-[#78716C] dark:text-[#8E9BB0]">
             {toPersianDigits(totalCallouts)} کادر موضوعی · {toPersianDigits(totalTables)} جدول
           </div>
         </div>
@@ -617,20 +617,20 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
         <div
           className={`rounded-xl border p-4 ${
             openConflicts > 0
-              ? 'border-[#F2B8B5] bg-[#FEF3F2]'
-              : 'border-[#C7DDD0] bg-[#F2F7F4]'
+              ? 'border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616]'
+              : 'border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E]'
           }`}
         >
           <div
             className={`text-xs font-medium ${
-              openConflicts > 0 ? 'text-[#9A2E1A]' : 'text-[#14532D]'
+              openConflicts > 0 ? 'text-[#9A2E1A] dark:text-[#FCA5A5]' : 'text-[#14532D] dark:text-[#6EE7B7]'
             }`}
           >
             وضعیت تناقض‌ها
           </div>
           <div
             className={`mt-1 text-2xl font-extrabold tabular-nums ${
-              openConflicts > 0 ? 'text-[#9A2E1A]' : 'text-[#14532D]'
+              openConflicts > 0 ? 'text-[#9A2E1A] dark:text-[#FCA5A5]' : 'text-[#14532D] dark:text-[#6EE7B7]'
             }`}
           >
             {openConflicts > 0 ? `${toPersianDigits(openConflicts)} باز` : 'پاک و تأییدشده'}
@@ -639,7 +639,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
             <button
               type="button"
               onClick={onGoToStage2Audit}
-              className="mt-1 text-[11px] font-bold text-[#9A2E1A] underline cursor-pointer"
+              className="mt-1 text-[11px] font-bold text-[#9A2E1A] dark:text-[#FCA5A5] underline cursor-pointer"
             >
               بازگشت به مرحله ۲ برای تعیین‌تکلیف
             </button>
@@ -667,7 +667,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
       />
 
       {openConflicts > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#F2B8B5] bg-[#FEF3F2] px-4 py-3 text-xs text-[#9A2E1A]">
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616] px-4 py-3 text-xs text-[#9A2E1A] dark:text-[#FCA5A5]">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <div className="leading-6">
             هنوز {toPersianDigits(openConflicts)} تناقض در وضعیت «در انتظار تصمیم» دارید. هر دو روایت در کادر هشدار تناقض داخل سند حفظ شده‌اند؛ در صورت تمایل می‌توانید پیش از دانلود، از مرحله ۲ تصمیم نهایی را ثبت کنید.
@@ -676,17 +676,17 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
       )}
 
       {/* Primary Word (.docx) Export Card */}
-      <div className="rounded-2xl border-2 border-[#1E3A5F] bg-white p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border-2 border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] text-white">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
               <FileText className="h-5 w-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-extrabold text-[#1A1816]">
+              <h3 className="text-base font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 فایل استاندارد Microsoft Word (.docx)
               </h3>
-              <p className="text-xs text-[#57534E] leading-6">
+              <p className="text-xs text-[#57534E] dark:text-[#A8B3C5] leading-6">
                 شامل جلد کتاب، فهرست مطالب خودکار، سرفصل‌های استاندارد Heading، کادرهای رنگی تفکیک‌شده برای هر موضوع (هشدار قرمز، مهندسی لاجوردی، مفهومی فیروزه‌ای، پرسش‌وپاسخ بنفش، پروژه زمردی و پژوهش وب) و واژه‌نامه دوزبانه.
               </p>
             </div>
@@ -696,7 +696,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
             type="button"
             disabled={exportingDocx}
             onClick={() => void onDownloadDocx()}
-            className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#162C49] disabled:opacity-60 cursor-pointer shrink-0 shadow-sm"
+            className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer shrink-0 shadow-sm"
           >
             {exportingDocx ? (
               <>
@@ -712,17 +712,17 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 border-t border-[#EFECE4] pt-3 text-[11px] text-[#57534E]">
+        <div className="flex flex-wrap items-center gap-4 border-t border-[#EFECE4] dark:border-[#222D3D] pt-3 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
           <span className="inline-flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D]" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7]" />
             فونت {config.fontFamily} · سایز {toPersianDigits(config.baseFontSizePt)}pt
           </span>
           <span className="inline-flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D]" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7]" />
             قطع {config.paperSize === 'B5' ? 'وزیری (B5)' : 'A4'} · راست‌چین کامل RTL
           </span>
           <span className="inline-flex items-center gap-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D]" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#14532D] dark:text-[#6EE7B7]" />
             {toPersianDigits(book.glossary.length)} مدخل واژه‌نامه · {toPersianDigits(book.footnotes.length)} پاورقی
           </span>
         </div>
@@ -730,14 +730,14 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
 
       {/* Secondary Formats */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 flex items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF3F8] text-[#1E3A5F]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]">
               <FileCode className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-extrabold text-[#1A1816]">نسخه Markdown (.md)</h4>
-              <p className="text-[11px] text-[#57534E] mt-0.5">
+              <h4 className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">نسخه Markdown (.md)</h4>
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] mt-0.5">
                 متن ساختاریافته و تمیز مناسب آرشیو Git یا نشر وب.
               </p>
             </div>
@@ -745,21 +745,21 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           <button
             type="button"
             onClick={onDownloadMarkdown}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#C8C1B4] bg-[#FAF9F6] px-3.5 py-1.5 text-xs font-bold text-[#1A1816] hover:bg-[#EFECE4] cursor-pointer shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#C8C1B4] dark:border-[#3B4A61] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer shrink-0"
           >
-            <Download className="h-3.5 w-3.5 text-[#1E3A5F]" />
+            <Download className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>دانلود MD</span>
           </button>
         </div>
 
-        <div className="rounded-xl border border-[#E2DDD3] bg-white p-4 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 flex items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F3EE] text-[#44403C]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F5F3EE] dark:bg-[#1C2532] text-[#44403C] dark:text-[#B8C4D6]">
               <Printer className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-xs font-extrabold text-[#1A1816]">پیش‌نمایش چاپ استاندارد A4 / PDF</h4>
-              <p className="text-[11px] text-[#57534E] mt-0.5">
+              <h4 className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">پیش‌نمایش چاپ استاندارد A4 / PDF</h4>
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8B3C5] mt-0.5">
                 نمایش صفحه‌بندی دقیق A4 با حاشیه‌های استاندارد، فونت بهینه و ذخیره مستقیم PDF.
               </p>
             </div>
@@ -767,22 +767,22 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           <button
             type="button"
             onClick={onPrintPdf}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] px-3.5 py-1.5 text-xs font-bold text-[#1E3A5F] hover:bg-[#DFEAF5] cursor-pointer shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3.5 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer shrink-0"
           >
-            <Printer className="h-3.5 w-3.5 text-[#1E3A5F]" />
+            <Printer className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>پیش‌نمایش چاپ A4 / PDF</span>
           </button>
         </div>
       </div>
 
       {onOpenGoogleWorkspaceExport && (
-        <div className="rounded-xl border border-[#C7DDD0] bg-[#F2F7F4] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl border border-[#C7DDD0] dark:border-[#1E4D36] bg-[#F2F7F4] dark:bg-[#112A1E] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#14532D] text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#14532D] dark:bg-[#1D6B40] text-white">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div className="space-y-0.5">
-              <h4 className="text-xs sm:text-sm font-extrabold text-[#14532D]">
+              <h4 className="text-xs sm:text-sm font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
                 ارسال به Google Drive و ساخت گزارش در Google Sheets
               </h4>
               <p className="text-[11px] text-[#3F6B50] leading-5">
@@ -793,7 +793,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           <button
             type="button"
             onClick={onOpenGoogleWorkspaceExport}
-            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0F3F22] cursor-pointer shrink-0 shadow-xs"
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#14532D] dark:bg-[#1D6B40] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0F3F22] cursor-pointer shrink-0 shadow-xs"
           >
             <FolderOpen className="h-4 w-4" />
             <span>ارسال به Drive / Sheets</span>

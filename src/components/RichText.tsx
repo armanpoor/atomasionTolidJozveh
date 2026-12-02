@@ -2,6 +2,8 @@ import { Fragment } from 'react';
 import { FootnoteEntry } from '../lib/bookTypes';
 import { segmentBidiTechnicalRuns } from '../lib/ecuTechnicalIntegrity';
 import { toPersianDigits } from '../lib/formatParsers';
+import { isValidInlineMathCandidate } from '../lib/mathRenderer';
+import { MathFormula } from './MathFormula';
 
 interface RichTextProps {
   text: string;
@@ -10,39 +12,66 @@ interface RichTextProps {
 }
 
 function renderBidiRuns(chunk: string, keyPrefix: string) {
-  const segments = segmentBidiTechnicalRuns(chunk);
-  return segments.map((part, pIdx) => {
-    const key = `${keyPrefix}-${pIdx}`;
-    if (part.kind === 'ltr_code') {
-      return (
-        <code
-          key={key}
-          dir="ltr"
-          className="mx-0.5 inline-block rounded border border-[#D4E0EE] bg-[#EEF3F8] px-1.5 py-0.5 font-mono text-[0.86em] font-semibold leading-none text-[#1E3A5F] align-baseline"
-        >
-          {part.text}
-        </code>
-      );
+  const mathTokenRx = /(\$\$[^$]+\$\$|\\\[[^\]]+\\\]|\\\([^)]+\\\)|\$`[^`]+`\$|\$[^$\n]+\$)/g;
+  const mathParts = chunk.split(mathTokenRx).filter(Boolean);
+
+  return mathParts.map((mPart, mIdx) => {
+    const mKey = `${keyPrefix}-m${mIdx}`;
+    if (
+      (mPart.startsWith('$$') && mPart.endsWith('$$') && mPart.length > 4) ||
+      (mPart.startsWith('\\[') && mPart.endsWith('\\]') && mPart.length > 4)
+    ) {
+      return <MathFormula key={mKey} expr={mPart} displayMode />;
     }
-    if (part.kind === 'ltr_tech') {
-      return (
-        <span
-          key={key}
-          dir="ltr"
-          className="inline-block font-medium text-[#1E3A5F] tabular-nums"
-        >
-          {part.text}
-        </span>
-      );
+    if (
+      (mPart.startsWith('\\(') && mPart.endsWith('\\)') && mPart.length > 4) ||
+      (mPart.startsWith('$`') && mPart.endsWith('`$') && mPart.length > 4)
+    ) {
+      return <MathFormula key={mKey} expr={mPart} />;
     }
-    return <Fragment key={key}>{part.text}</Fragment>;
+    if (
+      mPart.startsWith('$') &&
+      mPart.endsWith('$') &&
+      mPart.length > 2 &&
+      isValidInlineMathCandidate(mPart.slice(1, -1))
+    ) {
+      return <MathFormula key={mKey} expr={mPart} />;
+    }
+
+    const segments = segmentBidiTechnicalRuns(mPart);
+    return segments.map((part, pIdx) => {
+      const key = `${mKey}-${pIdx}`;
+      if (part.kind === 'ltr_code') {
+        return (
+          <code
+            key={key}
+            dir="ltr"
+            className="mx-0.5 inline-block rounded border border-[#D4E0EE] bg-[#EEF3F8] dark:bg-[#172436] px-1.5 py-0.5 font-mono text-[0.86em] font-semibold leading-none text-[#1E3A5F] dark:text-[#7EB3F5] align-baseline"
+          >
+            {part.text}
+          </code>
+        );
+      }
+      if (part.kind === 'ltr_tech') {
+        return (
+          <span
+            key={key}
+            dir="ltr"
+            className="inline-block font-medium text-[#1E3A5F] tabular-nums"
+          >
+            {part.text}
+          </span>
+        );
+      }
+      return <Fragment key={key}>{part.text}</Fragment>;
+    });
   });
 }
 
 export function RichText({ text, footnoteMap, onSelectFootnote }: RichTextProps) {
   const safeText = typeof text === 'string' ? text : '';
   if (!safeText) return null;
-  const tokenRx = /(\*\*[^*]+\*\*|\[\[\d+\]\]\(#footnote-\d+\)|`[^`]+`)/g;
+  const tokenRx = /(\*\*(?:[^*]|\*(?!\*))+\*\*|\[\[\d+\]\]\(#footnote-\d+\)|`[^`]+`)/g;
   const parts = safeText.split(tokenRx).filter(Boolean);
 
   return (
@@ -58,7 +87,7 @@ export function RichText({ text, footnoteMap, onSelectFootnote }: RichTextProps)
               type="button"
               onClick={() => entry && onSelectFootnote?.(entry)}
               title={entry ? entry.text : `پانویس ${toPersianDigits(fnId)}`}
-              className="mx-0.5 inline-block align-super text-[11px] font-bold text-[#1E3A5F] hover:underline cursor-pointer"
+              className="mx-0.5 inline-block align-super text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
             >
               [{toPersianDigits(fnId)}]
             </button>
@@ -67,7 +96,7 @@ export function RichText({ text, footnoteMap, onSelectFootnote }: RichTextProps)
 
         if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
           return (
-            <strong key={idx} className="font-bold text-[#1A1816]">
+            <strong key={idx} className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">
               {renderBidiRuns(seg.slice(2, -2), `b-${idx}`)}
             </strong>
           );
@@ -78,7 +107,7 @@ export function RichText({ text, footnoteMap, onSelectFootnote }: RichTextProps)
             <code
               key={idx}
               dir="ltr"
-              className="mx-0.5 inline-block rounded border border-[#D4E0EE] bg-[#EEF3F8] px-1.5 py-0.5 font-mono text-[0.86em] font-semibold leading-none text-[#1E3A5F]"
+              className="mx-0.5 inline-block rounded border border-[#D4E0EE] bg-[#EEF3F8] dark:bg-[#172436] px-1.5 py-0.5 font-mono text-[0.86em] font-semibold leading-none text-[#1E3A5F] dark:text-[#7EB3F5]"
             >
               {seg.slice(1, -1)}
             </code>
