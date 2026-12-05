@@ -28,7 +28,7 @@ export function AdaptiveVisualRenderer({ payload }: AdaptiveVisualRendererProps)
 
   if (isDisabled) {
     return (
-      <div className="my-4 rounded-lg border border-slate-300 bg-slate-100 p-4 text-center text-xs text-slate-500">
+      <div className="my-4 rounded-lg border border-slate-300 dark:border-[#263142] bg-slate-100 dark:bg-[#161D27] p-4 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
         این مهارت بصری ({payload.skillId} v{payload.skillVersion}) توسط مدیر غیرفعال شده است.
       </div>
     );
@@ -56,8 +56,8 @@ export function AdaptiveVisualRenderer({ payload }: AdaptiveVisualRendererProps)
 
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>
             خطای اعتبارسنجی داده‌های مهندسی؛ نمایش خودکار در قالب جدول ساختاریافته پارامترها (Fallback).
           </span>
@@ -140,7 +140,7 @@ export function AdaptiveVisualRenderer({ payload }: AdaptiveVisualRendererProps)
 
     default:
       content = (
-        <div className="my-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+        <div className="my-4 rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#161D27] p-4 text-xs text-slate-600 dark:text-[#94A3B8]">
           رندر مناسب برای مهارت {payload.skillId} تعریف نشده است.
         </div>
       );
@@ -149,14 +149,14 @@ export function AdaptiveVisualRenderer({ payload }: AdaptiveVisualRendererProps)
   return (
     <div className="relative">
       {isStaging && (
-        <div className="mb-2 flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50/90 px-3.5 py-2 text-xs font-medium text-amber-900 shadow-2xs">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-medium text-amber-900 dark:text-amber-200 shadow-2xs">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
+            <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               مهارت پیشنهادی جدید (Staging) — در انتظار تایید مدیر در پنل حاکمیت مهارت‌ها
             </span>
           </div>
-          <span className="font-mono text-[11px] text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded" dir="ltr">
+          <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-900/50 px-2 py-0.5 rounded" dir="ltr">
             {payload.skillId} v{payload.skillVersion}
           </span>
         </div>

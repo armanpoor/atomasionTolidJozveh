@@ -459,8 +459,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         {/* 1. Saved Projects */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1A1816]">
-              <FolderOpen className="h-4 w-4 text-[#1E3A5F]" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+              <FolderOpen className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
               <span>پروژه‌های من ({toPersianDigits(projects.length)})</span>
             </div>
             <button
@@ -483,8 +483,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     key={p.id}
                     className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
                       selected
-                        ? 'border-[#1E3A5F] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F]'
-                        : 'border-[#E5E0D6] bg-white dark:bg-[#161D27] text-[#1A1816] hover:border-[#CFC8B9]'
+                        ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                        : 'border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] text-[#1A1816] dark:text-[#E8ECF2] hover:border-[#CFC8B9] dark:hover:border-[#3A4A61]'
                     }`}
                   >
                     <button
@@ -502,7 +502,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         type="button"
                         onClick={() => onDeleteProject(p.id)}
                         aria-label={`حذف پروژه ${p.title}`}
-                        className="p-1.5 rounded-md text-[#9A3412] hover:bg-[#FDF2F0] dark:hover:bg-[#3A1C1C] cursor-pointer shrink-0"
+                        className="p-1.5 rounded-md text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FDF2F0] dark:hover:bg-[#3A1C1C] cursor-pointer shrink-0"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -524,7 +524,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
 
         {/* 2. 4 Workflow Modes */}
         <section className="space-y-2 border-t border-[#EAE5DA] dark:border-[#263142] pt-4">
-          <div className="text-xs font-bold text-[#1A1816]">۱. انتخاب سناریوی پردازش</div>
+          <div className="text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">۱. انتخاب سناریوی پردازش</div>
           <div className="grid grid-cols-2 gap-2">
             {WORKFLOW_MODES.map((m) => {
               const Icon = m.Icon;
@@ -537,8 +537,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   disabled={processing}
                   className={`rounded-lg border p-2.5 text-right transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#1E3A5F] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F]'
-                      : 'border-[#E5E0D6] bg-white dark:bg-[#161D27] text-[#1A1816] hover:border-[#C9C1B2]'
+                      ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#93C5FD]'
+                      : 'border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] text-[#1A1816] dark:text-[#E8ECF2] hover:border-[#C9C1B2] dark:hover:border-[#3A4A61]'
                   }`}
                 >
                   <div className="flex items-center gap-1.5 font-bold text-[11.5px]">
@@ -557,7 +557,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         {/* 3. Multi-file Dropzone + Upload History Tab + Source Files Search & Diff View */}
         <section className="border-t border-[#EAE5DA] dark:border-[#263142] pt-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-bold text-[#1A1816]">
+            <div className="text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
               ۲. فایل‌های ورودی ({activeWorkflowMode === 'master_update' ? 'مرجع + تکمیلی' : 'چندفایلی'})
             </div>
             {ingestedFilesCount > 0 && (
@@ -584,8 +584,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               onClick={() => setFilesSectionTab('active_queue')}
               className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                 filesSectionTab === 'active_queue'
-                  ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] shadow-xs'
-                  : 'text-[#57534E] hover:text-[#1A1816]'
+                  ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+                  : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
               }`}
             >
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -601,8 +601,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               onClick={() => setFilesSectionTab('upload_history')}
               className={`flex min-h-[34px] items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
                 filesSectionTab === 'upload_history'
-                  ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] shadow-xs'
-                  : 'text-[#57534E] hover:text-[#1A1816]'
+                  ? 'bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] shadow-xs'
+                  : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
               }`}
             >
               <History className="h-3.5 w-3.5 shrink-0" />
@@ -620,7 +620,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E3A5F]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     <History className="h-3.5 w-3.5 shrink-0" />
                     <span>تاریخچه فایل‌های ثبت‌شده (Upload History)</span>
                   </div>
@@ -633,7 +633,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     type="button"
                     data-testid="sidebar-upload-history-clear-btn"
                     onClick={handleClearUploadHistoryInternal}
-                    className="shrink-0 rounded-md border border-[#E5E0D6] bg-[#FAF9F5] dark:bg-[#161D27] px-2 py-1 text-[10px] font-bold text-[#9A3412] hover:bg-[#FDF2F0] dark:hover:bg-[#3A1C1C] cursor-pointer"
+                    className="shrink-0 rounded-md border border-[#E5E0D6] dark:border-[#334155] bg-[#FAF9F5] dark:bg-[#1C2532] px-2 py-1 text-[10px] font-bold text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FDF2F0] dark:hover:bg-[#3A1C1C] cursor-pointer"
                   >
                     پاک کردن تاریخچه
                   </button>
@@ -643,7 +643,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               {totalTokensSavedInHistory > 0 && (
                 <div
                   data-testid="sidebar-upload-history-token-savings"
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] dark:bg-[#161D27] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#14532D]"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] dark:border-[#244B34] bg-[#F0FDF4] dark:bg-[#13291D] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#14532D] dark:text-[#6EE7B7]"
                 >
                   <span className="flex items-center gap-1">
                     <Scissors className="h-3.5 w-3.5 shrink-0" />
@@ -658,7 +658,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               {effectiveUploadHistory.length > 0 && (
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#78716C]"
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#78716C] dark:text-[#8E9BB0]"
                     aria-hidden="true"
                   />
                   <input
@@ -667,7 +667,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     value={uploadHistoryFilter}
                     onChange={(e) => setUploadHistoryFilter(e.target.value)}
                     placeholder="جستجو در تاریخچه آپلود (نام فایل، پروژه، فرمت)..."
-                    className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] py-1.5 pr-8 pl-7 text-[11px] text-[#1A1816] placeholder:text-[#8C857B] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-1.5 pr-8 pl-7 text-[11px] text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C857B] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
                   />
                   {uploadHistoryFilter.trim().length > 0 && (
                     <button
@@ -685,7 +685,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               {filteredUploadHistory.length === 0 ? (
                 <div
                   data-testid="sidebar-upload-history-empty"
-                  className="rounded-lg border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-5 text-center text-[11px] text-[#57534E]"
+                  className="rounded-lg border border-dashed border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-5 text-center text-[11px] text-[#57534E] dark:text-[#A8B3C5]"
                 >
                   {effectiveUploadHistory.length === 0
                     ? 'هنوز فایلی در تاریخچه آپلودها ثبت نشده است. به‌محض استخراج فایل در مرحله ۱، گزارش کامل آن در اینجا ذخیره می‌شود.'
@@ -720,22 +720,22 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         key={entry.id}
                         data-testid="sidebar-upload-history-item"
                         data-history-classification={entry.classification}
-                        className="rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-2.5 text-xs space-y-1.5 hover:border-[#C9C1B2]"
+                        className="rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-2.5 text-xs space-y-1.5 hover:border-[#C9C1B2] dark:hover:border-[#3A4A61]"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <div
-                              className="truncate font-bold text-[#1A1816]"
+                              className="truncate font-bold text-[#1A1816] dark:text-[#E8ECF2]"
                               dir="auto"
                               title={entry.fileName}
                             >
                               {entry.fileName}
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
-                              <span className="rounded bg-[#E9F0F8] dark:bg-[#172436] px-1.5 py-0.5 font-mono font-bold text-[#1E3A5F]">
+                              <span className="rounded bg-[#E9F0F8] dark:bg-[#172436] px-1.5 py-0.5 font-mono font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                                 {String(entry.format).toUpperCase()}
                               </span>
-                              <span className="rounded bg-[#EAE5DA] dark:bg-[#1C2532] px-1.5 py-0.5 font-semibold text-[#44403C]">
+                              <span className="rounded bg-[#EAE5DA] dark:bg-[#1C2532] px-1.5 py-0.5 font-semibold text-[#44403C] dark:text-[#CBD5E1]">
                                 {roleLabel}
                               </span>
                               {formattedDate && (
@@ -750,10 +750,10 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                           <span
                             className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               entry.classification === 'rejected_non_automotive'
-                                ? 'bg-[#FEF2F2] dark:bg-[#161D27] text-[#991B1B] border border-[#FCA5A5]'
+                                ? 'bg-[#FEF2F2] dark:bg-[#2D1616] text-[#991B1B] dark:text-[#FCA5A5] border border-[#FCA5A5] dark:border-[#7F1D1D]'
                                 : entry.classification === 'mixed_hybrid_pruned'
-                                  ? 'bg-[#FFFBEB] dark:bg-[#1C2532] text-[#92400E] border border-[#FCD34D]'
-                                  : 'bg-[#F0FDF4] dark:bg-[#161D27] text-[#14532D] border border-[#BBF7D0]'
+                                  ? 'bg-[#FFFBEB] dark:bg-[#2A2010] text-[#92400E] dark:text-[#FCD34D] border border-[#FCD34D] dark:border-[#78350F]'
+                                  : 'bg-[#F0FDF4] dark:bg-[#13291D] text-[#14532D] dark:text-[#6EE7B7] border border-[#BBF7D0] dark:border-[#244B34]'
                             }`}
                           >
                             {entry.classification === 'rejected_non_automotive'
@@ -766,7 +766,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
 
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#57534E] dark:text-[#A8B3C5] tabular-nums">
                           <span className="truncate max-w-[180px]" title={entry.projectTitle}>
-                            پروژه: <strong className="text-[#1A1816]">{entry.projectTitle}</strong>
+                            پروژه: <strong className="text-[#1A1816] dark:text-[#E8ECF2]">{entry.projectTitle}</strong>
                           </span>
                           <span>
                             {toPersianDigits(entry.unitCount)} واحد · {toPersianDigits(entry.wordCount)} کلمه
@@ -777,10 +777,10 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         {(entry.classification === 'mixed_hybrid_pruned' ||
                           entry.estimatedTokensSaved > 0 ||
                           entry.summaryFa) && (
-                          <div className="rounded border border-[#EAE5DA] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2 py-1 text-[10px] leading-4 text-[#44403C]">
+                          <div className="rounded border border-[#EAE5DA] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2 py-1 text-[10px] leading-4 text-[#44403C] dark:text-[#CBD5E1]">
                             {entry.summaryFa}
                             {entry.estimatedTokensSaved > 0 && (
-                              <span className="mr-1 font-bold text-[#14532D]">
+                              <span className="mr-1 font-bold text-[#14532D] dark:text-[#6EE7B7]">
                                 (صرفه‌جویی {toPersianDigits(entry.estimatedTokensSaved)} توکن ·{' '}
                                 {toPersianDigits(entry.tokenSavingsPercent)}٪)
                               </span>
@@ -820,8 +820,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   data-testid="sidebar-preprocess-summary-card"
                   className={`rounded-lg border p-2.5 text-[11px] leading-5 space-y-1 ${
                     queuedPreprocessSummary.rejectedCount > 0
-                      ? 'border-[#FCA5A5] bg-[#FEF2F2] dark:bg-[#161D27] text-[#991B1B]'
-                      : 'border-[#FCD34D] bg-[#FFFBEB] dark:bg-[#1C2532] text-[#92400E]'
+                      ? 'border-[#FCA5A5] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#2D1616] text-[#991B1B] dark:text-[#FCA5A5]'
+                      : 'border-[#FCD34D] dark:border-[#78350F] bg-[#FFFBEB] dark:bg-[#2A2010] text-[#92400E] dark:text-[#FCD34D]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 font-bold">
@@ -830,7 +830,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       <span>گزارش پیش‌پردازش هوشمند فایل‌های ورودی (۰ توکن)</span>
                     </span>
                     {queuedPreprocessSummary.totalSavedTokens > 0 && (
-                      <span className="rounded bg-white/80 dark:bg-[#161D27]/80 px-1.5 py-0.5 font-mono text-[10px] text-[#14532D]">
+                      <span className="rounded bg-white/80 dark:bg-[#161D27]/80 px-1.5 py-0.5 font-mono text-[10px] text-[#14532D] dark:text-[#6EE7B7]">
                         صرفه‌جویی {toPersianDigits(queuedPreprocessSummary.totalSavedTokens)} توکن
                       </span>
                     )}
@@ -857,7 +857,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 جستجو و فیلتر فایل‌های منبع پروژه بر اساس نام
               </label>
               <Search
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#78716C]"
+                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#78716C] dark:text-[#8E9BB0]"
                 aria-hidden="true"
               />
               <input
@@ -867,7 +867,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 value={sourceFileFilter}
                 onChange={(e) => setSourceFileFilter(e.target.value)}
                 placeholder="جستجوی نام فایل منبع در این پروژه..."
-                className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] py-1.5 pr-8 pl-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C857B] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] py-1.5 pr-8 pl-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C857B] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
               />
               {sourceFileFilter.trim().length > 0 && (
                 <button
@@ -887,7 +887,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             filteredSourceFiles.length === 0 ? (
               <div
                 data-testid="sidebar-source-files-empty"
-                className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 py-2 text-[11px] text-[#57534E]"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 py-2 text-[11px] text-[#57534E] dark:text-[#A8B3C5]"
               >
                 <span className="truncate">
                   فایلی با نام «{sourceFileFilter.trim()}» یافت نشد.
@@ -909,11 +909,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   <li
                     key={sf.id}
                     data-testid="sidebar-source-file-item"
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2.5 py-2 text-xs transition-colors hover:border-[#CFC8B9]"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E0D6] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2.5 py-2 text-xs transition-colors hover:border-[#CFC8B9] dark:hover:border-[#3A4A61]"
                   >
                     <div className="min-w-0 flex-1">
                       <div
-                        className="truncate font-bold text-[#1A1816]"
+                        className="truncate font-bold text-[#1A1816] dark:text-[#E8ECF2]"
                         dir="auto"
                         title={sf.fileName}
                       >
@@ -921,7 +921,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                           seg.matched ? (
                             <mark
                               key={idx}
-                              className="rounded-xs bg-[#FEF3C7] dark:bg-[#2A2010] px-0.5 text-[#1A1816]"
+                              className="rounded-xs bg-[#FEF3C7] dark:bg-[#422006] px-0.5 text-[#1A1816] dark:text-[#FDE68A]"
                             >
                               {seg.text}
                             </mark>
@@ -930,8 +930,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                           )
                         )}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-[#78716C] tabular-nums">
-                        <span className="font-mono font-semibold text-[#1E3A5F]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-[#78716C] dark:text-[#8E9BB0] tabular-nums">
+                        <span className="font-mono font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                           {sf.format.toUpperCase()}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -952,7 +952,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       onClick={() => setRequestedDiffFileId(sf.id)}
                       aria-label={`مقایسه فایل ${sf.fileName}`}
                       title="مشاهده مقایسه نسخه منبع و نسخه ثبت‌شده (Diff View)"
-                      className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-md border border-[#DDE6F0] bg-[#F5F8FC] dark:bg-[#161D27] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:bg-[#E9F0F8] dark:hover:bg-[#1F314A] cursor-pointer whitespace-nowrap"
+                      className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-md border border-[#DDE6F0] dark:border-[#2E486B] bg-[#F5F8FC] dark:bg-[#1C2532] px-2 py-1 text-[10.5px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:bg-[#E9F0F8] dark:hover:bg-[#1F314A] cursor-pointer whitespace-nowrap"
                     >
                       <FileDiff className="h-3 w-3 shrink-0" />
                       <span>مقایسه</span>
@@ -983,7 +983,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               className="rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] p-2.5 space-y-2 shadow-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#1E3A5F] cursor-pointer tabular-nums">
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] cursor-pointer tabular-nums">
                   <input
                     type="checkbox"
                     data-testid="sidebar-bulk-select-all"
@@ -1017,7 +1017,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   aria-label="انتخاب نقش فایل برای اعمال گروهی"
                   value={bulkTargetRole}
                   onChange={(e) => setBulkTargetRole(e.target.value as FileRole)}
-                  className="flex-1 min-w-[125px] rounded-md border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#161D27] px-2 py-1.5 text-[11px] font-semibold text-[#1A1816] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                  className="flex-1 min-w-[125px] rounded-md border border-[#C6D5E6] dark:border-[#2E486B] bg-white dark:bg-[#0D1117] px-2 py-1.5 text-[11px] font-semibold text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
                 >
                   <option value="supplement">فایل تکمیلی (Supplement)</option>
                   <option value="standard">استاندارد (Standard)</option>
@@ -1132,13 +1132,13 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="flex w-full items-center justify-between text-xs font-bold text-[#1A1816] py-1 cursor-pointer"
+            className="flex w-full items-center justify-between text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] py-1 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E3A5F]" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
               تنظیمات مدل هوش مصنوعی، صفحه‌آرایی و جستجوی گوگل
             </span>
-            <span className="text-[11px] text-[#1E3A5F]">
+            <span className="text-[11px] text-[#1E3A5F] dark:text-[#7EB3F5]">
               {showAdvanced ? 'بستن' : 'نمایش'}
             </span>
           </button>
@@ -1182,14 +1182,14 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       data-testid="sidebar-deployment-phase-box"
                       className={`rounded-lg border p-2.5 space-y-2 ${
                         isPhase1Locked
-                          ? 'border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#161D27]'
-                          : 'border-[#BFDBFE] bg-[#EFF6FF] dark:bg-[#172436]'
+                          ? 'border-[#86EFAC] dark:border-[#244B34] bg-[#F0FDF4] dark:bg-[#13291D]'
+                          : 'border-[#BFDBFE] dark:border-[#2E486B] bg-[#EFF6FF] dark:bg-[#172436]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-[11px] font-extrabold ${
-                            isPhase1Locked ? 'text-[#14532D]' : 'text-[#1E3A8A]'
+                            isPhase1Locked ? 'text-[#14532D] dark:text-[#6EE7B7]' : 'text-[#1E3A8A] dark:text-[#93C5FD]'
                           }`}
                         >
                           {isPhase1Locked
@@ -1217,7 +1217,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             className={`rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer ${
                               isPhase1Locked
                                 ? 'border-[#14532D] bg-[#14532D] text-white'
-                                : 'border-[#CBD5E1] bg-white dark:bg-[#161D27] text-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
+                                : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
                             }`}
                           >
                             فاز ۱ · سهمیه داخلی
@@ -1229,7 +1229,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             className={`rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors cursor-pointer ${
                               !isPhase1Locked
                                 ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                                : 'border-[#CBD5E1] bg-white dark:bg-[#161D27] text-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
+                                : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#232E3E]'
                             }`}
                           >
                             فاز ۲ · هر مدل و API
@@ -1240,7 +1240,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       <p
                         data-testid="sidebar-builtin-neon-quota-badge"
                         className={`text-[10px] leading-4 ${
-                          isPhase1Locked ? 'text-[#166534]' : 'text-[#1E40AF]'
+                          isPhase1Locked ? 'text-[#166534] dark:text-[#A7F3D0]' : 'text-[#1E40AF] dark:text-[#BFDBFE]'
                         }`}
                       >
                         {isPhase1Locked
@@ -1254,9 +1254,9 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] truncate">
                           {summary.providerLabel}
                         </div>
-                        <div className="text-[10.5px] text-[#57534E] truncate">
+                        <div className="text-[10.5px] text-[#57534E] dark:text-[#A8B3C5] truncate">
                           مدل فعال:{' '}
-                          <strong className="font-mono text-[#1E3A5F]" dir="ltr">
+                          <strong className="font-mono text-[#1E3A5F] dark:text-[#93C5FD]" dir="ltr">
                             {currentModelId}
                           </strong>
                         </div>
@@ -1277,7 +1277,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       <div className="space-y-1">
                         <label
                           htmlFor="sidebar-ai-provider-select"
-                          className="block font-bold text-[#1A1816]"
+                          className="block font-bold text-[#1A1816] dark:text-[#E8ECF2]"
                         >
                           ارائه‌دهنده هوش مصنوعی (Provider / API)
                         </label>
@@ -1323,7 +1323,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     <div className="space-y-1.5">
                       <label
                         htmlFor="sidebar-ai-model-preset-select"
-                        className="block font-bold text-[#1A1816]"
+                        className="block font-bold text-[#1A1816] dark:text-[#E8ECF2]"
                       >
                         انتخاب مدل آماده یا ورود آزاد هر شناسه مدل (Model ID)
                       </label>
@@ -1386,7 +1386,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                                 });
                               }
                             }}
-                            className="w-full rounded-lg border border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-2 text-xs text-[#1A1816]"
+                            className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                           >
                             {activeProviderMeta.presets.map((preset) => (
                               <option key={preset.modelId} value={preset.modelId}>
@@ -1424,7 +1424,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             }
                           }}
                           placeholder="شناسه هر مدل دلخواه (مثلاً gemini-4-neon، claude-opus-5-5، gpt-6.2-sol...)"
-                          className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 font-mono text-[11px] text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none disabled:bg-[#F5F3EE] disabled:text-[#78716C] disabled:cursor-not-allowed"
+                          className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 font-mono text-[11px] text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none disabled:bg-[#F5F3EE] dark:disabled:bg-[#101620] disabled:text-[#78716C] dark:disabled:text-[#7E8EA6] disabled:cursor-not-allowed"
                         />
                       </div>
                     </div>
@@ -1435,13 +1435,13 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               {/* Thinking level */}
               {providerConfig.provider === 'google_aistudio' && (
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-[#1A1816]">سطح دقت و استدلال</label>
+                  <label className="block font-bold text-[#1A1816] dark:text-[#E8ECF2]">سطح دقت و استدلال</label>
                   <select
                     value={config.aiThinkingLevel}
                     onChange={(e) =>
                       onChangeConfig({ aiThinkingLevel: e.target.value as AiThinkingLevel })
                     }
-                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-xs text-[#1A1816]"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                   >
                     <option value="HIGH">بالا (HIGH — پیش‌فرض)</option>
                     <option value="MEDIUM">متوسط (MEDIUM)</option>
@@ -1458,7 +1458,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
 
               {/* Isolated Google Search Mode */}
               <div className="space-y-1.5">
-                <label className="flex items-center gap-1.5 font-bold text-[#5B21B6]">
+                <label className="flex items-center gap-1.5 font-bold text-[#5B21B6] dark:text-[#C4B5FD]">
                   <Globe className="h-3.5 w-3.5" />
                   جستجوی گوگل (ایزوله با لینک منبع)
                 </label>
@@ -1467,7 +1467,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   onChange={(e) =>
                     onChangeConfig({ googleSearchMode: e.target.value as GoogleSearchMode })
                   }
-                  className="w-full rounded-lg border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-2.5 py-2 text-xs text-[#1A1816]"
+                  className="w-full rounded-lg border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-2.5 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
                 >
                   <option value="off">خاموش (فقط متن فایل‌های کاربر)</option>
                   <option value="conflicts_only">فقط برای راستی‌آزمایی تناقض‌ها (پیش‌فرض)</option>
@@ -1479,7 +1479,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   </option>
                 </select>
                 {config.googleSearchMode === 'full_document_enrichment' && (
-                  <p className="text-[10.5px] leading-5 text-[#5B21B6]">
+                  <p className="text-[10.5px] leading-5 text-[#5B21B6] dark:text-[#C4B5FD]">
                     در زمان ساخت نهایی، همه فصل‌ها با جستجوی گوگل و لینک منابع معتبر در باکس‌های مجزا تکمیل می‌شوند (بدون تغییر یا حذف متن فایل‌های اصلی شما).
                   </p>
                 )}
@@ -1488,15 +1488,15 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               {/* Bounded AI Editorial Control: Rewrite Intensity, Output Tone & Custom Prompt */}
               <div className="space-y-2.5 border-t border-[#EFECE4] dark:border-[#222D3D] pt-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-bold text-[#1A1816]">
-                    <Wand2 className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                  <span className="flex items-center gap-1.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                    <Wand2 className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                     میزان بازنویسی هوش مصنوعی و لحن خروجی
                   </span>
                 </div>
 
                 {/* 3-Tier Rewrite Level Segmented Control */}
                 <div className="space-y-1">
-                  <span className="block text-[11px] font-semibold text-[#44403C]">
+                  <span className="block text-[11px] font-semibold text-[#44403C] dark:text-[#CBD5E1]">
                     حد مجاز تغییر متن توسط AI
                   </span>
                   <div className="grid grid-cols-3 gap-1">
@@ -1512,7 +1512,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                           className={`rounded-md border px-1.5 py-1.5 text-[10.5px] font-bold transition-colors cursor-pointer ${
                             active
                               ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                              : 'border-[#D6D0C4] bg-[#FAF9F6] dark:bg-[#161D27] text-[#44403C] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E]'
+                              : 'border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#161D27] text-[#44403C] dark:text-[#CBD5E1] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E]'
                           }`}
                         >
                           {opt.shortLabelFa}
@@ -1520,7 +1520,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       );
                     })}
                   </div>
-                  <p className="text-[10.5px] leading-5 text-[#57534E]">
+                  <p className="text-[10.5px] leading-5 text-[#57534E] dark:text-[#A8B3C5]">
                     {
                       (
                         AI_REWRITE_LEVEL_OPTIONS.find(
@@ -1535,7 +1535,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 <div className="space-y-1">
                   <label
                     htmlFor="sidebar-output-tone"
-                    className="block text-[11px] font-semibold text-[#44403C]"
+                    className="block text-[11px] font-semibold text-[#44403C] dark:text-[#CBD5E1]"
                   >
                     لحن و سبک نگارش سند نهایی
                   </label>
@@ -1545,7 +1545,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     onChange={(e) =>
                       onChangeConfig({ outputTone: e.target.value as OutputTonePreset })
                     }
-                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-[11.5px] text-[#1A1816]"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-[11.5px] text-[#1A1816] dark:text-[#E8ECF2]"
                   >
                     {OUTPUT_TONE_OPTIONS.map((tone) => (
                       <option key={tone.id} value={tone.id}>
@@ -1559,7 +1559,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="sidebar-custom-style-prompt"
-                    className="block text-[11px] font-semibold text-[#44403C]"
+                    className="block text-[11px] font-semibold text-[#44403C] dark:text-[#CBD5E1]"
                   >
                     پرامپت و دستورالعمل اختصاصی خروجی
                   </label>
@@ -1569,7 +1569,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     value={config.customStylePrompt || ''}
                     onChange={(e) => onChangeConfig({ customStylePrompt: e.target.value })}
                     placeholder="مثلاً: با لحن استاد کارگاهی بنویس، بعد از هر مپ WinOLS نکته ایمنی ناک بگذار و اعداد را تغییر نده..."
-                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-[11px] leading-5 text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C857B] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                    className="w-full rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 text-[11px] leading-5 text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C857B] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
                   />
                   <div className="flex flex-wrap gap-1">
                     {QUICK_CUSTOM_PROMPT_PRESETS.map((preset) => (
@@ -1577,7 +1577,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         key={preset.id}
                         type="button"
                         onClick={() => onChangeConfig({ customStylePrompt: preset.promptText })}
-                        className="rounded border border-[#D6D0C4] bg-white dark:bg-[#161D27] px-2 py-1 text-[10px] font-semibold text-[#1E3A5F] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
+                        className="rounded border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2 py-1 text-[10px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
                         + {preset.labelFa}
                       </button>
@@ -1586,21 +1586,21 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 </div>
 
                 {/* Built-in Universal System Prompt Constitution (always active on every uploaded file) */}
-                <details className="rounded-lg border border-[#E2DDD2] bg-[#FAF9F6] dark:bg-[#161D27] px-2.5 py-2">
-                  <summary className="flex cursor-pointer list-none items-center justify-between text-[11px] font-bold text-[#1E3A5F]">
+                <details className="rounded-lg border border-[#E2DDD2] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#101620] px-2.5 py-2">
+                  <summary className="flex cursor-pointer list-none items-center justify-between text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                     <span>قوانین سیستمی پایه (همیشه فعال برای همه فایل‌ها)</span>
-                    <span className="rounded bg-[#E6EDF5] dark:bg-[#172436] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E3A5F]">
+                    <span className="rounded bg-[#E6EDF5] dark:bg-[#172436] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                       {toPersianDigits(UNIVERSAL_SYSTEM_PROMPT_RULES.length)} قانون
                     </span>
                   </summary>
-                  <ul className="mt-2 space-y-1.5 border-t border-[#EAE5DA] pt-2 text-[10.5px] leading-5 text-[#44403C]">
+                  <ul className="mt-2 space-y-1.5 border-t border-[#EAE5DA] dark:border-[#263142] pt-2 text-[10.5px] leading-5 text-[#44403C] dark:text-[#CBD5E1]">
                     {UNIVERSAL_SYSTEM_PROMPT_RULES.map((rule) => (
                       <li key={rule.id} className="flex items-start gap-1.5">
-                        <span className="mt-0.5 shrink-0 font-bold text-[#1E3A5F]">
+                        <span className="mt-0.5 shrink-0 font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
                           {toPersianDigits(rule.order)}.
                         </span>
                         <span>
-                          <strong className="text-[#1A1816]">{rule.titleFa}:</strong>{' '}
+                          <strong className="text-[#1A1816] dark:text-[#E8ECF2]">{rule.titleFa}:</strong>{' '}
                           {rule.summaryFa}
                         </span>
                       </li>
@@ -1610,9 +1610,9 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               </div>
 
               {/* Modular Visual & Word Toggles */}
-              <div className="space-y-2 border-t border-[#EFECE4] dark:border-[#222D3D] pt-2.5">
-                <div className="flex items-center gap-1.5 font-bold text-[#1A1816]">
-                  <FileText className="h-3.5 w-3.5 text-[#1E3A5F]" />
+              <div className="space-y-2 border-t border-[#EFECE4] dark:border-[#222D3D] pt-2.5 text-[#1A1816] dark:text-[#E8ECF2]">
+                <div className="flex items-center gap-1.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                  <FileText className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   خروجی ورد و غنی‌سازی بصری
                 </div>
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
@@ -1668,7 +1668,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         fontFamily: e.target.value as DocxExportConfig['fontFamily'],
                       })
                     }
-                    className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[11px]"
+                    className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[11px] text-[#1A1816] dark:text-[#E8ECF2]"
                   >
                     <option value="Vazir Medium">Vazir Medium (پیش‌فرض)</option>
                     <option value="Vazirmatn Medium">Vazirmatn Medium</option>
@@ -1684,7 +1684,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         bodyAlignment: e.target.value as 'both' | 'right',
                       })
                     }
-                    className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[11px]"
+                    className="rounded-md border border-[#D6D0C4] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-[11px] text-[#1A1816] dark:text-[#E8ECF2]"
                   >
                     <option value="both">تراز دوطرفه کتابی (پیشنهادی)</option>
                     <option value="right">راست‌چین ساده</option>

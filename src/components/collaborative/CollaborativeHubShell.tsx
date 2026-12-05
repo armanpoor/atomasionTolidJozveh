@@ -184,20 +184,23 @@ export const CollaborativeHubShell: React.FC<Props> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1A1816] overflow-x-hidden" dir="rtl">
+    <div
+      className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] overflow-x-hidden"
+      dir="rtl"
+    >
       {/* Top Workspace Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E2DDD3] bg-[#FCFBF8]/95 backdrop-blur-sm overflow-x-clip">
+      <header className="sticky top-0 z-30 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#FCFBF8]/95 dark:bg-[#161D27]/95 backdrop-blur-sm overflow-x-clip">
         <div className="mx-auto flex max-w-[1440px] w-full flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-6">
           {/* Brand Identity */}
-          <div className="flex items-center gap-2.5 min-w-0 max-w-[calc(100%-150px)] sm:max-w-none">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] text-white font-extrabold text-sm">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white font-extrabold text-sm">
               خ
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-xs sm:text-base font-extrabold text-[#1A1816]">
+              <h1 className="truncate text-xs sm:text-base font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 پلتفرم مشارکتی دیتابیس و کتاب‌های مرجع تخصصی خودرو
               </h1>
-              <p className="truncate text-[10px] sm:text-[11px] text-[#6B645B] tabular-nums">
+              <p className="truncate text-[10px] sm:text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
                 {bootstrap
                   ? `${bootstrap.stats.volumesCount} جلد مرجع · ${bootstrap.stats.acceptedContributionsCount} مشارکت پذیرفته‌شده · ${bootstrap.stats.winolsAssetsCount} فایل WinOLS`
                   : 'تکمیل تیمی دانش فنی، WinOLS 2.24 و مراجع خودرو'}
@@ -211,28 +214,28 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             className="order-3 w-full sm:order-2 sm:w-auto sm:min-w-[280px] lg:min-w-[340px]"
           >
             <div className="relative">
-              <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-[#8C8375]" />
+              <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-[#8C8375] dark:text-[#8E9BB0]" />
               <input
                 type="text"
                 value={quickSearchInput}
                 onChange={(e) => setQuickSearchInput(e.target.value)}
                 placeholder="جستجوی سریع ECU، کد خطا، خودرو یا .ols..."
                 aria-label="جستجوی سریع در دیتابیس خودرو"
-                className="w-full rounded-xl border border-[#D8D2C5] bg-white py-2 pl-3 pr-9 text-xs text-[#1A1816] focus:border-[#1E3A5F] focus:outline-none"
+                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#0D1117] py-2 pl-3 pr-9 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C8375] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
               />
             </div>
           </form>
 
           {/* Right Action Controls */}
-          <div className="order-2 flex items-center gap-2 sm:order-3">
+          <div className="order-2 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-full sm:w-auto sm:order-3">
             <ThemeToggleButton variant="compact" />
             <button
               type="button"
               onClick={() => void onConnectWorkspace()}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                 workspaceAccessToken
-                  ? 'border-[#C5DEC9] bg-[#EFF8F1] text-[#1F6B43]'
-                  : 'border-[#D8D2C5] bg-white text-[#1A1816] hover:bg-[#F5F2EB]'
+                  ? 'border-[#C5DEC9] dark:border-[#244B34] bg-[#EFF8F1] dark:bg-[#13291D] text-[#1F6B43] dark:text-[#6EE7B7]'
+                  : 'border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F2EB] dark:hover:bg-[#233044]'
               }`}
             >
               <Cloud className="h-3.5 w-3.5" />
@@ -244,10 +247,10 @@ export const CollaborativeHubShell: React.FC<Props> = ({
                 type="button"
                 data-testid="skill-studio-modal-button"
                 onClick={onOpenSkillStudioModal}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/20 bg-[#1E3A5F]/5 px-3 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-[#1E3A5F]/10 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/20 dark:border-[#7EB3F5]/30 bg-[#1E3A5F]/5 dark:bg-[#1C2B40] px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#1E3A5F]/10 dark:hover:bg-[#243752] transition cursor-pointer"
                 title="مدیریت مهارت‌های بصری و اعتبارسنجی تایر ۲"
               >
-                <Cpu className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <Cpu className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                 <span>مدیریت مهارت‌ها (Skill Studio)</span>
               </button>
             )}
@@ -256,15 +259,15 @@ export const CollaborativeHubShell: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={onSwitchToPersonalStudio}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162C49]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer"
               >
                 <Layers className="h-3.5 w-3.5" />
                 استودیو شخصی ۵ مرحله‌ای
               </button>
             )}
 
-            <div className="hidden items-center gap-1.5 rounded-xl border border-[#EAE4D9] bg-white px-2.5 py-1.5 text-xs text-[#4A453F] md:flex">
-              <UserCircle2 className="h-4 w-4 text-[#1E3A5F]" />
+            <div className="hidden items-center gap-1.5 rounded-xl border border-[#EAE4D9] dark:border-[#2C3A4E] bg-white dark:bg-[#1A2332] px-2.5 py-1.5 text-xs text-[#4A453F] dark:text-[#CBD5E1] md:flex">
+              <UserCircle2 className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
               <span className="max-w-[140px] truncate font-medium">
                 {userDisplayName || userEmail || (isGuest ? 'کاربر مهمان' : 'کاربر')}
               </span>
@@ -273,7 +276,7 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="rounded-xl border border-[#D8D2C5] bg-white p-2 text-[#5A544C] hover:bg-[#F5F2EB]"
+              className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] p-2 text-[#5A544C] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#233044] cursor-pointer"
               title="خروج از حساب"
               aria-label="خروج از حساب"
             >
@@ -300,10 +303,10 @@ export const CollaborativeHubShell: React.FC<Props> = ({
                   aria-selected={isActive}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
                     isActive
-                      ? 'bg-[#1E3A5F] text-white'
-                      : 'text-[#4A453F] hover:bg-[#EFEAE0] hover:text-[#1A1816]'
+                      ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                      : 'text-[#4A453F] dark:text-[#A8B3C5] hover:bg-[#EFEAE0] dark:hover:bg-[#222D3D] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
                   }`}
                 >
                   {item.icon}

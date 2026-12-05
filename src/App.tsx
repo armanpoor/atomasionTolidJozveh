@@ -2665,21 +2665,21 @@ export default function App() {
     <>
       <div
         dir="rtl"
-        className="studio-app-shell min-h-screen bg-[#F8F6F1] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] flex flex-col"
+        className="studio-app-shell min-h-screen bg-[#F8F6F1] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] flex flex-col overflow-x-hidden"
       >
         {/* Top Studio Header with Interactive Workflow Status Bar */}
-        <header className="no-print sticky top-0 z-30 h-[58px] border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 sm:px-5 flex items-center justify-between gap-2 relative">
+        <header className="no-print sticky top-0 z-30 min-h-[58px] border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 relative">
         <div
           className="absolute bottom-0 right-0 h-[2px] bg-[#14532D] transition-all duration-300"
           style={{ width: `${completedStagesPercent}%` }}
           aria-hidden="true"
         />
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 max-w-full">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="باز کردن منوی پروژه‌ها و فایل‌ها"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2DDD3] text-[#1E3A5F] lg:hidden shrink-0 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2DDD3] dark:border-[#334155] text-[#1E3A5F] dark:text-[#7EB3F5] lg:hidden shrink-0 cursor-pointer"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -2690,7 +2690,7 @@ export default function App() {
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="truncate text-xs sm:text-sm font-extrabold text-[#1A1816]">
+              <div className="truncate text-xs sm:text-sm font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
                 {bundle?.project.title || 'استودیو صفحه‌آرایی و ادغام بدون افت'}
               </div>
               {activeProjectId && autoSaveState.status !== 'idle' && (
@@ -2762,9 +2762,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Center Interactive 5-Stage Status & Navigation Bar */}
+        {/* Center Interactive 5-Stage Status & Navigation Bar (2xl+ only; PipelineStepper renders below for <=xl) */}
         <nav
-          className="hidden md:flex items-center gap-1 rounded-lg border border-[#E6E1D6] dark:border-[#263142] bg-[#F7F5EF] dark:bg-[#161D27] p-1"
+          className="hidden 2xl:flex items-center gap-1 rounded-lg border border-[#E6E1D6] dark:border-[#263142] bg-[#F7F5EF] dark:bg-[#161D27] p-1"
           aria-label="نوار وضعیت تعاملی مراحل"
         >
           {BOOK_WORKFLOW_STAGES.map((st) => {
@@ -2814,7 +2814,7 @@ export default function App() {
         </nav>
 
         {/* Trailing Controls: Theme Toggle + Return to Collaborative Hub + Owner Encyclopedia Panel + Drive/Sheets + Change Log + Assistant + User */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <ThemeToggleButton variant="compact" />
           <button
             type="button"
@@ -2832,7 +2832,7 @@ export default function App() {
               data-testid="owner-encyclopedia-admin-button"
               onClick={() => setEncyclopediaAdminOpen(true)}
               title="مدیریت دایرةالمعارف مرجع خودرو (اختصاصی مالک پلتفرم)"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#EEF3F8] dark:bg-[#1C2532] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] transition-colors hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA]/50 bg-[#EEF3F8] dark:bg-[#1C2532] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] transition-colors hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookMarked className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden xl:inline">دایرةالمعارف مرجع</span>
@@ -2849,8 +2849,8 @@ export default function App() {
             title="ایمپورت از Google Drive / Sheets یا ذخیره خروجی"
             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               hasWorkspaceAccess
-                ? 'border-[#C7DDD0] bg-[#F2F7F4] dark:bg-[#161D27] text-[#14532D] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
-                : 'border-[#D6D0C4] bg-white dark:bg-[#161D27] text-[#1E3A5F] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40'
+                ? 'border-[#C7DDD0] dark:border-[#244B34] bg-[#F2F7F4] dark:bg-[#13291D] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
+                : 'border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40'
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5 shrink-0" />
@@ -2864,7 +2864,7 @@ export default function App() {
             aria-label="تاریخچه تغییرات پروژه"
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/60 disabled:opacity-40 transition-colors cursor-pointer"
           >
-            <History className="h-3.5 w-3.5 text-[#1E3A5F]" />
+            <History className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span className="hidden lg:inline">تاریخچه تغییرات</span>
           </button>
 
@@ -2873,9 +2873,9 @@ export default function App() {
             data-testid="skill-studio-modal-button"
             onClick={() => setSkillStudioOpen(true)}
             title="استودیو مدیریت و حاکمیت مهارت‌های بصری (HITL Skill Studio)"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-600/35 bg-amber-50/90 px-3 py-1.5 text-xs font-bold text-amber-950 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-600/35 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-950 dark:text-amber-200 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+            <Sparkles className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
             <span className="hidden lg:inline">مدیریت مهارت‌ها (Skill Studio)</span>
           </button>
 
@@ -2885,7 +2885,7 @@ export default function App() {
             className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
               assistantOpen
                 ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                : 'border-[#C6D5E6] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A]'
+                : 'border-[#C6D5E6] dark:border-[#334155] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A]'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -2895,8 +2895,8 @@ export default function App() {
           <div className="flex items-center gap-1.5 border-r border-[#E2DDD3] dark:border-[#263142] pr-2">
             {isGuest ? (
               <>
-                <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-bold text-[#44403C]">
-                  <UserRound className="h-3.5 w-3.5 text-[#1E3A5F]" />
+                <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-bold text-[#44403C] dark:text-[#CBD5E1]">
+                  <UserRound className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
                   حالت مهمان
                 </span>
                 <button
@@ -2979,7 +2979,7 @@ export default function App() {
       )}
 
       {bannerToast && (
-        <div className="border-b border-[#C7DDD0] bg-[#F2F7F4] dark:bg-[#161D27] px-4 py-2.5 text-xs text-[#14532D] flex items-center justify-between gap-2">
+        <div className="border-b border-[#C7DDD0] dark:border-[#244B34] bg-[#F2F7F4] dark:bg-[#13291D] px-4 py-2.5 text-xs text-[#14532D] dark:text-[#6EE7B7] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{bannerToast}</span>
@@ -3064,11 +3064,12 @@ export default function App() {
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div className="relative z-10 w-[88vw] max-w-[360px] h-full overflow-y-auto bg-[#FCFBF8] dark:bg-[#131922] shadow-xl">
               <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] px-4 py-3 bg-white dark:bg-[#161D27]">
-                <span className="text-xs font-bold text-[#1E3A5F]">پروژه‌ها و فایل‌های ورودی</span>
+                <span className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">پروژه‌ها و فایل‌های ورودی</span>
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}
-                  className="p-1.5 text-[#57534E]"
+                  aria-label="بستن منوی پروژه‌ها"
+                  className="p-1.5 text-[#57534E] dark:text-[#A8B3C5] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>

@@ -46,11 +46,11 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
     const badgeLabel = isBefore ? 'قبل از تغییر · ORI' : 'بعد از تغییر · MOD / Diff';
 
     return (
-      <div className="flex flex-col overflow-hidden rounded-xl border border-[#E2DDD3] bg-[#FAF9F6]">
-        <div className="flex items-center justify-between gap-2 border-b border-[#EAE4D9] bg-white px-3 py-2">
+      <div className="flex flex-col overflow-hidden rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#EAE4D9] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 py-2">
           <span
             className={`text-[11px] font-bold ${
-              isBefore ? 'text-[#44403C]' : 'text-[#1E3A5F]'
+              isBefore ? 'text-[#44403C] dark:text-[#CBD5E1]' : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
             }`}
           >
             {badgeLabel}
@@ -59,7 +59,7 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
             type="button"
             onClick={() => openLightbox(kind)}
             data-testid={`zoom-${pair.id}-${kind}`}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#D8D2C5] bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-semibold text-[#1E3A5F] hover:bg-[#EFEAE0] cursor-pointer"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#111720] px-2 py-0.5 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EFEAE0] dark:hover:bg-[#232E3E] cursor-pointer"
           >
             <Maximize2 className="h-3 w-3" />
             <span>بزرگ‌نمایی</span>
@@ -69,12 +69,12 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
         <button
           type="button"
           onClick={() => openLightbox(kind)}
-          className="group relative block w-full overflow-hidden bg-[#0F172A]/5 text-right focus:outline-none cursor-zoom-in"
+          className="group relative block w-full overflow-hidden bg-[#0F172A]/5 dark:bg-[#0B0F17] text-right focus:outline-none cursor-zoom-in"
           aria-label={`بزرگ‌نمایی ${caption}`}
         >
           {failed ? (
-            <div className="flex h-48 flex-col items-center justify-center gap-2 bg-[#F5F2EB] p-4 text-center text-xs text-[#6B645B]">
-              <AlertTriangle className="h-5 w-5 text-[#9A3412]" />
+            <div className="flex h-48 flex-col items-center justify-center gap-2 bg-[#F5F2EB] dark:bg-[#161D27] p-4 text-center text-xs text-[#6B645B] dark:text-[#8E9BB0]">
+              <AlertTriangle className="h-5 w-5 text-[#9A3412] dark:text-[#FCA5A5]" />
               <span>تصویر جدول در دسترس نیست ({imgSrc})</span>
             </div>
           ) : (
@@ -89,7 +89,7 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
           )}
         </button>
 
-        <div className="border-t border-[#EAE4D9] bg-white px-3 py-2 text-[11.5px] leading-5 text-[#4A453F]">
+        <div className="border-t border-[#EAE4D9] dark:border-[#263142] bg-white dark:bg-[#161D27] px-3 py-2 text-[11.5px] leading-5 text-[#4A453F] dark:text-[#CBD5E1]">
           {caption}
         </div>
       </div>
@@ -99,26 +99,26 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
   return (
     <section
       data-testid={`j34-comparison-card-${pair.order}`}
-      className="overflow-hidden rounded-xl border border-[#DFD9CC] bg-white shadow-2xs"
+      className="overflow-hidden rounded-xl border border-[#DFD9CC] dark:border-[#263142] bg-white dark:bg-[#161D27] shadow-2xs"
     >
       {/* Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4D9] bg-[#FAF9F6] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#111720] px-4 py-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1E3A5F] font-mono text-xs font-bold tabular-nums text-white">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1E3A5F] dark:bg-[#2B5B9E] font-mono text-xs font-bold tabular-nums text-white">
               {pair.order}
             </span>
-            <h5 className="font-mono text-sm font-bold text-[#1A1816]" dir="ltr">
+            <h5 className="font-mono text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]" dir="ltr">
               {pair.mapName}
             </h5>
             <span
-              className="rounded border border-[#D8D2C5] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#1E3A5F]"
+              className="rounded border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]"
               dir="ltr"
             >
               {pair.dimensions}
             </span>
           </div>
-          <p className="mt-1 text-[11.5px] text-[#6B645B]">
+          <p className="mt-1 text-[11.5px] text-[#6B645B] dark:text-[#8E9BB0]">
             <span className="font-mono" dir="ltr">
               {pair.calibrationRef}
             </span>{' '}
@@ -127,15 +127,15 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
         </div>
 
         {/* Mode Switcher */}
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E2DDD3] bg-white p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#0D1117] p-1">
           <button
             type="button"
             data-testid={`mode-before-${pair.order}`}
             onClick={() => setMode('before')}
             className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               mode === 'before'
-                ? 'bg-[#1E3A5F] text-white'
-                : 'text-[#44403C] hover:bg-[#F5F2EB]'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'text-[#44403C] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#1A2332]'
             }`}
           >
             <SlidersHorizontal className="h-3 w-3" />
@@ -147,8 +147,8 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
             onClick={() => setMode('after')}
             className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               mode === 'after'
-                ? 'bg-[#1E3A5F] text-white'
-                : 'text-[#44403C] hover:bg-[#F5F2EB]'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'text-[#44403C] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#1A2332]'
             }`}
           >
             <Sparkles className="h-3 w-3" />
@@ -160,8 +160,8 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
             onClick={() => setMode('side-by-side')}
             className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
               mode === 'side-by-side'
-                ? 'bg-[#1E3A5F] text-white'
-                : 'text-[#44403C] hover:bg-[#F5F2EB]'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'text-[#44403C] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#1A2332]'
             }`}
           >
             <Columns2 className="h-3 w-3" />
@@ -172,15 +172,15 @@ export const CalibrationBeforeAfterCard: React.FC<CalibrationBeforeAfterCardProp
 
       {/* Warning Callout (if present — hairline warm styling, zero border-l-4/r-4) */}
       {pair.safetyWarningFa && (
-        <div className="flex items-start gap-2 border-b border-[#E7D8B6] bg-[#FCF7EA] px-4 py-2.5 text-xs leading-6 font-medium text-[#78350F]">
-          <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-[#B45309]" />
+        <div className="flex items-start gap-2 border-b border-[#E7D8B6] dark:border-[#5C4412] bg-[#FCF7EA] dark:bg-[#2A200D] px-4 py-2.5 text-xs leading-6 font-medium text-[#78350F] dark:text-[#FCD34D]">
+          <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]" />
           <span>{pair.safetyWarningFa}</span>
         </div>
       )}
 
       {/* Body */}
       <div className="p-4">
-        <p className="mb-3 text-xs leading-6 text-[#3E3934]">{pair.summaryFa}</p>
+        <p className="mb-3 text-xs leading-6 text-[#3E3934] dark:text-[#CBD5E1]">{pair.summaryFa}</p>
 
         {mode === 'side-by-side' ? (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

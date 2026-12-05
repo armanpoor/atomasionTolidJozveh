@@ -633,7 +633,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
   return (
     <div className="space-y-6" dir="rtl">
       {/* 1. Explicit Automotive-Only Gatekeeper Banner */}
-      <section className="rounded-2xl border border-[#DFD7C8] bg-[#FCFBF8] dark:bg-[#131922] p-5">
+      <section className="rounded-2xl border border-[#DFD7C8] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-5">
         <div className="flex items-start gap-3.5">
           <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
             <ShieldAlert className="h-5 w-5" />
