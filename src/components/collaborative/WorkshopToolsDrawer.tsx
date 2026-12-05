@@ -34,8 +34,19 @@ import {
   calcSiemensSparkFromRaw,
   decodeSiemensOrIranianEcuCode,
 } from '../../lib/masterEncyclopedia/calibrationCalculator';
+import { PreRemapChecklistLiveDataTool } from './PreRemapChecklistLiveDataTool';
+import { EcuBufferEndianBaseMapTool } from './EcuBufferEndianBaseMapTool';
+import { DiagReverseBilinearTool } from './DiagReverseBilinearTool';
+import { PostRemapCrisisWizardTool } from './PostRemapCrisisWizardTool';
 
-export type WorkshopDrawerTab = 'cheatsheet' | 'calculator' | 'decoder';
+export type WorkshopDrawerTab =
+  | 'cheatsheet'
+  | 'calculator'
+  | 'decoder'
+  | 'preremap'
+  | 'buffer_endian'
+  | 'diag_reverse'
+  | 'post_remap_crisis';
 
 interface WorkshopToolsDrawerProps {
   open: boolean;
@@ -236,11 +247,71 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>کدخوان زیمنس و چک‌لیست ضدبریک</span>
           </button>
+          <button
+            type="button"
+            data-testid="workshop-tab-preremap"
+            onClick={() => setActiveTab('preremap')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'preremap'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" />
+            <span>چک‌لیست ۱۱گانه و Live Data</span>
+          </button>
+          <button
+            type="button"
+            data-testid="workshop-tab-buffer-endian"
+            onClick={() => setActiveTab('buffer_endian')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'buffer_endian'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
+            }`}
+          >
+            <Cpu className="h-3.5 w-3.5" />
+            <span>بافر/اندیان، Base Map و شمع</span>
+          </button>
+          <button
+            type="button"
+            data-testid="workshop-tab-diag-reverse"
+            onClick={() => setActiveTab('diag_reverse')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'diag_reverse'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
+            }`}
+          >
+            <Calculator className="h-3.5 w-3.5" />
+            <span>معکوس دیاگ + Bilinear 2D</span>
+          </button>
+          <button
+            type="button"
+            data-testid="workshop-tab-post-remap-crisis"
+            onClick={() => setActiveTab('post_remap_crisis')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'post_remap_crisis'
+                ? 'bg-[#991B1B] dark:bg-[#B91C1C] text-white'
+                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
+            }`}
+          >
+            <Flame className="h-3.5 w-3.5" />
+            <span>بحران ریمپ، Idle 2×2 و شمع</span>
+          </button>
         </div>
 
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {activeTab === 'decoder' ? (
+          {activeTab === 'preremap' ? (
+            <PreRemapChecklistLiveDataTool />
+          ) : activeTab === 'buffer_endian' ? (
+            <EcuBufferEndianBaseMapTool />
+          ) : activeTab === 'diag_reverse' ? (
+            <DiagReverseBilinearTool />
+          ) : activeTab === 'post_remap_crisis' ? (
+            <PostRemapCrisisWizardTool />
+          ) : activeTab === 'decoder' ? (
             (() => {
               const report = decodeSiemensOrIranianEcuCode(decoderInput);
               const handleToggleCrouseLetter = (letter: string) => {

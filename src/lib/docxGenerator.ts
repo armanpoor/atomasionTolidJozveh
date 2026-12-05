@@ -37,6 +37,7 @@ import {
 } from './docxRtlPostProcessor.ts';
 import { segmentBidiTechnicalRuns } from './ecuTechnicalIntegrity.ts';
 import { toPersianDigits } from './formatParsers.ts';
+import { formatLatexMathToUnicode, isValidInlineMathCandidate } from './mathRenderer.ts';
 
 const COLORS = {
   primary: '1E3A5F',       // Deep Lapis Ink
@@ -85,7 +86,7 @@ function buildInlineRuns(
   const font = makeFontSpec(fontFamily);
   const codeFont = { ascii: 'Consolas', hAnsi: 'Consolas', cs: fontFamily, eastAsia: fontFamily };
 
-  const pushBidiSegmentedRuns = (textChunk: string, bold: boolean) => {
+  const pushBidiSegmentedRuns = (textChunk: string, bold: boolean, italics = false) => {
     const bidiSegments = segmentBidiTechnicalRuns(textChunk);
     for (const part of bidiSegments) {
       if (part.kind === 'ltr_code') {
@@ -95,6 +96,7 @@ function buildInlineRuns(
             font: codeFont,
             size: Math.max(16, sizeHalfPt - 2),
             bold: true,
+            italics,
             color: baseColor === COLORS.white ? COLORS.white : COLORS.primary,
             shading:
               baseColor === COLORS.white
@@ -111,6 +113,7 @@ function buildInlineRuns(
             font,
             size: sizeHalfPt,
             bold,
+            italics,
             color: baseColor,
             rightToLeft: false,
             language: { value: 'en-US' },
@@ -123,6 +126,7 @@ function buildInlineRuns(
             font,
             size: sizeHalfPt,
             bold,
+            italics,
             color: baseColor,
             rightToLeft: true,
             language: { value: 'fa-IR', bidirectional: 'fa-IR' },
@@ -132,8 +136,70 @@ function buildInlineRuns(
     }
   };
 
-  // Tokenize bold (**...**), inline footnote [[N]](#footnote-N), and inline code (`...`)
-  const tokenRx = /(\*\*[^*]+\*\*|\[\[\d+\]\]\(#footnote-\d+\)|`[^`]+`)/g;
+  const mathFont = {
+    ascii: 'Cambria Math',
+    hAnsi: 'Cambria Math',
+    cs: fontFamily,
+    eastAsia: fontFamily,
+  };
+
+  const pushInlineMathRuns = (rawLatex: string, bold: boolean) => {
+    const trimmed = rawLatex.trim();
+    // Direct Base_{sub} or Base^{sup} (e.g. T_{inj}, \lambda_{target}, P_{rail}) -> real Word subScript/superScript
+    const scriptMatch = trimmed.match(
+      /^([A-Za-z\\][A-Za-z0-9]*)([_^])(?:\{([^{}]+)\}|([A-Za-z0-9]+))$/
+    );
+    if (scriptMatch) {
+      const baseText = formatLatexMathToUnicode(scriptMatch[1]);
+      const isSub = scriptMatch[2] === '_';
+      const scriptText = formatLatexMathToUnicode(scriptMatch[3] || scriptMatch[4] || '');
+      runs.push(
+        new TextRun({
+          text: `\u2066${baseText}`,
+          font: mathFont,
+          size: sizeHalfPt,
+          bold,
+          italics: true,
+          color: baseColor === COLORS.white ? COLORS.white : COLORS.primary,
+          rightToLeft: false,
+          language: { value: 'en-US' },
+        })
+      );
+      runs.push(
+        new TextRun({
+          text: `${scriptText}\u2069`,
+          font: mathFont,
+          size: Math.max(14, sizeHalfPt - 2),
+          bold,
+          subScript: isSub ? true : undefined,
+          superScript: !isSub ? true : undefined,
+          color: baseColor === COLORS.white ? COLORS.white : COLORS.primary,
+          rightToLeft: false,
+          language: { value: 'en-US' },
+        })
+      );
+      return;
+    }
+
+    const formatted = formatLatexMathToUnicode(trimmed);
+    runs.push(
+      new TextRun({
+        text: `\u2066${formatted}\u2069`,
+        font: mathFont,
+        size: sizeHalfPt,
+        bold,
+        italics: true,
+        color: baseColor === COLORS.white ? COLORS.white : COLORS.primary,
+        rightToLeft: false,
+        language: { value: 'en-US' },
+      })
+    );
+  };
+
+  // Tokenize bold (**...**), inline footnote [[N]](#footnote-N), inline code (`...`),
+  // inline LaTeX math ($...$), and single italic (*...*)
+  const tokenRx =
+    /(\*\*[^*\n]+\*\*|\[\[\d+\]\]\(#footnote-\d+\)|`[^`\n]+`|\$(?!\s)[^$\n]+?(?<!\s)\$|\*(?!\s)[^*\n]+?(?<!\s)\*)/g;
   const segments = rawText.split(tokenRx).filter((s) => s.length > 0);
 
   for (const seg of segments) {
@@ -153,7 +219,13 @@ function buildInlineRuns(
     }
 
     if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
-      pushBidiSegmentedRuns(seg.slice(2, -2), true);
+      // Handle nested inline math inside bold spans (e.g. **فرمول $T_{inj}$**)
+      const innerBold = seg.slice(2, -2);
+      if (innerBold.includes('$')) {
+        runs.push(...buildInlineRuns(innerBold, fontFamily, sizeHalfPt, baseColor, true));
+      } else {
+        pushBidiSegmentedRuns(innerBold, true);
+      }
       continue;
     }
 
@@ -173,6 +245,24 @@ function buildInlineRuns(
           language: { value: 'en-US' },
         })
       );
+      continue;
+    }
+
+    if (seg.startsWith('$') && seg.endsWith('$') && seg.length > 2) {
+      const innerMath = seg.slice(1, -1);
+      if (isValidInlineMathCandidate(innerMath)) {
+        pushInlineMathRuns(innerMath, forceBold);
+        continue;
+      }
+    }
+
+    if (
+      seg.startsWith('*') &&
+      seg.endsWith('*') &&
+      !seg.startsWith('**') &&
+      seg.length > 2
+    ) {
+      pushBidiSegmentedRuns(seg.slice(1, -1), forceBold, true);
       continue;
     }
 
@@ -255,7 +345,7 @@ function renderCalloutBox(callout: CalloutBlock, config: DocxExportConfig): Tabl
         ],
       }),
       new TableRow({
-        cantSplit: true,
+        cantSplit: bodyParagraphs.length <= 4,
         children: [
           new TableCell({
             shading: { fill: theme.docxBodyBgHex, type: ShadingType.CLEAR, color: 'auto' },

@@ -17,6 +17,9 @@ import {
   listDriveFolderContents,
   type LiveDriveBrowserEntry,
 } from '../../lib/googleWorkspace';
+import { SESSION4_QUICK_SEARCH_CHIPS } from '../../lib/masterEncyclopedia/notebook6ChatsSession4Shared';
+import { SESSION5A_QUICK_SEARCH_CHIPS } from '../../lib/masterEncyclopedia/notebook20LessonsPart1Shared';
+import { SESSION5B_QUICK_SEARCH_CHIPS } from '../../lib/masterEncyclopedia/notebook20LessonsPart2Shared';
 
 interface Props {
   apiClient: ApiClient;
@@ -24,7 +27,7 @@ interface Props {
   workspaceAccessToken: string | null;
   driveRootFolderId: string | null;
   onConnectWorkspace: () => Promise<string | null>;
-  onOpenChapter: (volumeId: string, chapterId: string) => void;
+  onOpenChapter: (volumeId: string, chapterId: string, anchorId?: string | null) => void;
 }
 
 type SearchResultData = Awaited<ReturnType<ApiClient['searchCollabAll']>>;
@@ -164,9 +167,25 @@ export const UnifiedSearchPanel: React.FC<Props> = ({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span>پیشنهادهای سریع:</span>
-            {['J34', 'CCX', '9B00', 'LZNF', 'ME7.4.4', 'SIM2K', 'KFZW', 'TU5'].map((term) => (
+            {[
+              'B59233',
+              '30639',
+              'SAK-TC1724N',
+              'CGD',
+              'KESENS',
+              'CIM1',
+              'KFPED',
+              'KFZW',
+              'KFLBTS',
+              'DFCO',
+              'Immo Off',
+              'ME17.9.71',
+              'X4CI1P08',
+              'J34',
+              'LZNF',
+            ].map((term) => (
               <button
                 key={term}
                 type="button"
@@ -174,8 +193,68 @@ export const UnifiedSearchPanel: React.FC<Props> = ({
                   setQuery(term);
                   void runSearch(term);
                 }}
-                className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD]"
+                className="rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-0.5 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:text-[#1E3A5F] dark:hover:text-[#93C5FD] cursor-pointer"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+
+          <div
+            data-testid="s4-quick-search-chips"
+            className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#EFEAE0] dark:border-[#222D3D] w-full"
+          >
+            <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">کلیدواژه‌های تخصصی سشن ۴:</span>
+            {SESSION4_QUICK_SEARCH_CHIPS.map((term) => (
+              <button
+                key={`s4-${term}`}
+                type="button"
+                onClick={() => {
+                  setQuery(term);
+                  void runSearch(term);
+                }}
+                className="rounded-lg border border-[#D4DFEC] dark:border-[#2A3F5C] bg-[#F4F7FB] dark:bg-[#142030] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
                 dir="ltr"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+
+          <div
+            data-testid="s5a-quick-search-chips"
+            className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#EFEAE0] dark:border-[#222D3D] w-full"
+          >
+            <span className="font-semibold text-emerald-800 dark:text-emerald-300">کلیدواژه‌های تخصصی سشن ۵A (دروس ۱ تا ۱۰):</span>
+            {SESSION5A_QUICK_SEARCH_CHIPS.map((term) => (
+              <button
+                key={`s5a-${term}`}
+                type="button"
+                onClick={() => {
+                  setQuery(term);
+                  void runSearch(term);
+                }}
+                className="rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/35 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 hover:border-emerald-600 dark:hover:border-emerald-400 cursor-pointer"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+
+          <div
+            data-testid="s5b-quick-search-chips"
+            className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#EFEAE0] dark:border-[#222D3D] w-full"
+          >
+            <span className="font-semibold text-indigo-800 dark:text-indigo-300">کلیدواژه‌های تخصصی سشن ۵B (دروس ۱۱ تا ۲۰):</span>
+            {SESSION5B_QUICK_SEARCH_CHIPS.map((term) => (
+              <button
+                key={`s5b-${term}`}
+                type="button"
+                onClick={() => {
+                  setQuery(term);
+                  void runSearch(term);
+                }}
+                className="rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/35 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 hover:border-indigo-600 dark:hover:border-indigo-400 cursor-pointer"
               >
                 {term}
               </button>
@@ -223,7 +302,7 @@ export const UnifiedSearchPanel: React.FC<Props> = ({
                       <p className="text-xs font-bold text-[#991B1B]">{trap.titleFa}</p>
                       <button
                         type="button"
-                        onClick={() => onOpenChapter(trap.targetVolumeId, trap.targetChapterId)}
+                        onClick={() => onOpenChapter(trap.targetVolumeId, trap.targetChapterId, trap.targetAnchorId)}
                         className="whitespace-nowrap rounded-md border border-[#1E3A5F]/25 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
                         ↗ مشاهده فصل مرجع
@@ -233,6 +312,77 @@ export const UnifiedSearchPanel: React.FC<Props> = ({
                     <p className="mt-1 rounded-lg bg-[#FCF7EA] dark:bg-[#2A2010] px-2.5 py-1.5 text-[11.5px] font-medium text-[#78350F] dark:text-[#FCD34D]">
                       راهکار ایمن: {trap.mitigationFa}
                     </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 81-Row Iran ECU/TCU/EV Historical Matrix Matches */}
+          {results.matrixMatches && results.matrixMatches.length > 0 && (
+            <section
+              data-testid="search-iran-ecu-matrix-matches"
+              className="rounded-2xl border border-[#D8E2EE] dark:border-[#2A3F5C] bg-[#F8FAFD] dark:bg-[#131C28] p-5"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                  <BookOpen className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                  نتایج دقیق در نقشه تاریخی ECU / TCU / EV بازار ایران ({results.matrixMatches.length} ردیف)
+                </h3>
+                <span className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
+                  مستخرج از ۱۴ جدول مرجع · فیلتر ضدتطابق کاذب فعال
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {results.matrixMatches.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex flex-col justify-between rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3.5"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
+                            {entry.ecuModel}
+                          </p>
+                          <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                            درس {entry.lessonNumber} · دوره {entry.era} · {entry.riskRaw}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenChapter(
+                              entry.targetVolumeId,
+                              entry.targetChapterId,
+                              entry.canonicalAnchorId
+                            )
+                          }
+                          className="shrink-0 whitespace-nowrap rounded-lg border border-[#1E3A5F]/25 dark:border-[#7EB3F5]/30 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
+                        >
+                          ↗ پرش به ردیف جدول
+                        </button>
+                      </div>
+                      <p className="text-xs leading-6 text-[#2C2824] dark:text-[#DCE3EE]">
+                        <strong className="font-semibold text-[#4A453F] dark:text-[#A8B3C5]">خودروها: </strong>
+                        {entry.vehiclesClean}
+                      </p>
+                      <p className="text-[11.5px] leading-5 text-[#5A544C] dark:text-[#A8B3C5]">
+                        <strong className="font-semibold">پروتکل: </strong>
+                        {entry.protocolRaw}
+                      </p>
+                      {entry.hwSwCodes.length > 0 && (
+                        <p className="font-mono text-[11px] text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
+                          {entry.hwSwCodes.slice(0, 5).join(' · ')}
+                        </p>
+                      )}
+                      {entry.disambiguationNote && (
+                        <p className="text-[11px] text-[#854D0E] dark:text-[#FCD34D]">
+                          شفاف‌سازی بازار ایران:{' '}
+                          {entry.disambiguationNote.replace(/^شفاف‌سازی\s*[:：]?\s*/, '')}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -262,8 +412,8 @@ export const UnifiedSearchPanel: React.FC<Props> = ({
                       </p>
                       <button
                         type="button"
-                        onClick={() => onOpenChapter(m.volumeId, m.chapterId)}
-                        className="text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline"
+                        onClick={() => onOpenChapter(m.volumeId, m.chapterId, m.targetAnchorId)}
+                        className="text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
                       >
                         مشاهده فصل
                       </button>

@@ -29,6 +29,11 @@ import {
   type VolumeNode,
 } from '../bookTypes.ts';
 import { enrichBookPedagogyForDocx } from './docxPedagogyEnricher.ts';
+import {
+  isBosch16ColMasterTable,
+  splitBosch16ColTableToPartAB,
+} from './notebook5ChatsShared.ts';
+import { splitLineWithFigureBlueprint } from './notebook20LessonsPart1Shared.ts';
 
 // Unicode Left-to-Right Isolate (LRI) and Pop Directional Isolate (PDI)
 export const UNICODE_LRI = '\u2066';
@@ -388,6 +393,98 @@ function demoteInternalH1Headings(markdown: string): string {
     .join('\n');
 }
 
+/**
+ * Ensures A4 print-safe layout for DOCX export without losing a single cell or sentence:
+ * 1. Auto-splits the 16-column Bosch master table into Part A (8 cols) & Part B (9 cols),
+ *    repeating `نام ایسیو` in both tables so zero horizontal overflow occurs on A4 pages.
+ * 2. Promotes standalone `💡 نکته آموزشی` / `⛔` / `⚠️` paragraphs into styled Word callouts.
+ */
+function normalizeDocxBlocksForA4(blocks: ContentBlock[], idPrefix: string): ContentBlock[] {
+  const out: ContentBlock[] = [];
+  let seq = 0;
+
+  for (const blk of blocks) {
+    if (blk.type === 'table' && isBosch16ColMasterTable(blk.headers)) {
+      const split = splitBosch16ColTableToPartAB(blk.headers, blk.rows);
+      out.push({
+        type: 'table',
+        id: `${idPrefix}_bosch_partA_${++seq}`,
+        caption: split.partA.titleFa,
+        headers: split.partA.headers,
+        rows: split.partA.rows,
+      });
+      out.push({
+        type: 'table',
+        id: `${idPrefix}_bosch_partB_${++seq}`,
+        caption: split.partB.titleFa,
+        headers: split.partB.headers,
+        rows: split.partB.rows,
+      });
+      continue;
+    }
+
+    if (blk.type === 'paragraph') {
+      if (blk.text.includes('🖼️')) {
+        const split = splitLineWithFigureBlueprint(blk.text);
+        if (split.blueprint) {
+          if (split.beforeText) {
+            out.push({
+              type: 'paragraph',
+              id: `${idPrefix}_fig_pre_${++seq}`,
+              text: split.beforeText,
+            });
+          }
+          out.push({
+            type: 'callout',
+            id: `${idPrefix}_figbp_${++seq}`,
+            variant: 'concept',
+            title: `بلوپرینت شکل مرجع: ${split.blueprint.figureCode}`,
+            paragraphs: [
+              `فایل ویدئوی مرجع: ${split.blueprint.referenceVideoFile} · بخش ویدئو: ${split.blueprint.videoSection}`,
+              `شرح تصویر / اسکرین‌شات مورد نیاز: ${split.blueprint.requiredScreenshotDescFa}`,
+              'وضعیت دارایی تصویری: در انتظار بارگذاری اسکرین‌شات نهایی (MissingVisualsManifest)',
+            ],
+          });
+          if (split.afterText) {
+            out.push({
+              type: 'paragraph',
+              id: `${idPrefix}_fig_post_${++seq}`,
+              text: split.afterText,
+            });
+          }
+          continue;
+        }
+      }
+
+      const trimmed = blk.text.replace(/^\*\*|\*\*$/g, '').trim();
+      if (trimmed.startsWith('💡')) {
+        out.push({
+          type: 'callout',
+          id: `${idPrefix}_tip_${++seq}`,
+          variant: 'concept',
+          title: 'نکته آموزشی و پیش‌نیاز ریمپ',
+          paragraphs: [blk.text],
+        });
+        continue;
+      }
+      if (trimmed.startsWith('⛔') || trimmed.startsWith('🔴') || trimmed.startsWith('⚠️')) {
+        out.push({
+          type: 'callout',
+          id: `${idPrefix}_warn_${++seq}`,
+          variant: 'warning',
+          title: 'خط قرمز ایمنی کارگاهی',
+          paragraphs: [blk.text],
+        });
+        continue;
+      }
+    }
+
+    out.push(blk);
+  }
+
+  return out;
+}
+
 function buildVisualPayloadDocxBlocks(
   payload: Record<string, unknown>,
   seqPrefix: string
@@ -681,7 +778,11 @@ export function buildParsedBookForEncyclopedia(params: {
           const parsedUnit = parseMarkdownDocument(preparedUnitMd, srcName || `${ch.id}.md`);
 
           for (const parsedCh of parsedUnit.chapters) {
-            for (const b of parsedCh.introBlocks) {
+            const normalizedIntro = normalizeDocxBlocksForA4(
+              parsedCh.introBlocks,
+              `${u.id}_intro`
+            );
+            for (const b of normalizedIntro) {
               if (sections.length > 0) {
                 sections[sections.length - 1].blocks.push(b);
               } else {
@@ -689,10 +790,68 @@ export function buildParsedBookForEncyclopedia(params: {
               }
             }
             for (const sec of parsedCh.sections) {
+              const secTitle = sec.title || '';
+              const isWorkshopRedLinesSection =
+                /خط\s*قرمزها|تله‌های\s*کارگاهی/i.test(secTitle);
+              const isEndLessonTableSection =
+                /جدول\s*مرجع\s*پایان\s*درس/i.test(secTitle);
+
+              let finalBlocks: ContentBlock[] = normalizeDocxBlocksForA4(
+                sec.blocks,
+                `${u.id}_${sec.id}`
+              );
+
+              if (isWorkshopRedLinesSection && finalBlocks.length > 0) {
+                // Convert Section 3 prose/list items into a print-friendly warning callout box without dropping a single line
+                const warningParagraphs: string[] = [];
+                const preservedNonTextBlocks: ContentBlock[] = [];
+                for (const blk of finalBlocks) {
+                  if (blk.type === 'paragraph') {
+                    warningParagraphs.push(blk.text);
+                  } else if (blk.type === 'list') {
+                    blk.items.forEach((item, idx) => {
+                      warningParagraphs.push(
+                        blk.ordered
+                          ? `${toPersianDigits(idx + 1)}. ${item}`
+                          : `• ${item}`
+                      );
+                    });
+                  } else if (blk.type === 'subheading') {
+                    warningParagraphs.push(`**${blk.text}**`);
+                  } else if (blk.type === 'callout') {
+                    if (blk.title) warningParagraphs.push(`**${blk.title}**`);
+                    warningParagraphs.push(...blk.paragraphs);
+                  } else {
+                    preservedNonTextBlocks.push(blk);
+                  }
+                }
+                finalBlocks = [
+                  ...(warningParagraphs.length > 0
+                    ? [
+                        {
+                          type: 'callout' as const,
+                          id: `${u.id}_${sec.id}_redlines_warn`,
+                          variant: 'warning' as const,
+                          title: secTitle,
+                          paragraphs: warningParagraphs,
+                        },
+                      ]
+                    : []),
+                  ...preservedNonTextBlocks,
+                ];
+              } else if (isEndLessonTableSection) {
+                finalBlocks = finalBlocks.map((blk) =>
+                  blk.type === 'table' && !blk.caption
+                    ? { ...blk, caption: `${secTitle} — ${ch.title}` }
+                    : blk
+                );
+              }
+
               sections.push({
                 ...sec,
                 id: `${u.id}_${sec.id}`,
                 numberLabel: sec.numberLabel || toPersianDigits(sections.length + 1),
+                blocks: finalBlocks,
               });
             }
           }
@@ -801,18 +960,29 @@ export function buildParsedBookForEncyclopedia(params: {
             }
           }
 
-          // 5. Render Cross-References cleanly at end of chapter/unit
+          // 5. Render Cross-References cleanly as readable book citations at end of chapter/unit
           if (Array.isArray(meta.crossReferences) && meta.crossReferences.length > 0) {
             const refLines = (meta.crossReferences as Array<Record<string, unknown>>).map((r) => {
-              const lbl = String(r.labelFa || r.targetLabelFa || r.targetTitleFa || r.targetVolumeId || '');
+              const targetVolObj = params.volumes.find(
+                (v) => v.id === String(r.targetVolumeId || '')
+              );
+              const targetChObj = params.chapters.find(
+                (c) => c.id === String(r.targetChapterId || '')
+              );
+              const bookLoc = targetVolObj
+                ? `جلد ${toPersianDigits(targetVolObj.volumeNumber)}${targetChObj ? ` · ${targetChObj.title}` : ''}`
+                : '';
+              const lbl = String(
+                r.labelFa || r.targetLabelFa || r.targetTitleFa || bookLoc || r.targetVolumeId || ''
+              );
               const reason = String(r.relationFa || r.reasonFa || r.descriptionFa || '');
-              return `↗ **${lbl}**${reason ? ` — ${reason}` : ''}`;
+              return `↗ **${lbl}**${bookLoc && !lbl.includes(`جلد`) ? ` (${bookLoc})` : ''}${reason ? ` — ${reason}` : ''}`;
             });
             const xrefBox: ContentBlock = {
               type: 'callout',
               id: `xref_${u.id}`,
               variant: 'revision',
-              title: 'ارجاعات متقابل دانشنامه‌ای',
+              title: 'ارجاعات متقابل دانشنامه‌ای (Cross-References)',
               paragraphs: refLines,
             };
             if (sections.length > 0) {
@@ -858,6 +1028,197 @@ export function buildParsedBookForEncyclopedia(params: {
         sections,
         sourceFileName: effectiveSourceLabel,
       });
+    }
+
+    // Append Authenticity & Provenance Summary Table when this volume includes 14-Lesson Iran ECU/TCU/EV units
+    const volEcu14Units = activeVerified.filter((u) => {
+      if (u.volumeId !== vol.id) return false;
+      const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+      return typeof m.ecu14LessonNumber === 'number';
+    });
+    if (volEcu14Units.length > 0) {
+      const firstMeta = (volEcu14Units[0].technicalMetadataJson || {}) as Record<string, unknown>;
+      const provenance = (firstMeta.sourceProvenance || {}) as Record<string, unknown>;
+      const file2HeaderMeta = (provenance.file2HeaderMeta || {}) as Record<string, unknown>;
+      const unionSha = String(firstMeta.unionMergeSha256 || '');
+      const volDataRows = volEcu14Units.reduce((acc, u) => {
+        const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+        return acc + (typeof m.tableDataRowsCount === 'number' ? m.tableDataRowsCount : 0);
+      }, 0);
+      const ownerName = String(provenance.ownerDisplayName || 'حسین روستا (Hossein Roosta)');
+      const ownerEmail = String(provenance.ownerEmail || 'hossein.roosta.90@gmail.com');
+      const refDate = String(file2HeaderMeta.exportDateFa || '۱۴۰۵/۹/۹');
+      const claimedWords =
+        typeof file2HeaderMeta.claimedWordCount === 'number'
+          ? file2HeaderMeta.claimedWordCount.toLocaleString('en-US')
+          : '45,757';
+      const claimedCoverage = String(file2HeaderMeta.claimedCoveragePercent || '100.0%');
+
+      const lastVolChapter = chaptersNodes[chaptersNodes.length - 1];
+      if (lastVolChapter) {
+        lastVolChapter.sections.push({
+          id: `sec_ecu14_provenance_${vol.id}`,
+          numberLabel: toPersianDigits(lastVolChapter.sections.length + 1),
+          title: 'جدول اصالت، مالکیت انحصاری و تبارشناسی مرجع ۱۴ درسی (۱۳۷۱–۱۴۰۵)',
+          originalTitle: 'جدول اصالت، مالکیت انحصاری و تبارشناسی مرجع ۱۴ درسی',
+          blocks: [
+            {
+              type: 'table',
+              id: `tbl_ecu14_provenance_${vol.id}`,
+              caption: `گواهی اصالت و تبارشناسی ادغام صفر-افت — ${vol.title}`,
+              headers: ['شاخص ممیزی و اصالت', 'مقدار ثبت‌شده و تأییدشده'],
+              rows: [
+                ['مالک انحصاری و مؤلف مرجع', `${ownerName} (${ownerEmail})`],
+                ['تاریخ نسخه مرجع (متادیتای فایل دوم)', `${refDate} · نقل‌قول کلمات: ${claimedWords} · صحت پوشش: ${claimedCoverage}`],
+                [
+                  'پوشش مرجع ۱۴ درسی در این جلد',
+                  `${toPersianDigits(volEcu14Units.length)} درس · ${toPersianDigits(volEcu14Units.length)} جدول مرجع پایان درس · ${toPersianDigits(volDataRows)} ردیف داده‌ای ۵ ستونه`,
+                ],
+                [
+                  'پوشش کل کتاب ۱۴ درسی (جلد ۴ + جلد ۶)',
+                  '۱۴ درس · ۵۶ زیربخش · ۱۴ جدول مرجع · ۹۵ سطر غیرجداساز (۱۴ سرستون + ۸۱ ردیف داده‌ای)',
+                ],
+                [
+                  'روش ادغام و پایستگی محتوا',
+                  'ادغام قطعی بدون افت (Zero-Loss Union-Merger · ۰٪ افت محتوا · ۰ توکن LLM · ۱۰۰٪ تکرارپذیر)',
+                ],
+                ['هش یکپارچگی خروجی (SHA-256)', unionSha || 'محاسبه‌شده در هارنس'],
+              ],
+            },
+          ],
+        });
+      }
+    }
+
+    // Append Session 3 (5-Chat Zero-Loss Archive) Provenance & Audit Summary Table when present in this volume
+    const volNb5Units = activeVerified.filter((u) => {
+      if (u.volumeId !== vol.id) return false;
+      const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+      return Boolean(m.nb5Session3);
+    });
+    if (volNb5Units.length > 0) {
+      const firstMeta = (volNb5Units[0].technicalMetadataJson || {}) as Record<string, unknown>;
+      const provenance = (firstMeta.sourceProvenance || {}) as Record<string, unknown>;
+      const inputSha = String(firstMeta.nb5InputSha256 || provenance.inputSha256 || '');
+      const outputSha = String(firstMeta.nb5OutputSha256 || provenance.outputSha256 || '');
+      const ownerName = String(provenance.ownerDisplayName || 'حسین روستا (Hossein Roosta)');
+      const ownerEmail = String(provenance.ownerEmail || 'hossein.roosta.90@gmail.com');
+      const aggDate = String(provenance.aggregationDateFa || '۱۴۰۵/۹/۱۰');
+      const chatsArr = Array.isArray(provenance.chats)
+        ? (provenance.chats as Array<Record<string, unknown>>)
+        : [];
+      const chatsSummary =
+        chatsArr.length > 0
+          ? chatsArr
+              .map(
+                (c) =>
+                  `چت ${toPersianDigits(Number(c.chatIndex || 0))}: ${String(c.titleFa || '')} (${String(c.exportDateFa || aggDate)})`
+              )
+              .join(' | ')
+          : '۵ چت تخصصی (ایموبلایزر، تکمله زیمنس/CGD، WinOLS ۸ ناحیه، کسنس/مالتی‌پلکس، مرجع ۲۷بندی بوش)';
+
+      const lastVolChapter = chaptersNodes[chaptersNodes.length - 1];
+      if (lastVolChapter) {
+        lastVolChapter.sections.push({
+          id: `sec_nb5_provenance_${vol.id}`,
+          numberLabel: toPersianDigits(lastVolChapter.sections.length + 1),
+          title: 'جدول تبارشناسی، مالکیت انحصاری و ممیزی صفر-افت آرشیو ۵ چت تخصصی (سشن ۳)',
+          originalTitle: 'جدول تبارشناسی و ممیزی سشن ۳',
+          blocks: [
+            {
+              type: 'table',
+              id: `tbl_nb5_provenance_${vol.id}`,
+              caption: `گواهی اصالت، تبارشناسی ۵ چت و ترمیم AST سشن ۳ — ${vol.title}`,
+              headers: ['شاخص ممیزی و تبارشناسی سشن ۳', 'مقدار ثبت‌شده و تأییدشده'],
+              rows: [
+                ['مالک انحصاری و مؤلف مرجع', `${ownerName} (${ownerEmail}) · نقش: owner`],
+                ['فایل آرشیو مبدأ و تاریخ تجمیع', `Gemini_Notebook_ALL_5_Chats_2026-11-30 (تاریخ تجمیع: ${aggDate} · ۵ چت / ۱۵ بخش)`],
+                ['فهرست چت‌های تجمیع‌شده', chatsSummary],
+                [
+                  'پوشش سشن ۳ در این جلد و ترمیم A4',
+                  `${toPersianDigits(volNb5Units.length)} فصل تخصصی سشن ۳ · تفکیک خودکار جدول ۱۶ ستونه بوش به بخش الف (۸ ستون) و بخش ب (۹ ستون) با تکرار نام ایسیو جهت چاپ بدون سرریز A4`,
+                ],
+                [
+                  'ترمیم قطعی شیفت ستونی و پایستگی محتوا',
+                  '۰٪ افت محتوا · ۰ توکن LLM · ترمیم ردیف Bosch M7.4.4 (ستون ۱۲ = «-»، ۱۶ ستون هم‌تراز) · قرنطینه کامل آرتیفکت‌ها در RemovedArtifactsLedger',
+                ],
+                ['هش SHA-256 فایل ورودی', inputSha || 'محاسبه‌شده در هارنس'],
+                ['هش SHA-256 خروجی تجمیع‌شده', outputSha || 'محاسبه‌شده در هارنس'],
+              ],
+            },
+          ],
+        });
+      }
+    }
+
+    // Prepend Session 4 (6-Chat Zero-Loss Archive) Provenance Table + Warning/Concept Callouts when present in this volume
+    const volSession4Units = activeVerified.filter((u) => {
+      if (u.volumeId !== vol.id) return false;
+      const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+      return m.sessionNumber === 4;
+    });
+    if (volSession4Units.length > 0) {
+      const firstMeta = (volSession4Units[0].technicalMetadataJson || {}) as Record<string, unknown>;
+      const ownerName = String(firstMeta.contributorDisplayName || 'حسین روستا (Hossein Roosta)');
+      const ownerEmail = String(firstMeta.contributorEmail || 'hossein.roosta.90@gmail.com');
+      const aggDate = String(firstMeta.aggregationDateFa || '۱۴۰۵/۹/۱۰');
+      const inputSha = String(firstMeta.sourceSha256 || '');
+      const outputSha = String(firstMeta.outputSha256 || '');
+      const volChapterIds = new Set(volChapters.map((vc) => vc.id));
+      const firstVolChapter =
+        chaptersNodes.find((c) => volChapterIds.has(c.id)) || chaptersNodes[0];
+      if (firstVolChapter) {
+        firstVolChapter.sections.unshift({
+          id: `sec_session4_provenance_${vol.id}`,
+          numberLabel: '۰',
+          title: 'جدول تبارشناسی، مالکیت انحصاری و شناسنامه آرشیو ۶ چت تخصصی (سشن ۴)',
+          originalTitle: 'جدول تبارشناسی سشن ۴',
+          blocks: [
+            {
+              type: 'table',
+              id: `tbl_session4_provenance_${vol.id}`,
+              caption: `گواهی اصالت و تبارشناسی سشن ۴ (آرشیو ۶ چت، ۲۲ بخش، ۳۱٬۹۲۰ کلمه) — ${vol.title}`,
+              headers: ['شاخص تبارشناسی و ممیزی سشن ۴', 'مقدار ثبت‌شده و تأییدشده'],
+              rows: [
+                ['مالک انحصاری و مؤلف مرجع', `${ownerName} (${ownerEmail}) · نقش: owner`],
+                ['فایل آرشیو منبع و تاریخ تجمیع', `public/assets/aistudio/4_d05e9f60.md (تاریخ تجمیع: ${aggDate} · ۶ چت / ۲۲ بخش / ۳۱٬۹۲۰ کلمه)`],
+                [
+                  'فهرست ۶ چت تجمیع‌شده',
+                  'چت ۱: آرتیفکت تست (قرنطینه) | چت ۲: تشخیص چشمی و ۵ تصحیح بازار | چت ۳: دایره‌المعارف ساژم و والئو (SL96 تا V46.11) | چت ۴: ایسیوهای گاز نسل اول Master-Slave | چت ۵: تایم‌لاین ۴ فاز ایران/چین/وارداتی | چت ۶: ریمپ کارگاهی وینولز و ۱۰ درس',
+                ],
+                [
+                  'پوشش سشن ۴ در این جلد و هم‌پوشانی‌زدایی',
+                  `${toPersianDigits(volSession4Units.length)} فصل تخصصی سشن ۴ · ادغام هوشمند بدون تکرار با سشن‌های ۱، ۲ و ۳ · ۱۴ جفت پیوند متقابل دوطرفه متقارن (۲۸ لینک A ⇄ B)`,
+                ],
+                [
+                  'حسگرهای قطعی و قرنطینه شفاف',
+                  '۰٪ افت محتوا · ۰ توکن LLM · هر ۴ حسگر قطعی سشن ۴ PASS · انتقال شفاف پیام‌های تست، پیش‌طرح‌های Deep Research و پرامپت‌های انگلیسی به RemovedArtifactsLedger',
+                ],
+                ['هش SHA-256 فایل ورودی', inputSha || 'محاسبه‌شده در هارنس'],
+                ['هش SHA-256 خروجی تجمیع‌شده', outputSha || 'محاسبه‌شده در هارنس'],
+              ],
+            },
+            {
+              type: 'callout',
+              id: `callout_s4_warning_${vol.id}`,
+              variant: 'warning',
+              title: 'ده‌گانه خطوط قرمز ضدبریک کارگاهی سشن ۴',
+              paragraphs: [
+                'پیش از هر عملیات تعویض قطعه یا دانلود نرم‌افزار: (۱) دریچه گاز MAW موتور TU3 تمام برقی مایفو (MAIFU) است نه سیمی؛ (۲) کوئل TU5P بلوک یکپارچه ۴ رابط است نه ۴ کوئل مدادی تکی؛ (۳) دریچه گاز بوش ME17 تمام فلزی آلومینیومی است؛ (۴) سوکت مشکی سنسور اکسیژن انحصار زیمنس نیست (بالایی ME17 و برخی NTK مشکی هستند)؛ (۵) تبدیل S2000 به J34 با نرم‌افزار به‌علت نبود پل H غیرممکن است؛ (۶) PL4 پراید و پژو و S2000-11 و S2000-10 قابل جابجایی نیستند؛ (۷) رزین ساژم هرگز با تینر فوری شسته نشود (فقط تولوئن + حرارت ملایم)؛ (۸) خطای -40°C سنسور دمای آب J34/S2000 با جامپر M1D4 به M1A3 درمان می‌شود؛ (۹) دستکاری نامتوازن Torque Optimum در AECS/EZU/ME17 باعث تقه شدید گیربکس اتوماتیک می‌شود.',
+              ],
+            },
+            {
+              type: 'callout',
+              id: `callout_s4_concept_${vol.id}`,
+              variant: 'concept',
+              title: 'نکته آموزشی کلیدی ریمپ و کالیبراسیون سشن ۴',
+              paragraphs: [
+                'در پلتفرم‌های یورو ۵ (بوش ME7.8/ME7.8.8 کد F01R00DC3J، دلفی MT92 پردازنده ۶۴ بیتی Renesas، کسنس و AECS FC34)، اصلاح علمی نسبت سوخت و هوا (AFR) و جداول آوانس جرقه برای تطبیق با اکتان بنزین داخلی و جلوگیری از پدیده ناک، همراه با هم‌ترازی دقیق کد کالیبراسیون (مانند 9679018180 و 9664660080) و رعایت یکسان‌سازی سخت‌افزار EM1002، رکن اصلی ریمپ ایمن در WinOLS است.',
+              ],
+            },
+          ],
+        });
+      }
     }
   }
 

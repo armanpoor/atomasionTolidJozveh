@@ -3294,6 +3294,7 @@ export default function App() {
                 onEnrichAllWithGoogle={handleEnrichFullDocumentWithGoogle}
                 onRunDeepReview={handleRunDeepAiReview}
                 harness={harnessRunner}
+                apiClient={api}
                 validationDomain={config.validationDomain || 'ecu_winols'}
                 onChangeValidationDomain={handleChangeValidationDomain}
                 onOpenProviderSettings={() => setProviderModalOpen(true)}

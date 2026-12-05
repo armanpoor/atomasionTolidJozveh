@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -16,6 +16,17 @@ import {
   formatLatexMathToUnicode,
   isValidInlineMathCandidate,
 } from '../../lib/mathRenderer';
+import {
+  isBosch16ColMasterTable,
+  splitBosch16ColTableToPartAB,
+} from '../../lib/masterEncyclopedia/notebook5ChatsShared';
+import { WinolsIgnition8ZonesWidget } from './WinolsIgnition8ZonesWidget';
+import { Session4VisualDiagnosisWidget } from './Session4VisualDiagnosisWidget';
+import { Session4CngTopologyWidget } from './Session4CngTopologyWidget';
+import { Session4CtsJumperWidget } from './Session4CtsJumperWidget';
+import { Session4EvolutionTimelineWidget } from './Session4EvolutionTimelineWidget';
+import { FigureBlueprintCard } from './FigureBlueprintCard';
+import { splitLineWithFigureBlueprint } from '../../lib/masterEncyclopedia/notebook20LessonsPart1Shared';
 
 export { formatLatexMathToUnicode };
 
@@ -137,8 +148,36 @@ function renderInlineLeafParts(chunk: string, keyPrefix: string): React.ReactNod
   });
 }
 
+function renderInlineEmphasisAndLeafParts(chunk: string, keyPrefix: string): React.ReactNode {
+  // Handle single-asterisk *italic* safely without breaking **bold** or technical identifiers
+  const italicRegex = /((?:^|[\s([«،؛:|])\*[^*\n]+?\*(?=$|[\s)\]».,،؛:|!?])|(?:^|[\s([«،؛:|])_[^_\n]+?_(?=$|[\s)\]».,،؛:|!?]))/g;
+  const parts = chunk.split(italicRegex);
+
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    const m = part.match(/^([\s([«،؛:|]?)[*_]([^*_\n]+?)[*_]$/);
+    if (m) {
+      const lead = m[1] || '';
+      const inner = m[2];
+      return (
+        <React.Fragment key={`${keyPrefix}-em-${idx}`}>
+          {lead}
+          <em className="italic text-[#4A453F] dark:text-[#A8B3C5]">
+            {renderInlineLeafParts(inner, `${keyPrefix}-emi-${idx}`)}
+          </em>
+        </React.Fragment>
+      );
+    }
+    return (
+      <React.Fragment key={`${keyPrefix}-lf-${idx}`}>
+        {renderInlineLeafParts(part, `${keyPrefix}-lfi-${idx}`)}
+      </React.Fragment>
+    );
+  });
+}
+
 /**
- * Renders inline formatting: bold (**...**), inline code (`...`),
+ * Renders inline formatting: bold (**...**), italic (*...* / _..._), inline code (`...`),
  * inline/display math ($...$, $`...`$, \(...\), $$...$$), hex tokens (0x...),
  * keyboard tags ([[KEY:...]]), and footnotes ([^N]).
  */
@@ -156,11 +195,15 @@ export function renderRichInlineSegments(text: string): React.ReactNode {
     if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
       return (
         <strong key={`b-${idx}`} className="font-bold text-[#1C1917] dark:text-[#E8ECF2]">
-          {renderInlineLeafParts(seg.slice(2, -2), `bi-${idx}`)}
+          {renderInlineEmphasisAndLeafParts(seg.slice(2, -2), `bi-${idx}`)}
         </strong>
       );
     }
-    return <React.Fragment key={`t-${idx}`}>{renderInlineLeafParts(seg, `li-${idx}`)}</React.Fragment>;
+    return (
+      <React.Fragment key={`t-${idx}`}>
+        {renderInlineEmphasisAndLeafParts(seg, `li-${idx}`)}
+      </React.Fragment>
+    );
   });
 }
 
@@ -324,14 +367,361 @@ const CollapsibleQuizCard: React.FC<{
 };
 
 // ============================================================================
+// BOSCH 16-COLUMN DUAL-MODE TABLE (UNIFIED STICKY vs PART A / PART B SPLIT)
+// ============================================================================
+
+const Bosch16ColDualModeTable: React.FC<{
+  headers: string[];
+  bodyRows: string[][];
+  rowAnchors?: string[];
+  activeHighlightId: string | null;
+}> = ({ headers, bodyRows, rowAnchors, activeHighlightId }) => {
+  const [viewMode, setViewMode] = useState<'unified_sticky' | 'split_ab'>('unified_sticky');
+  const split = splitBosch16ColTableToPartAB(headers, bodyRows);
+
+  return (
+    <div
+      data-testid="bosch-16col-master-table"
+      className="my-5 space-y-2.5 rounded-xl border border-[#D8D1C4] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#111720] p-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+          جدول مرجع ۱۶ ستونه ایسیوهای بوش ایران ({bodyRows.length} مدل · ترمیم قطعی ردیف M7.4.4 تأییدشده)
+        </div>
+        <div
+          role="tablist"
+          aria-label="حالت نمایش جدول ۱۶ ستونه بوش"
+          className="inline-flex rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-0.5 text-[11px]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'unified_sticky'}
+            data-testid="bosch-table-mode-unified"
+            onClick={() => setViewMode('unified_sticky')}
+            className={`rounded-md px-2.5 py-1 font-bold transition cursor-pointer whitespace-nowrap ${
+              viewMode === 'unified_sticky'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
+            }`}
+          >
+            جدول یکپارچه با ستون چسبان
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'split_ab'}
+            data-testid="bosch-table-mode-split"
+            onClick={() => setViewMode('split_ab')}
+            className={`rounded-md px-2.5 py-1 font-bold transition cursor-pointer whitespace-nowrap ${
+              viewMode === 'split_ab'
+                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                : 'text-[#57534E] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
+            }`}
+          >
+            نمای دو جدولی بخش الف و ب
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'unified_sticky' ? (
+        <div className="overflow-x-auto rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
+          <table className="w-full min-w-[1480px] border-collapse text-right text-xs">
+            <thead>
+              <tr className="border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#7EB3F5]">
+                {headers.map((h, hIdx) => (
+                  <th
+                    key={hIdx}
+                    className={
+                      hIdx === 0
+                        ? 'sticky right-0 z-10 min-w-[155px] border-l border-[#D8D1C4] dark:border-[#334155] bg-[#EFECE4] dark:bg-[#1A2433] px-3 py-2.5 font-extrabold shadow-xs'
+                        : 'px-3 py-2.5 font-bold whitespace-nowrap'
+                    }
+                  >
+                    {renderRichInlineSegments(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
+              {bodyRows.map((row, rIdx) => {
+                const rowAnchorId = rowAnchors?.[rIdx];
+                const isHighlighted = Boolean(rowAnchorId && activeHighlightId === rowAnchorId);
+                return (
+                  <tr
+                    key={rIdx}
+                    id={rowAnchorId}
+                    data-anchor-id={rowAnchorId}
+                    className={
+                      isHighlighted
+                        ? 'bg-[#FEF3C7] dark:bg-[#3A2D10] ring-1 ring-inset ring-[#D97706]'
+                        : rIdx % 2 === 1
+                          ? 'bg-[#FAF9F6] dark:bg-[#131A24]'
+                          : 'bg-white dark:bg-[#161D27]'
+                    }
+                  >
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className={
+                          cIdx === 0
+                            ? `sticky right-0 z-10 min-w-[155px] border-l border-[#E2DDD3] dark:border-[#334155] px-3 py-2.5 font-bold text-[#1A1816] dark:text-[#E8ECF2] ${
+                                isHighlighted
+                                  ? 'bg-[#FEF3C7] dark:bg-[#3A2D10]'
+                                  : rIdx % 2 === 1
+                                    ? 'bg-[#F5F2EB] dark:bg-[#1A2433]'
+                                    : 'bg-[#FCFBF8] dark:bg-[#161D27]'
+                              }`
+                            : 'px-3 py-2.5 leading-6 text-[#292524] dark:text-[#DCE3EE]'
+                        }
+                      >
+                        {renderRichInlineSegments(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {[
+            { key: 'partA', data: split.partA, attachPrimaryIds: true },
+            { key: 'partB', data: split.partB, attachPrimaryIds: false },
+          ].map(({ key, data: part, attachPrimaryIds }) => (
+            <div
+              key={key}
+              data-testid={`bosch-table-${key}`}
+              className="overflow-x-auto rounded-lg border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]"
+            >
+              <div className="border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] px-3.5 py-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                {part.titleFa}
+              </div>
+              <table className="w-full border-collapse text-right text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2DDD3] dark:border-[#263142] bg-[#FAF8F4] dark:bg-[#151E2B] text-[#1E3A5F] dark:text-[#7EB3F5]">
+                    {part.headers.map((h, hIdx) => (
+                      <th key={hIdx} className="px-3 py-2 font-bold">
+                        {renderRichInlineSegments(h)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
+                  {part.rows.map((row, rIdx) => {
+                    const rowAnchorId = attachPrimaryIds ? rowAnchors?.[rIdx] : undefined;
+                    const isHighlighted = Boolean(rowAnchorId && activeHighlightId === rowAnchorId);
+                    return (
+                      <tr
+                        key={rIdx}
+                        id={rowAnchorId}
+                        data-anchor-id={rowAnchorId}
+                        className={
+                          isHighlighted
+                            ? 'bg-[#FEF3C7] dark:bg-[#3A2D10] ring-1 ring-inset ring-[#D97706]'
+                            : rIdx % 2 === 1
+                              ? 'bg-[#FAF9F6]/70 dark:bg-[#131A24]'
+                              : 'bg-white dark:bg-[#161D27]'
+                        }
+                      >
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`px-3 py-2 leading-6 ${
+                              cIdx === 0
+                                ? 'font-bold text-[#1A1816] dark:text-[#E8ECF2] whitespace-nowrap'
+                                : 'text-[#292524] dark:text-[#DCE3EE]'
+                            }`}
+                          >
+                            {renderRichInlineSegments(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// DETERMINISTIC NB5 CANONICAL HEADING ANCHOR RESOLVER
+// ============================================================================
+
+function resolveNb5HeadingAnchorId(
+  headingText: string,
+  allowedAnchors: Set<string>,
+  usedAnchors: Set<string>
+): string | undefined {
+  if (allowedAnchors.size === 0) return undefined;
+  const h = headingText.toLowerCase();
+
+  const rules: Array<[string, RegExp]> = [
+    ['nb5:bosch:p01', /me7\.4\.4|m7\.4\.4|خانواده\s*اول/i],
+    ['nb5:bosch:p02', /me7\.4\.5|خانواده\s*دوم/i],
+    ['nb5:bosch:p03', /me7\.4\.9|خانواده\s*سوم/i],
+    ['nb5:bosch:p04', /me17\.9\.71|خانواده\s*چهارم/i],
+    ['nb5:bosch:torque', /گشتاور|kfped|منطق/i],
+    ['nb5:bosch:sources', /وب‌سایت|فروشگاه|منابع\s*مرجع/i],
+    ['nb5:bosch:history', /۴\s*پرده|چهار\s*پرده|تاریخی/i],
+    ['nb5:bosch:market', /بازار\s*فروشگاهی|تحلیل\s*فروشگاهی|virgin/i],
+    ['nb5:bosch:brands', /۶\s*برند|مقایسه.*برند/i],
+    ['nb5:winols-ign:axes', /ساختار\s*محورها|grad\s*kw|جدول\s*سه‌بعدی/i],
+    ['nb5:winols-ign:z01', /ناحیه\s*(?:۱|1|اول)|دور\s*آرام|\bidle\b/i],
+    ['nb5:winols-ign:z02', /ناحیه\s*(?:۲|2|دوم)|کروز|\bcruise\b/i],
+    ['nb5:winols-ign:z03', /ناحیه\s*(?:۳|3|سوم)|برگشت\s*گاز|overrun|dfco/i],
+    ['nb5:winols-ign:z04', /ناحیه\s*(?:۴|4|چهارم)|تعویض\s*دنده|part\s*throttle/i],
+    ['nb5:winols-ign:z05', /ناحیه\s*(?:۵|5|پنجم)|تخت\s*گاز\s*ناگهانی|tip-?in/i],
+    ['nb5:winols-ign:z06', /ناحیه\s*(?:۶|6|ششم)|شتاب‌گیری|acceleration/i],
+    ['nb5:winols-ign:z07', /ناحیه\s*(?:۷|7|هفتم)|تخت\s*گاز\s*دور\s*پایین|low\s*rpm\s*wot/i],
+    ['nb5:winols-ign:z08', /ناحیه\s*(?:۸|8|هشتم)|تخت\s*گاز\s*دور\s*بالا|high\s*rpm\s*wot/i],
+    ['nb5:winols-ign:kickdown', /kick-?down|سبقت|پیمایش\s*دینامیکی/i],
+    ['nb5:winols-ign:torque-bosch', /گشتاورمحور\s*بوش|kfped|kfzw|kflbts/i],
+    ['nb5:siemens:remap6', /راهنمای.*ریمپ\s*زیمنس|۶گانه\s*ریمپ/i],
+    ['nb5:siemens:cgd', /زیمنس\s*cgd|\bcgd\b/i],
+    ['nb5:siemens:kesens', /کسنس|kesens/i],
+    ['nb5:immo:off', /immo\s*off|بی‌کد\s*کردن|قطع\s*فیزیکی\s*سوکت\s*icu/i],
+    ['nb5:siemens:cim-boards', /\bcim\b|برد\s*بلند|برد\s*کوتاه/i],
+    ['nb5:siemens:cix34-48', /cix34|cix48|زامیاد|آریسان/i],
+    ['nb5:siemens:timeline5', /۵دوره|دوره.*زیمنس/i],
+    ['nb5:siemens:definitive8', /x100|قطعی/i],
+    ['nb5:siemens:risk5', /پرریسک/i],
+    ['nb5:immo:arch', /ساختار\s*۴جزئی|ایموبلایزر/i],
+    ['nb5:immo:siemens', /cim1|cim2|زیمنس.*کروز/i],
+    ['nb5:immo:bosch', /ایموبلایزر.*بوش/i],
+    ['nb5:mpx:ecomax', /اکوماکس|ecomax/i],
+    ['nb5:mpx:sms', /اس‌ام‌اس|\bsms\b|p2p/i],
+    ['nb5:mpx:nbcm', /nbcm|cbmlc|تجمیع/i],
+    // Session 4 canonical heading anchors (s4:*)
+    ['s4:visual:me749-hardware', /me7\.4\.9|st40f275|95320|تک‌سوز.*دوگانه/i],
+    ['s4:visual:blind-connector', /مسدود|کور|ssat.*m7\.9\.7|کانکتور/i],
+    ['s4:visual:coil-geometry', /هندسه\s*کوئل|مربعی.*خطی|متقاطع/i],
+    ['s4:visual:s2000-van', /s2000-?35|پروتکل\s*van|فقدان\s*شبکه\s*can/i],
+    ['s4:visual:maw-tu3-correction', /ماو|maw|مايفو|مایفو|maifu|دریچه\s*گاز\s*tu3/i],
+    ['s4:visual:tu5p-coil-correction', /tu5p|کوئل\s*یکپارچه|۴\s*رابط/i],
+    ['s4:visual:me17-throttle-o2', /me17|متریال\s*دریچه|تمام\s*فلزی\s*آلومینیومی/i],
+    ['s4:visual:o2-socket-color', /رنگ\s*سوکت|سنسور\s*اکسیژن|خارهای\s*راهنما|طوسی/i],
+    ['s4:sagem:sl96', /sl96|نسل\s*صفر|پدربزرگ|tms374/i],
+    ['s4:sagem:s2000-codes', /s2000|10slc|11pk|تیپ\s*۱/i],
+    ['s4:sagem:valeo-pl4', /pl4|والئو\s*pl4/i],
+    ['s4:sagem:valeo-j34-j35', /j34|j35|al4|sd\s*v2/i],
+    ['s4:sagem:valeo-v46', /v46\.11|v46/i],
+    ['s4:sagem:resin-toluene', /رزین|تولوئن|تینر\s*فوری/i],
+    ['s4:sagem:board-ics', /کدهای\s*آی‌سی|l9122|tle\s*4208g|l9823|am29f200bb|vb029sp/i],
+    ['s4:sagem:siemens-socket-sagem', /زیمنس.*سوکت\s*ساژم|ci1.*ci3/i],
+    ['s4:sagem:cts-minus40-jumper', /منفی\s*۴۰|-40|m1d4|m1a3|جامپر/i],
+    ['s4:sagem:market-traps', /دام.*بازار|اشتباهات\s*رایج|تبدیل\s*s2000/i],
+    ['s4:cng:master-slave-overview', /master-?slave|فرمانده.*فرمان‌بردار|ساختار\s*دوگانه\s*مجزا/i],
+    ['s4:cng:omvl', /omvl|sam04|۵۶\s*پایه/i],
+    ['s4:cng:landirenzo', /لندی‌رنزو|lc02|omegas/i],
+    ['s4:cng:sax500-can', /sax500|ساکس\s*۵۰۰/i],
+    ['s4:cng:siemens-blind-ci4', /زیمنس\s*۳\s*سوکت|ci4\+cng|ایسیو\s*گاز\s*کور/i],
+    ['s4:cng:harness-voltage-drop', /افت\s*ولتاژ|دسته‌سیم\s*رابط/i],
+    ['s4:timeline:phase1', /فاز\s*(?:اول|۱|1)|دهه\s*۷۰|mm8p|mp5\.2/i],
+    ['s4:timeline:phase2', /فاز\s*(?:دوم|۲|2)|دهه\s*۸۰|6lpb|s3000/i],
+    ['s4:timeline:phase3', /فاز\s*(?:سوم|۳|3)|دهه\s*۹۰|em1001|em1002/i],
+    ['s4:timeline:phase4', /فاز\s*(?:چهارم|۴|4)|دهه\s*۱۴۰۰|fc34|sp16|ipco_i16/i],
+    ['s4:timeline:china-delphi', /چینی|دلفی|mt92|f01r00dc3j|renesas/i],
+    ['s4:timeline:imported', /وارداتی|کره‌ای|sim2k|کفیکو|دنسو/i],
+    ['s4:timeline:conclusions-knock-can', /استنتاج|ناک\s*یورو\s*۵|noflash|تقه\s*گیربکس/i],
+    ['s4:winols:bosch-calibration-codes', /9679018180|9664660080|پدال\s*۴سیم|درس\s*(?:۱|اول)/i],
+    ['s4:winols:siemens-table', /جدول.*زیمنس|x4ci1p08|درس\s*(?:۲|دوم)/i],
+    ['s4:winols:aecs-turbo-variants', /aecs|fc34|without\s*vacuum|توربو/i],
+    ['s4:winols:ezam-saga-kesens', /اعزام|sp16|ساگا|کسنس/i],
+    ['s4:winols:china-delphi-sim2k', /دلفی|sim2k|خودروهای\s*چینی/i],
+    // Session 5A canonical heading anchors (s5a:*)
+    ['s5a:remap-gap-euro5-nedc', /شکاف\s*ریمپ|remap\s*gap|یورو\s*۴\s*و\s*۵|nedc/i],
+    ['s5a:stages-1-2-3-drivetrain-loss', /سطوح\s*تیونینگ|stages|تلفات\s*انتقال\s*قدرت/i],
+    ['s5a:winols-factor-offset-vocab', /واژگان\s*بنیادین|ضرایب\s*ریاضی|winols/i],
+    ['s5a:pop-bang-catalyst-1000c', /hard\s*cut-?off|backfire|pop\s*&\s*bang|اصطلاحات\s*صوتی/i],
+    ['s5a:full-vs-partial-dump', /full\s*dump|partial\s*dump|stft\/ltft|تخریب\s*کاتالیزور/i],
+    ['s5a:ecu-3step-cycle', /چرخه\s*سه‌مرحله|تنظیمات\s*مکانیکی/i],
+    ['s5a:binary-hex-decimal-tables', /سیستم‌های\s*عددی|باینری.*دسیمال.*هگز/i],
+    ['s5a:8bit-vs-16bit-buffer-rule', /قانون\s*طلایی\s*اعداد\s*۸\s*بیتی|hex\s*dump|ساختار\s*فایل\s*دامپ/i],
+    ['s5a:endianness-lohi-hilo', /اندیان|endianness|مبدل\s*adc|pwm|tricore/i],
+    ['s5a:hp-torque-rpm-7127-ve', /فیزیک\s*و\s*دینامیک\s*گشتاور|راندمان\s*حجمی|فرمول\s*ریاضی\s*گشتاور/i],
+    ['s5a:torque-based-4stage-chain', /بار\s*موتور|torque-?based|زنجیره\s*چهارمرحله/i],
+    ['s5a:p-theta-mbt-knock-limit', /نقطه\s*mbt|مرز\s*ناک|نمودار\s*فشار-زاویه/i],
+    ['s5a:preignition-vs-detonation', /pre-?ignition|واترمتانول|تفکیک\s*ناک\s*قابل\s*حل/i],
+    ['s5a:spark-plug-ngk-vs-bosch', /کد\s*حرارتی\s*شمع|ngk\s*vs\s*bosch/i],
+    ['s5a:label-reading-ipco-saipa', /لیبل|ایپکو|ipco|برچسب/i],
+    ['s5a:bosch-global-naming-decode', /رمزگشایی\s*سیستم\s*نام‌گذاری\s*جهانی\s*بوش/i],
+    ['s5a:siemens-k4m-l90-no-cross-copy', /خانواده\s*زیمنس|k4m|دلفی/i],
+    ['s5a:aecs-denap-turbo-3variants', /ایسیوهای\s*نسل\s*جدید|aecs|عظام|ساغا|کسنوس/i],
+    ['s5a:uds-seedkey-tprot-esd', /قفل\s*tprot|ایمنی\s*میز\s*کار|can\/uds/i],
+    ['s5a:remap-10-services-menu', /منوی\s*۱۰\s*گانه|خدمات\s*کالیبراسیون/i],
+    ['s5a:preremap-11-point-checklist', /چک‌لیست\s*۱۱\s*گانه|نقشه\s*راه\s*۴\s*مرحله/i],
+    ['s5a:multiplex-7nodes-diagnostics', /نودهای\s*شبکه\s*مالتی‌پلکس|abs.*airbag/i],
+    ['s5a:immobilizer-5step-protocol', /پروتکل\s*۵\s*گانه.*ضدسرقت|immobilizer/i],
+    ['s5a:map-400mbar-maf-10kgh', /سیستم\s*تنفس|map.*maf|تغذیه\s*الکتریکی/i],
+    ['s5a:cmp-vvt-dwell-waste-torque', /زمان‌بندی\s*سوپاپ|advance\s*&\s*dwell|مدل\s*گشتاور/i],
+    ['s5a:o2-overrun-3000rpm-odometer', /سنسورهای\s*اکسیژن|دستکاری\s*کیلومتر|۳۰۰۰\s*rpm/i],
+    ['s5a:iran-engines-livedata-table', /جدول\s*مرجع\s*مقادیر\s*استاندارد.*live\s*data|fuel\s*trim/i],
+    ['s5a:dry-wet-compression-10pct', /تست\s*کمپرس|wet\s*compression/i],
+    ['s5a:oversized-throttle-tps-50-60', /فرمول\s*تشخیص\s*دریچه\s*گاز\s*بزرگ‌تر|مسیر\s*تنفس\s*هوا/i],
+    ['s5a:fuel-system-3tests-bar-lh', /آزمون‌های\s*سه‌گانه\s*سوخت‌رسانی/i],
+    ['s5a:basemap-safe-zone-5-10pct', /برنامه\s*پایه|base\s*map/i],
+  ];
+
+  for (const [anchorId, pattern] of rules) {
+    if (allowedAnchors.has(anchorId) && !usedAnchors.has(anchorId) && pattern.test(h)) {
+      usedAnchors.add(anchorId);
+      return anchorId;
+    }
+  }
+  return undefined;
+}
+
+// ============================================================================
 // MAIN RICH MARKDOWN RENDERER
 // ============================================================================
 
-export const MasterUnitRichRenderer: React.FC<{ content: string }> = ({ content }) => {
+export interface MasterUnitRichRendererProps {
+  content: string;
+  tableRowAnchors?: string[];
+  anchorIds?: string[];
+  redLinesAnchorId?: string;
+  highlightedAnchorId?: string | null;
+  enableWinolsWidget?: boolean;
+  enableSession4Widgets?: boolean;
+}
+
+export const MasterUnitRichRenderer: React.FC<MasterUnitRichRendererProps> = ({
+  content,
+  tableRowAnchors,
+  anchorIds,
+  redLinesAnchorId,
+  highlightedAnchorId,
+  enableWinolsWidget,
+  enableSession4Widgets,
+}) => {
+  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightedAnchorId) return;
+    const el = document.getElementById(highlightedAnchorId);
+    if (!el) return;
+    setActiveHighlightId(highlightedAnchorId);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const timer = window.setTimeout(() => {
+      setActiveHighlightId((prev) => (prev === highlightedAnchorId ? null : prev));
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedAnchorId, content]);
+
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const elements: React.ReactNode[] = [];
   let i = 0;
   let quizCounter = 0;
+  let tableAnchorConsumed = false;
+  const allowedAnchorSet = new Set<string>(Array.isArray(anchorIds) ? anchorIds : []);
+  const usedHeadingAnchors = new Set<string>();
 
   while (i < lines.length) {
     const rawLine = lines[i];
@@ -340,6 +730,47 @@ export const MasterUnitRichRenderer: React.FC<{ content: string }> = ({ content 
     if (!line || line === '---') {
       i += 1;
       continue;
+    }
+
+    // 0. Session 5A Figure Blueprint Cards (`🖼️ **[شکل ...]**`)
+    if (line.includes('🖼️')) {
+      const split = splitLineWithFigureBlueprint(line);
+      if (split.blueprint) {
+        if (split.beforeText) {
+          elements.push(
+            <p
+              key={`fig-pre-${i}`}
+              className="my-2.5 text-[13.5px] leading-8 text-[#292524] dark:text-[#DCE3EE]"
+            >
+              {renderRichInlineSegments(split.beforeText)}
+            </p>
+          );
+        }
+        elements.push(<FigureBlueprintCard key={`fig-bp-${i}`} blueprint={split.blueprint} />);
+        if (split.afterText) {
+          const afterTheme = resolveCalloutTheme(split.afterText);
+          if (afterTheme) {
+            elements.push(
+              <EditorialCalloutCard
+                key={`fig-post-co-${i}`}
+                rawContent={split.afterText}
+                theme={afterTheme}
+              />
+            );
+          } else {
+            elements.push(
+              <p
+                key={`fig-post-${i}`}
+                className="my-2.5 text-[13.5px] leading-8 text-[#292524] dark:text-[#DCE3EE]"
+              >
+                {renderRichInlineSegments(split.afterText)}
+              </p>
+            );
+          }
+        }
+        i += 1;
+        continue;
+      }
     }
 
     // 1. Display Math Block ($$ ... $$ or \[ ... \])
@@ -443,6 +874,25 @@ export const MasterUnitRichRenderer: React.FC<{ content: string }> = ({ content 
       if (nonEmptyRows.length >= 2) {
         const headers = nonEmptyRows[0];
         const bodyRows = nonEmptyRows.slice(1);
+        const attachRowAnchors =
+          !tableAnchorConsumed &&
+          Array.isArray(tableRowAnchors) &&
+          tableRowAnchors.length === bodyRows.length;
+        if (attachRowAnchors) {
+          tableAnchorConsumed = true;
+        }
+        if (isBosch16ColMasterTable(headers)) {
+          elements.push(
+            <Bosch16ColDualModeTable
+              key={`bosch-tbl-${i}`}
+              headers={headers}
+              bodyRows={bodyRows}
+              rowAnchors={attachRowAnchors ? tableRowAnchors : undefined}
+              activeHighlightId={activeHighlightId}
+            />
+          );
+          continue;
+        }
         elements.push(
           <div
             key={`tbl-${i}`}
@@ -459,18 +909,33 @@ export const MasterUnitRichRenderer: React.FC<{ content: string }> = ({ content 
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFECE4] dark:divide-[#263142]">
-                {bodyRows.map((row, rIdx) => (
-                  <tr
-                    key={rIdx}
-                    className={rIdx % 2 === 1 ? 'bg-[#FAF9F6]/70 dark:bg-[#161D27]/70' : 'bg-white dark:bg-[#161D27]'}
-                  >
-                    {row.map((cell, cIdx) => (
-                      <td key={cIdx} className="px-3.5 py-2.5 leading-6 text-[#292524] dark:text-[#DCE3EE]">
-                        {renderRichInlineSegments(cell)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {bodyRows.map((row, rIdx) => {
+                  const rowAnchorId = attachRowAnchors ? tableRowAnchors?.[rIdx] : undefined;
+                  const isHighlighted = Boolean(rowAnchorId && activeHighlightId === rowAnchorId);
+                  return (
+                    <tr
+                      key={rIdx}
+                      id={rowAnchorId}
+                      data-anchor-id={rowAnchorId}
+                      className={
+                        isHighlighted
+                          ? 'bg-[#FEF3C7] dark:bg-[#3A2D10] ring-1 ring-inset ring-[#D97706] transition-colors duration-500'
+                          : rIdx % 2 === 1
+                            ? 'bg-[#FAF9F6]/70 dark:bg-[#161D27]/70 transition-colors duration-500'
+                            : 'bg-white dark:bg-[#161D27] transition-colors duration-500'
+                      }
+                    >
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className="px-3.5 py-2.5 leading-6 text-[#292524] dark:text-[#DCE3EE]"
+                        >
+                          {renderRichInlineSegments(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -545,47 +1010,189 @@ export const MasterUnitRichRenderer: React.FC<{ content: string }> = ({ content 
 
     // 6. Headings (##, ###, ####)
     if (line.startsWith('#### ')) {
+      const headingText = line.replace(/^####\s+/, '');
+      const headingAnchor = resolveNb5HeadingAnchorId(
+        headingText,
+        allowedAnchorSet,
+        usedHeadingAnchors
+      );
+      const isHighlightedHeading = Boolean(headingAnchor && activeHighlightId === headingAnchor);
       elements.push(
-        <h5 key={`h5-${i}`} className="mt-4 mb-1.5 text-[13px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
-          {renderRichInlineSegments(line.replace(/^####\s+/, ''))}
+        <h5
+          key={`h5-${i}`}
+          id={headingAnchor}
+          data-anchor-id={headingAnchor}
+          className={`mt-4 mb-1.5 rounded px-1 text-[13px] font-bold transition-colors duration-500 ${
+            isHighlightedHeading
+              ? 'bg-[#FEF3C7] dark:bg-[#3A2D10] text-[#78350F] dark:text-[#FCD34D] ring-1 ring-[#D97706]'
+              : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
+          }`}
+        >
+          {renderRichInlineSegments(headingText)}
         </h5>
       );
       i += 1;
       continue;
     }
     if (line.startsWith('### ')) {
+      const headingText = line.replace(/^###\s+/, '');
+      const headingAnchor = resolveNb5HeadingAnchorId(
+        headingText,
+        allowedAnchorSet,
+        usedHeadingAnchors
+      );
+      const isHighlightedHeading = Boolean(headingAnchor && activeHighlightId === headingAnchor);
       elements.push(
         <h4
           key={`h4-${i}`}
-          className="mt-5 mb-2 border-b border-[#EFECE4] dark:border-[#222D3D] pb-1.5 text-[14px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5]"
+          id={headingAnchor}
+          data-anchor-id={headingAnchor}
+          className={`mt-5 mb-2 border-b border-[#EFECE4] dark:border-[#222D3D] pb-1.5 text-[14px] font-bold transition-colors duration-500 ${
+            isHighlightedHeading
+              ? 'rounded bg-[#FEF3C7] dark:bg-[#3A2D10] px-2 pt-1 text-[#78350F] dark:text-[#FCD34D] ring-1 ring-[#D97706]'
+              : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
+          }`}
         >
-          {renderRichInlineSegments(line.replace(/^###\s+/, ''))}
+          {renderRichInlineSegments(headingText)}
         </h4>
       );
       i += 1;
       continue;
     }
     if (line.startsWith('## ')) {
+      const headingText = line.replace(/^##\s+/, '');
+      const headingAnchor = resolveNb5HeadingAnchorId(
+        headingText,
+        allowedAnchorSet,
+        usedHeadingAnchors
+      );
+      const isRedLinesSection =
+        /خط\s*قرمز|تله‌های\s*کارگاهی|قلق‌های\s*تجربی/.test(headingText);
+
+      if (isRedLinesSection) {
+        const sectionLines: string[] = [];
+        let j = i + 1;
+        while (j < lines.length && !lines[j].trim().startsWith('## ') && !lines[j].trim().startsWith('# ')) {
+          sectionLines.push(lines[j]);
+          j += 1;
+        }
+        const effectiveRedAnchor = headingAnchor || redLinesAnchorId;
+        const isHighlightedBox = Boolean(effectiveRedAnchor && activeHighlightId === effectiveRedAnchor);
+        elements.push(
+          <section
+            key={`redlines-${i}`}
+            id={effectiveRedAnchor}
+            data-anchor-id={effectiveRedAnchor}
+            data-testid="workshop-redlines-box"
+            className={`my-5 rounded-xl border p-4 sm:p-5 transition-colors duration-500 ${
+              isHighlightedBox
+                ? 'border-[#D97706] bg-[#FEF3C7] dark:bg-[#3A2D10]'
+                : 'border-[#EBCAC4] dark:border-[#5C2626] bg-[#FDF5F3] dark:bg-[#231416]'
+            }`}
+          >
+            <div className="mb-3 flex items-center gap-2 border-b border-[#EBCAC4]/80 dark:border-[#5C2626] pb-2.5">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[#9A3412] dark:text-[#FCA5A5]" />
+              <h3 className="text-[14.5px] font-extrabold text-[#7C2D12] dark:text-[#FCA5A5]">
+                {renderRichInlineSegments(headingText)}
+              </h3>
+            </div>
+            <MasterUnitRichRenderer content={sectionLines.join('\n')} />
+          </section>
+        );
+        i = j;
+        continue;
+      }
+
+      const isHighlightedHeading = Boolean(headingAnchor && activeHighlightId === headingAnchor);
       elements.push(
         <h3
           key={`h3-${i}`}
-          className="mt-6 mb-2.5 border-b border-[#E2DDD3] dark:border-[#263142] pb-2 text-[15.5px] font-extrabold text-[#1C1917] dark:text-[#E8ECF2]"
+          id={headingAnchor}
+          data-anchor-id={headingAnchor}
+          className={`mt-6 mb-2.5 border-b border-[#E2DDD3] dark:border-[#263142] pb-2 text-[15.5px] font-extrabold transition-colors duration-500 ${
+            isHighlightedHeading
+              ? 'rounded bg-[#FEF3C7] dark:bg-[#3A2D10] px-2 pt-1 text-[#78350F] dark:text-[#FCD34D] ring-1 ring-[#D97706]'
+              : 'text-[#1C1917] dark:text-[#E8ECF2]'
+          }`}
         >
-          {renderRichInlineSegments(line.replace(/^##\s+/, ''))}
+          {renderRichInlineSegments(headingText)}
         </h3>
       );
       i += 1;
       continue;
     }
     if (line.startsWith('# ')) {
+      const headingText = line.replace(/^#\s+/, '');
+      const headingAnchor = resolveNb5HeadingAnchorId(
+        headingText,
+        allowedAnchorSet,
+        usedHeadingAnchors
+      );
+      const isHighlightedHeading = Boolean(headingAnchor && activeHighlightId === headingAnchor);
       elements.push(
         <h2
           key={`h2-${i}`}
-          className="mt-6 mb-3 border-b border-[#D8D2C5] dark:border-[#334155] pb-2 text-base font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]"
+          id={headingAnchor}
+          data-anchor-id={headingAnchor}
+          className={`mt-6 mb-3 border-b border-[#D8D2C5] dark:border-[#334155] pb-2 text-base font-extrabold transition-colors duration-500 ${
+            isHighlightedHeading
+              ? 'rounded bg-[#FEF3C7] dark:bg-[#3A2D10] px-2 pt-1 text-[#78350F] dark:text-[#FCD34D] ring-1 ring-[#D97706]'
+              : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
+          }`}
         >
-          {renderRichInlineSegments(line.replace(/^#\s+/, ''))}
+          {renderRichInlineSegments(headingText)}
         </h2>
       );
+      if (
+        enableWinolsWidget ||
+        (enableWinolsWidget !== false &&
+          (/۸\s*ناحیه.*winols|winols.*۸\s*ناحیه/i.test(headingText) ||
+            headingText.includes('۸ ناحیه جدول آوانس جرقه WinOLS')))
+      ) {
+        elements.push(
+          <div key={`winols-widget-block-${i}`} className="my-4">
+            <WinolsIgnition8ZonesWidget
+              onJumpToAnchor={(targetAnchorId) => {
+                setActiveHighlightId(targetAnchorId);
+                const el = document.getElementById(targetAnchorId);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+            />
+          </div>
+        );
+      }
+      if (enableSession4Widgets !== false) {
+        const scrollLocalAnchor = (targetAnchorId: string) => {
+          setActiveHighlightId(targetAnchorId);
+          const el = document.getElementById(targetAnchorId);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+        if (headingText.includes('کالبدشکافی چشمی، نشانگرهای قطعی تحت کاپوت')) {
+          elements.push(
+            <div key={`s4-visual-widget-${i}`} className="my-4">
+              <Session4VisualDiagnosisWidget onJumpToLocalAnchor={scrollLocalAnchor} />
+            </div>
+          );
+        } else if (headingText.includes('مرجع جامع خانواده ساژم و والئو از نسل صفر')) {
+          elements.push(
+            <div key={`s4-jumper-widget-${i}`} className="my-4">
+              <Session4CtsJumperWidget />
+            </div>
+          );
+        } else if (headingText.includes('معماری سیستم‌های دوگانه‌سوز پایه گاز نسل اول')) {
+          elements.push(
+            <div key={`s4-cng-widget-${i}`} className="my-4">
+              <Session4CngTopologyWidget />
+            </div>
+          );
+        } else if (headingText.includes('تایم‌لاین تحلیلی ۴ فاز تکامل ایسیوها در ایران')) {
+          elements.push(
+            <div key={`s4-timeline-widget-${i}`} className="my-4">
+              <Session4EvolutionTimelineWidget onJumpToLocalAnchor={scrollLocalAnchor} />
+            </div>
+          );
+        }
+      }
       i += 1;
       continue;
     }

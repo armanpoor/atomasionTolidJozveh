@@ -1538,16 +1538,31 @@ export async function ensureAllOfficialEncyclopediaIngested(): Promise<void> {
       { ensureStarterRichContentIngested },
       { ensureOfficialDynoEncyclopediaIngested },
       { ensureRemapAndProgrammersEncyclopediaIngested },
+      { ensureIranEcuHistory14LessonsIngested },
+      { ensureNotebook5ChatsEncyclopediaIngested },
+      { ensureNotebook6ChatsSession4EncyclopediaIngested },
+      { ensureNotebook20LessonsPart1Ingested },
+      { ensureNotebook20LessonsPart2Ingested },
     ] = await Promise.all([
       import('./starterVolumesRichIngestor.ts'),
       import('./dynoEncyclopediaIngestor.ts'),
       import('./remapAndProgrammersIngestor.ts'),
+      import('./iranEcuHistory14LessonsIngestor.ts'),
+      import('./notebook5ChatsIngestor.ts'),
+      import('./notebook6ChatsSession4Ingestor.ts'),
+      import('./notebook20LessonsPart1Ingestor.ts'),
+      import('./notebook20LessonsPart2Ingestor.ts'),
     ]);
 
     await ensureStarterRichContentIngested();
     await ensureOfficialDynoEncyclopediaIngested();
     await ensureRemapAndProgrammersEncyclopediaIngested();
     await ensureCombustionKnockEgtNetworkIngested();
+    await ensureIranEcuHistory14LessonsIngested();
+    await ensureNotebook5ChatsEncyclopediaIngested();
+    await ensureNotebook6ChatsSession4EncyclopediaIngested();
+    await ensureNotebook20LessonsPart1Ingested();
+    await ensureNotebook20LessonsPart2Ingested();
   })();
 
   try {

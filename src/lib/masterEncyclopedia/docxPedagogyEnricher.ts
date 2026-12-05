@@ -36,12 +36,17 @@ function cleanStrayInlineLatexAndHtml(text: string): string {
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/[\u200b\ufeff]/g, '');
 
-  // Normalize display $$...$$ and Pandoc $`...`$ and inline $...$ to readable Unicode math for DOCX
+  // Normalize display $$...$$ and Pandoc $`...`$ and inline $...$ to readable Unicode math for DOCX,
+  // while preserving simple Base_{sub} / Base^{sup} tokens (e.g. $T_{inj}$) for docxGenerator's real OOXML subscript/superscript runs
   out = out.replace(/\$\$([^$]+)\$\$/g, (_m, inner: string) => formatLatexMathToUnicode(inner));
   out = out.replace(/\$`([^`]+)`\$/g, (_m, inner: string) => formatLatexMathToUnicode(inner));
-  out = out.replace(/(?<!\$)\$(?!\$)([^$\n]{1,220})(?<!\$)\$(?!\$)/g, (full, inner: string) =>
-    isValidInlineMathCandidate(inner) ? formatLatexMathToUnicode(inner) : full
-  );
+  out = out.replace(/(?<!\$)\$(?!\$)([^$\n]{1,220})(?<!\$)\$(?!\$)/g, (full, inner: string) => {
+    const trimmed = inner.trim();
+    if (/^[A-Za-z\\][A-Za-z0-9]*[_^](?:\{[^{}]+\}|[A-Za-z0-9]+)$/.test(trimmed)) {
+      return full;
+    }
+    return isValidInlineMathCandidate(inner) ? formatLatexMathToUnicode(inner) : full;
+  });
   return out;
 }
 

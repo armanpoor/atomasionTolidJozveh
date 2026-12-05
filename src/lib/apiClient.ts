@@ -57,6 +57,17 @@ import type {
   VolumeGoogleDocLink,
 } from './collaboration/platformTypes.ts';
 import type { ProjectHealthMonitorReport } from './masterEncyclopedia/smartClusteringAndHealthMonitor.ts';
+import type {
+  IranEcuMatrixEntry,
+  UnionMergeDiffScorecard,
+} from './masterEncyclopedia/iranEcuHistoryShared.ts';
+import type { Notebook5ChatsDiffScorecard } from './masterEncyclopedia/notebook5ChatsShared.ts';
+import type { Session4DiffScorecard } from './masterEncyclopedia/notebook6ChatsSession4Shared.ts';
+import type {
+  Session5ADiffScorecard,
+  UnifiedAuditRegistrySnapshot,
+} from './masterEncyclopedia/notebook20LessonsPart1Shared.ts';
+import type { Session5BDiffScorecard } from './masterEncyclopedia/notebook20LessonsPart2Shared.ts';
 
 function encodeUtf8Base64(input: string): string {
   try {
@@ -1635,6 +1646,204 @@ export class ApiClient {
     );
   }
 
+  getIranEcuHistoricalMatrix() {
+    return this.request<{
+      entries: IranEcuMatrixEntry[];
+      totalRows: number;
+      lessonsCount: number;
+      mergedSha256: string;
+      zeroLossVerified: boolean;
+    }>('/api/collab/iran-ecu-matrix');
+  }
+
+  getEcu14UnionMergeScorecard() {
+    return this.request<{
+      scorecard: UnionMergeDiffScorecard;
+    }>('/api/collab/harness/ecu14-scorecard');
+  }
+
+  getNb5ChatsScorecard() {
+    return this.request<{
+      scorecard: Notebook5ChatsDiffScorecard;
+    }>('/api/collab/harness/nb5-scorecard');
+  }
+
+  getSession4Scorecard() {
+    return this.request<{
+      scorecard: Session4DiffScorecard;
+    }>('/api/collab/harness/session4-scorecard');
+  }
+
+  getSession5AScorecard() {
+    return this.request<{
+      scorecard: Session5ADiffScorecard;
+    }>('/api/collab/harness/session5a-scorecard');
+  }
+
+  getSession5BScorecard() {
+    return this.request<{
+      scorecard: Session5BDiffScorecard;
+    }>('/api/collab/harness/session5b-scorecard');
+  }
+
+  getUnifiedAuditRegistry() {
+    return this.request<{
+      registry: UnifiedAuditRegistrySnapshot;
+    }>('/api/collab/harness/audit-registry');
+  }
+
+  async downloadEcu14MergedCorpus(format: 'md' | 'json'): Promise<{ text: string; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/harness/ecu14-scorecard?export=${encodeURIComponent(format)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دریافت خروجی ادغام صفر-افت ۱۴ درس' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      throw new Error(`خطا در دریافت خروجی ادغام‌شده (کد ${res.status})`);
+    }
+    const text = await res.text();
+    return {
+      text,
+      fileName:
+        format === 'json'
+          ? 'ecu14-iran-history-merged-zero-loss.json'
+          : 'ecu14-iran-history-merged-zero-loss.md',
+    };
+  }
+
+  async downloadNb5ChatsCleanCorpus(format: 'md' | 'json'): Promise<{ text: string; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/harness/nb5-scorecard?export=${encodeURIComponent(format)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دریافت خروجی ۵ چت تخصصی سشن ۳' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      throw new Error(`خطا در دریافت خروجی ۵ چت تخصصی سشن ۳ (کد ${res.status})`);
+    }
+    const text = await res.text();
+    return {
+      text,
+      fileName:
+        format === 'json'
+          ? 'nb5-chats-zero-loss-session3.json'
+          : 'nb5-chats-zero-loss-session3.md',
+    };
+  }
+
+  async downloadSession4CleanCorpus(format: 'md' | 'json'): Promise<{ text: string; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/harness/session4-scorecard?export=${encodeURIComponent(format)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دریافت خروجی ۶ چت تخصصی سشن ۴' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      throw new Error(`خطا در دریافت خروجی ۶ چت تخصصی سشن ۴ (کد ${res.status})`);
+    }
+    const text = await res.text();
+    return {
+      text,
+      fileName:
+        format === 'json'
+          ? 'session4-6chats-zero-loss-archive.json'
+          : 'session4-6chats-zero-loss-archive.md',
+    };
+  }
+
+  async downloadSession5AExport(
+    format: 'md' | 'json' | 'dedup' | 'visuals' | 'visuals-md'
+  ): Promise<{ text: string; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/harness/session5a-scorecard?export=${encodeURIComponent(format)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دریافت خروجی قطعی سشن ۵A' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      throw new Error(`خطا در دریافت خروجی سشن ۵A (کد ${res.status})`);
+    }
+    const text = await res.text();
+    const fileMap: Record<typeof format, string> = {
+      md: 'session5a-lessons-1-to-10-deduped.md',
+      json: 'session5a-lessons-1-to-10-scorecard.json',
+      dedup: 'session5a-dedup-and-deferred-ledger.json',
+      visuals: 'session5a-missing-visuals-manifest.json',
+      'visuals-md': 'session5a-missing-visuals-manifest.md',
+    };
+    return {
+      text,
+      fileName: fileMap[format],
+    };
+  }
+
+  async downloadSession5BExport(
+    format: 'md' | 'json' | 'dedup' | 'visuals' | 'visuals-md'
+  ): Promise<{ text: string; fileName: string }> {
+    const runFetch = async (forceRefresh: boolean) => {
+      const token = await this.getToken(forceRefresh);
+      return apiFetchWithRetry(
+        `/api/collab/harness/session5b-scorecard?export=${encodeURIComponent(format)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+        { contextLabelFa: 'دریافت خروجی قطعی سشن ۵B' }
+      );
+    };
+    let res = await runFetch(false);
+    if (res.status === 401) {
+      res = await runFetch(true);
+    }
+    if (!res.ok) {
+      throw new Error(`خطا در دریافت خروجی سشن ۵B (کد ${res.status})`);
+    }
+    const text = await res.text();
+    const fileMap: Record<typeof format, string> = {
+      md: 'session5b-lessons-11-to-20-deduped.md',
+      json: 'session5b-lessons-11-to-20-scorecard.json',
+      dedup: 'session5b-dedup-and-byte-ledger.json',
+      visuals: 'session5b-missing-visuals-manifest.json',
+      'visuals-md': 'session5b-missing-visuals-manifest.md',
+    };
+    return {
+      text,
+      fileName: fileMap[format],
+    };
+  }
+
   searchCollabAll(query: string) {
     return this.request<{
       query: string;
@@ -1648,7 +1857,9 @@ export class ApiClient {
         domainTag: string;
         evidenceTier: string;
         canonicalEntityId: string | null;
+        targetAnchorId?: string | null;
       }>;
+      matrixMatches?: IranEcuMatrixEntry[];
       assetMatches: TeamUploadedAssetRecord[];
       contributionMatches: TeamContributionRecord[];
       trapGuardrails?: Array<{
@@ -1661,6 +1872,7 @@ export class ApiClient {
         mitigationFa: string;
         targetVolumeId: string;
         targetChapterId: string;
+        targetAnchorId?: string;
       }>;
     }>(`/api/collab/search?q=${encodeURIComponent(query)}`);
   }

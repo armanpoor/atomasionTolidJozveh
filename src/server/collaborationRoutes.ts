@@ -57,8 +57,49 @@ import {
   classifyAutomotiveContent,
   getAutomotiveDomainDefinition,
   matchWorkshopTrapsAndToolBugs,
+  resolveAnchor,
 } from '../lib/masterEncyclopedia/automotiveDomainEngine.ts';
 import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
+import {
+  getIranEcu14UnionMergeScorecard,
+  getIranEcuHistoricalMatrixEntries,
+} from '../lib/masterEncyclopedia/iranEcuHistory14LessonsIngestor.ts';
+import {
+  exportMergedCorpusJson,
+  exportMergedCorpusMarkdown,
+} from '../lib/harness/zeroLossUnionMerger.ts';
+import { getNotebook5ChatsScorecard } from '../lib/masterEncyclopedia/notebook5ChatsIngestor.ts';
+import {
+  exportNotebook5ChatsCleanJson,
+  exportNotebook5ChatsCleanMarkdown,
+} from '../lib/harness/notebook5ChatsZeroLossParser.ts';
+import { getNotebook6ChatsSession4Scorecard } from '../lib/masterEncyclopedia/notebook6ChatsSession4Ingestor.ts';
+import {
+  exportSession4CleanJson,
+  exportSession4CleanMarkdown,
+} from '../lib/harness/notebook6ChatsSession4Parser.ts';
+import { getSession5ADiffScorecardCached } from '../lib/masterEncyclopedia/notebook20LessonsPart1Ingestor.ts';
+import {
+  exportSession5ACleanJson,
+  exportSession5ACleanMarkdown,
+  exportSession5ADedupLedgerJson,
+  exportSession5AMissingVisualsJson,
+  exportSession5AMissingVisualsMarkdown,
+} from '../lib/harness/notebook20LessonsPart1Parser.ts';
+import { getSession5BDiffScorecardCached } from '../lib/masterEncyclopedia/notebook20LessonsPart2Ingestor.ts';
+import {
+  exportSession5BCleanJson,
+  exportSession5BCleanMarkdown,
+  exportSession5BDedupLedgerJson,
+  exportSession5BMissingVisualsJson,
+  exportSession5BMissingVisualsMarkdown,
+} from '../lib/harness/notebook20LessonsPart2Parser.ts';
+import { buildUnifiedAuditRegistrySnapshot } from '../lib/harness/deterministicAuditRegistry.ts';
+import {
+  filterIranEcuMatrixEntries,
+  normalizeCompactSearchText,
+  normalizePersianSearchText,
+} from '../lib/masterEncyclopedia/iranEcuHistoryShared.ts';
 import {
   auditAllEncyclopediaVolumesStructure,
   buildSafeVolumeDocxFileName,
@@ -1127,6 +1168,286 @@ export function createCollaborationRouter(): Router {
     }
   });
 
+  // 81-Row Deterministic Iran ECU/TCU/EV Historical Matrix (1371–1405)
+  router.get('/iran-ecu-matrix', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessLibrary, user, isOwner)) {
+        res.status(403).json({
+          error: 'دسترسی به نقشه تاریخی ایسیوهای ایران برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      await ensureAllOfficialEncyclopediaIngested();
+      const entries = getIranEcuHistoricalMatrixEntries();
+      const scorecard = getIranEcu14UnionMergeScorecard();
+
+      res.json({
+        entries,
+        totalRows: entries.length,
+        lessonsCount: scorecard.lessonsMatched,
+        mergedSha256: scorecard.mergedSha256,
+        zeroLossVerified: scorecard.zeroLossVerified,
+      });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /iran-ecu-matrix error:', err);
+      res.status(500).json({ error: 'خطا در بارگذاری نقشه تاریخی ایسیوهای بازار ایران.' });
+    }
+  });
+
+  // Zero-Loss Union-Merger Diff Scorecard & Deterministic Export for HarnessControlPanel
+  router.get('/harness/ecu14-scorecard', async (req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const scorecard = getIranEcu14UnionMergeScorecard();
+      const exportFmt = String(req.query.export || '').trim().toLowerCase();
+
+      if (exportFmt === 'md') {
+        const md = exportMergedCorpusMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="ecu14-iran-history-merged-zero-loss.md"'
+        );
+        res.send(md);
+        return;
+      }
+
+      if (exportFmt === 'json') {
+        const json = exportMergedCorpusJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="ecu14-iran-history-merged-zero-loss.json"'
+        );
+        res.send(json);
+        return;
+      }
+
+      res.json({ scorecard });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/ecu14-scorecard error:', err);
+      res.status(500).json({ error: 'خطا در دریافت کارت امتیاز ادغام صفر-افت ۱۴ درس.' });
+    }
+  });
+
+  // Zero-Loss 5-Chat Specialized Archive Scorecard & Clean Exporters (Session 3)
+  router.get('/harness/nb5-scorecard', async (req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const scorecard = getNotebook5ChatsScorecard();
+      const exportFmt = String(req.query.export || '').trim().toLowerCase();
+
+      if (exportFmt === 'md') {
+        const md = exportNotebook5ChatsCleanMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="nb5-chats-zero-loss-session3.md"'
+        );
+        res.send(md);
+        return;
+      }
+      if (exportFmt === 'json') {
+        const json = exportNotebook5ChatsCleanJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="nb5-chats-zero-loss-session3.json"'
+        );
+        res.send(json);
+        return;
+      }
+
+      res.json({ scorecard });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/nb5-scorecard error:', err);
+      res.status(500).json({ error: 'خطا در دریافت کارت امتیاز ممیزی ۵ چت تخصصی سشن ۳.' });
+    }
+  });
+
+  // Zero-Loss 6-Chat Specialized Archive Scorecard & Clean Exporters (Session 4)
+  router.get('/harness/session4-scorecard', async (req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const scorecard = getNotebook6ChatsSession4Scorecard();
+      const exportFmt = String(req.query.export || '').trim().toLowerCase();
+
+      if (exportFmt === 'md') {
+        const md = exportSession4CleanMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session4-6chats-zero-loss-archive.md"'
+        );
+        res.send(md);
+        return;
+      }
+      if (exportFmt === 'json') {
+        const json = exportSession4CleanJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session4-6chats-zero-loss-archive.json"'
+        );
+        res.send(json);
+        return;
+      }
+
+      res.json({ scorecard });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/session4-scorecard error:', err);
+      res.status(500).json({ error: 'خطا در دریافت کارت امتیاز ممیزی ۶ چت تخصصی سشن ۴.' });
+    }
+  });
+
+  // Zero-Loss & Deduplicated 20-Lesson Book Part 1 Scorecard & Exporters (Session 5A)
+  router.get('/harness/session5a-scorecard', async (req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const scorecard = getSession5ADiffScorecardCached();
+      const exportFmt = String(req.query.export || '').trim().toLowerCase();
+
+      if (exportFmt === 'md') {
+        const md = exportSession5ACleanMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5a-lessons-1-to-10-deduped.md"'
+        );
+        res.send(md);
+        return;
+      }
+      if (exportFmt === 'json') {
+        const json = exportSession5ACleanJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5a-lessons-1-to-10-scorecard.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'dedup') {
+        const json = exportSession5ADedupLedgerJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5a-dedup-and-deferred-ledger.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'visuals' || exportFmt === 'visuals-json') {
+        const json = exportSession5AMissingVisualsJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5a-missing-visuals-manifest.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'visuals-md') {
+        const md = exportSession5AMissingVisualsMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5a-missing-visuals-manifest.md"'
+        );
+        res.send(md);
+        return;
+      }
+
+      res.json({ scorecard });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/session5a-scorecard error:', err);
+      res.status(500).json({ error: 'خطا در دریافت کارت امتیاز ممیزی سشن ۵A (دروس ۱ تا ۱۰).' });
+    }
+  });
+
+  // Zero-Loss & Deduplicated 20-Lesson Book Part 2 Scorecard & Exporters (Session 5B)
+  router.get('/harness/session5b-scorecard', async (req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const scorecard = getSession5BDiffScorecardCached();
+      const exportFmt = String(req.query.export || '').trim().toLowerCase();
+
+      if (exportFmt === 'md') {
+        const md = exportSession5BCleanMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5b-lessons-11-to-20-deduped.md"'
+        );
+        res.send(md);
+        return;
+      }
+      if (exportFmt === 'json') {
+        const json = exportSession5BCleanJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5b-lessons-11-to-20-scorecard.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'dedup') {
+        const json = exportSession5BDedupLedgerJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5b-dedup-and-byte-ledger.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'visuals' || exportFmt === 'visuals-json') {
+        const json = exportSession5BMissingVisualsJson();
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5b-missing-visuals-manifest.json"'
+        );
+        res.send(json);
+        return;
+      }
+      if (exportFmt === 'visuals-md') {
+        const md = exportSession5BMissingVisualsMarkdown();
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="session5b-missing-visuals-manifest.md"'
+        );
+        res.send(md);
+        return;
+      }
+
+      res.json({ scorecard });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/session5b-scorecard error:', err);
+      res.status(500).json({ error: 'خطا در دریافت کارت امتیاز ممیزی سشن ۵B (دروس ۱۱ تا ۲۰).' });
+    }
+  });
+
+  // Scalable Unified Deterministic Harness Audit Registry (Sessions 2, 3, 4, 5A, 5B)
+  router.get('/harness/audit-registry', async (_req: Request, res: Response) => {
+    try {
+      await ensureAllOfficialEncyclopediaIngested();
+      const registry = buildUnifiedAuditRegistrySnapshot();
+      res.json({ registry });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /harness/audit-registry error:', err);
+      res.status(500).json({ error: 'خطا در بارگذاری رجیستری جامع ممیزی هارنس.' });
+    }
+  });
+
   // Generate & download a polished RTL Word (.docx) booklet for a single Volume
   router.get('/library/volumes/:volumeId/docx', async (req: Request, res: Response) => {
     try {
@@ -1434,11 +1755,28 @@ export function createCollaborationRouter(): Router {
 
       const q = String(req.query.q || '').trim();
       if (!q || q.length < 2) {
-        res.json({ query: q, bookMatches: [], assetMatches: [], contributionMatches: [] });
+        res.json({
+          query: q,
+          bookMatches: [],
+          matrixMatches: [],
+          assetMatches: [],
+          contributionMatches: [],
+        });
         return;
       }
 
-      const qLower = q.toLowerCase();
+      const qNorm = normalizePersianSearchText(q);
+      const qCompact = normalizeCompactSearchText(q);
+      const qTokens = qNorm.split(' ').filter(Boolean);
+      const matchesNormalized = (rawText: string): boolean => {
+        const hayNorm = normalizePersianSearchText(rawText);
+        const hayCompact = normalizeCompactSearchText(rawText);
+        if (qTokens.length > 0 && qTokens.every((t) => hayNorm.includes(t) || hayCompact.includes(t.replace(/\s+/g, '')))) {
+          return true;
+        }
+        return qCompact.length >= 2 && hayCompact.includes(qCompact);
+      };
+
       const canLib = canAccessResource(settings.accessLibrary, user, isOwner);
       const canDrv = canAccessResource(settings.accessDrive, user, isOwner);
       const canSheets = canAccessResource(settings.accessSheets, user, isOwner);
@@ -1461,13 +1799,18 @@ export function createCollaborationRouter(): Router {
       const volById = new Map(volumes.map((v) => [v.id, v]));
       const chById = new Map(chapters.map((c) => [c.id, c]));
 
+      // Deterministic 81-row matrix search (strictly excludes disambiguationNote from false matches!)
+      const matrixMatches = canLib
+        ? filterIranEcuMatrixEntries(getIranEcuHistoricalMatrixEntries(), { query: q }).slice(0, 30)
+        : [];
+
       const bookMatches = units
         .filter((u) => {
           if (u.lifecycleStatus !== 'active' || u.verificationStatus === 'rejected') return false;
           const chTitle = chById.get(u.chapterId)?.title || '';
           const volTitle = volById.get(u.volumeId)?.title || '';
-          const haystack = `${volTitle} ${chTitle} ${u.cleanText} ${u.canonicalEntityId || ''}`.toLowerCase();
-          return haystack.includes(qLower);
+          const haystack = `${volTitle} ${chTitle} ${u.cleanText} ${u.canonicalEntityId || ''}`;
+          return matchesNormalized(haystack);
         })
         .slice(0, 40)
         .map((u) => ({
@@ -1480,6 +1823,7 @@ export function createCollaborationRouter(): Router {
           domainTag: u.domainTag,
           evidenceTier: u.evidenceTier,
           canonicalEntityId: u.canonicalEntityId,
+          targetAnchorId: resolveAnchor(u.chapterId, q) || null,
         }));
 
       const assetMatches = assets
@@ -1492,10 +1836,8 @@ export function createCollaborationRouter(): Router {
             a.mapList || '',
             a.driveFolderPath || '',
             a.uploaderDisplayName,
-          ]
-            .join(' ')
-            .toLowerCase();
-          return hay.includes(qLower);
+          ].join(' ');
+          return matchesNormalized(hay);
         })
         .slice(0, 40)
         .map((a) => ({
@@ -1512,10 +1854,8 @@ export function createCollaborationRouter(): Router {
             c.mapList || '',
             c.detectedVolumeTitle,
             c.uploaderDisplayName,
-          ]
-            .join(' ')
-            .toLowerCase();
-          return hay.includes(qLower);
+          ].join(' ');
+          return matchesNormalized(hay);
         })
         .slice(0, 30)
         .map((c) => ({
@@ -1528,6 +1868,7 @@ export function createCollaborationRouter(): Router {
       res.json({
         query: q,
         bookMatches,
+        matrixMatches,
         assetMatches,
         contributionMatches,
         trapGuardrails,

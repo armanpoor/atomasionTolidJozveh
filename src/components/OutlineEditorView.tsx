@@ -39,6 +39,7 @@ import { Stage3LiveTextPreviewPanel } from './Stage3LiveTextPreviewPanel';
 import { Stage3QuickDraftPanel } from './Stage3QuickDraftPanel';
 import { HarnessControlPanel } from './HarnessControlPanel';
 import type { UseHarnessRunnerResult } from '../hooks/useHarnessRunner';
+import type { ApiClient } from '../lib/apiClient';
 import type { QuickDraftStrategy } from '../lib/quickDraftBuilder';
 
 type AutoSaveStatus =
@@ -80,6 +81,7 @@ interface OutlineEditorViewProps {
   onEnrichAllWithGoogle: () => Promise<void>;
   onRunDeepReview: () => Promise<void>;
   harness?: UseHarnessRunnerResult;
+  apiClient?: ApiClient;
   validationDomain?: ValidationDomain;
   onChangeValidationDomain?: (domain: ValidationDomain) => void;
   onOpenProviderSettings?: () => void;
@@ -107,6 +109,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
   onEnrichAllWithGoogle: _onEnrichAllWithGoogle,
   onRunDeepReview: _onRunDeepReview,
   harness,
+  apiClient,
   validationDomain = 'ecu_winols',
   onChangeValidationDomain,
   onOpenProviderSettings,
@@ -617,6 +620,7 @@ export const OutlineEditorView: React.FC<OutlineEditorViewProps> = ({
       {harness && (
         <HarnessControlPanel
           harness={harness}
+          apiClient={apiClient}
           validationDomain={validationDomain}
           onChangeValidationDomain={onChangeValidationDomain}
           onOpenProviderSettings={onOpenProviderSettings}

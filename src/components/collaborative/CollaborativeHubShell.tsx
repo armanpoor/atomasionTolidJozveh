@@ -74,7 +74,8 @@ export const CollaborativeHubShell: React.FC<Props> = ({
   const [selectedLibraryTarget, setSelectedLibraryTarget] = useState<{
     volumeId: string | null;
     chapterId: string | null;
-  }>({ volumeId: null, chapterId: null });
+    anchorId?: string | null;
+  }>({ volumeId: null, chapterId: null, anchorId: null });
   const [activeBounty, setActiveBounty] = useState<KnowledgeWishlistItem | null>(null);
   const [quickSearchInput, setQuickSearchInput] = useState('');
   const [submittedSearchQuery, setSubmittedSearchQuery] = useState('');
@@ -346,6 +347,7 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             apiClient={apiClient}
             initialVolumeId={selectedLibraryTarget.volumeId}
             initialChapterId={selectedLibraryTarget.chapterId}
+            initialAnchorId={selectedLibraryTarget.anchorId ?? null}
             workspaceAccessToken={workspaceAccessToken}
             onConnectWorkspace={onConnectWorkspace}
             driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
@@ -391,8 +393,8 @@ export const CollaborativeHubShell: React.FC<Props> = ({
             workspaceAccessToken={workspaceAccessToken}
             driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
             onConnectWorkspace={onConnectWorkspace}
-            onOpenChapter={(volumeId, chapterId) => {
-              setSelectedLibraryTarget({ volumeId, chapterId });
+            onOpenChapter={(volumeId, chapterId, anchorId) => {
+              setSelectedLibraryTarget({ volumeId, chapterId, anchorId: anchorId ?? null });
               setActiveTab('library');
             }}
           />

@@ -57,11 +57,34 @@ import {
   TechnicalFigureCard,
   TechnicalImageLightbox,
 } from './TechnicalImageLightbox';
+import { IranEcuHistoricalMatrixWidget } from './IranEcuHistoricalMatrixWidget';
+import { WinolsIgnition8ZonesWidget } from './WinolsIgnition8ZonesWidget';
+import { Session4VisualDiagnosisWidget } from './Session4VisualDiagnosisWidget';
+import { Session4CngTopologyWidget } from './Session4CngTopologyWidget';
+import { Session4CtsJumperWidget } from './Session4CtsJumperWidget';
+import { Session4EvolutionTimelineWidget } from './Session4EvolutionTimelineWidget';
+import {
+  CH_NB5_WINOLS_8ZONES_TORQUE_ID,
+  VOL_05_ADVANCED_REMAP_WINOLS_ID,
+} from '../../lib/masterEncyclopedia/notebook5ChatsShared';
+import {
+  CH_S4_EVOLUTION_4PHASES_ID,
+  CH_S4_GEN1_CNG_MASTER_SLAVE_ID,
+  CH_S4_SAGEM_VALEO_FAMILY_ID,
+  CH_S4_VISUAL_DIAGNOSIS_ID,
+} from '../../lib/masterEncyclopedia/notebook6ChatsSession4Shared';
+import {
+  CH_S5B_DAMOS_A2L_LOOKALIKE_LOCK_ID,
+  CH_S5B_MANUAL_MAP_AXIS_FACTOR_ID,
+  CH_S5B_POST_REMAP_CRISIS_ID,
+  CH_S5B_TNM_KIT_ME744_7ZONES_ID,
+} from '../../lib/masterEncyclopedia/notebook20LessonsPart2Shared';
 
 interface Props {
   apiClient: ApiClient;
   initialVolumeId?: string | null;
   initialChapterId?: string | null;
+  initialAnchorId?: string | null;
   workspaceAccessToken: string | null;
   onConnectWorkspace: () => Promise<string | null>;
   driveRootFolderId: string | null;
@@ -76,6 +99,7 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   apiClient,
   initialVolumeId,
   initialChapterId,
+  initialAnchorId,
   workspaceAccessToken,
   onConnectWorkspace,
   driveRootFolderId,
@@ -91,8 +115,14 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   const [selectedVolumeId, setSelectedVolumeId] = useState<string | null>(
     initialVolumeId || null
   );
+  const [activeQuickS4Tool, setActiveQuickS4Tool] = useState<
+    'visual' | 'cng' | 'jumper' | 'timeline' | null
+  >(null);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(
     initialChapterId || null
+  );
+  const [highlightedAnchorId, setHighlightedAnchorId] = useState<string | null>(
+    initialAnchorId || null
   );
 
   // Chapter comments state
@@ -178,9 +208,12 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
           found.chapters[0] ||
           null;
         setSelectedChapterId(ch ? ch.id : null);
+        if (initialAnchorId) {
+          setHighlightedAnchorId(initialAnchorId);
+        }
       }
     }
-  }, [initialVolumeId, initialChapterId, data]);
+  }, [initialVolumeId, initialChapterId, initialAnchorId, data]);
 
   const activeVolume = useMemo(
     () => data?.volumes.find((v) => v.id === selectedVolumeId) || data?.volumes[0] || null,
@@ -272,7 +305,11 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
     }
   };
 
-  const handleNavigateCrossReference = (targetVolumeId: string, targetChapterId?: string) => {
+  const handleNavigateCrossReference = (
+    targetVolumeId: string,
+    targetChapterId?: string,
+    targetAnchorId?: string | null
+  ) => {
     if (!data) return;
     const targetVol = data.volumes.find((v) => v.id === targetVolumeId);
     if (targetVol) {
@@ -289,7 +326,13 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
           ? `انتقال به ${targetVol.title} — ${matchedChapter.title}`
           : `انتقال به ${targetVol.title}`
       );
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (targetAnchorId) {
+        setHighlightedAnchorId(null);
+        window.setTimeout(() => setHighlightedAnchorId(targetAnchorId), 40);
+      } else {
+        setHighlightedAnchorId(null);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
   };
 
@@ -724,6 +767,54 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
           </button>
           <button
             type="button"
+            data-testid="open-preremap-tool-btn"
+            onClick={() => {
+              setWorkshopDrawerTab('preremap');
+              setWorkshopDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-700/30 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/35 px-3.5 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 cursor-pointer"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+            <span>چک‌لیست پیش از ریمپ</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-buffer-endian-tool-btn"
+            onClick={() => {
+              setWorkshopDrawerTab('buffer_endian');
+              setWorkshopDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-700/30 dark:border-sky-500/35 bg-sky-50 dark:bg-sky-950/35 px-3.5 py-2 text-xs font-semibold text-sky-900 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/45 cursor-pointer"
+          >
+            <Calculator className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+            <span>بافر/اندیان و Base Map</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-diag-reverse-tool-btn"
+            onClick={() => {
+              setWorkshopDrawerTab('diag_reverse');
+              setWorkshopDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-700/30 dark:border-indigo-500/35 bg-indigo-50 dark:bg-indigo-950/35 px-3.5 py-2 text-xs font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/45 cursor-pointer"
+          >
+            <Calculator className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-400" />
+            <span>معکوس دیاگ + Bilinear</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-post-remap-crisis-tool-btn"
+            onClick={() => {
+              setWorkshopDrawerTab('post_remap_crisis');
+              setWorkshopDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-700/30 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2 text-xs font-semibold text-rose-900 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/45 cursor-pointer"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
+            <span>بحران ریمپ و Idle 2×2</span>
+          </button>
+          <button
+            type="button"
             data-testid="jump-glossary-btn"
             onClick={() =>
               handleNavigateCrossReference('vol-master-10-remap-tuning-winols', 'ch-remap-app-1')
@@ -749,6 +840,76 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
           {noticeMsg}
         </div>
       )}
+
+      {/* Quick-Access Bar for Session 4 Interactive Workshop Tools */}
+      <div
+        data-testid="s4-quick-tools-bar"
+        className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3.5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+            ابزارهای تعاملی تخصصی سشن ۴ (دسترسی سریع کتابخانه مرجع)
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'visual', labelFa: 'ماتریس تشخیص چشمی' },
+                { id: 'cng', labelFa: 'توپولوژی گاز نسل اول' },
+                { id: 'jumper', labelFa: 'جامپر -40°C (M1D4-M1A3)' },
+                { id: 'timeline', labelFa: 'تایم‌لاین ۴ فاز تکامل' },
+              ] as const
+            ).map((tool) => {
+              const active = activeQuickS4Tool === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  data-testid={`s4-quick-tool-btn-${tool.id}`}
+                  onClick={() => setActiveQuickS4Tool(active ? null : tool.id)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                    active
+                      ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                      : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA]'
+                  }`}
+                >
+                  {tool.labelFa}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {activeQuickS4Tool === 'visual' && (
+          <Session4VisualDiagnosisWidget
+            onJumpToChapterAnchor={(volId, chId, anchorId) => {
+              setActiveQuickS4Tool(null);
+              handleNavigateCrossReference(volId, chId, anchorId);
+            }}
+          />
+        )}
+        {activeQuickS4Tool === 'cng' && <Session4CngTopologyWidget />}
+        {activeQuickS4Tool === 'jumper' && <Session4CtsJumperWidget />}
+        {activeQuickS4Tool === 'timeline' && (
+          <Session4EvolutionTimelineWidget
+            onJumpToChapterAnchor={(volId, chId, anchorId) => {
+              setActiveQuickS4Tool(null);
+              handleNavigateCrossReference(volId, chId, anchorId);
+            }}
+          />
+        )}
+      </div>
+
+      {/* Interactive Iran ECU/TCU/EV Historical Matrix Widget in Library Overview (when not viewing contextual Vol 4 / Vol 6 card) */}
+      {activeVolume?.id !== 'vol-ref-04-ecu-fundamentals' &&
+        activeVolume?.id !== 'vol-ref-06-transmission-chassis-ev' && (
+          <IranEcuHistoricalMatrixWidget
+            key="matrix-overview"
+            apiClient={apiClient}
+            contextMode="overview"
+            defaultExpanded={true}
+            onJumpToEntry={handleNavigateCrossReference}
+          />
+        )}
 
       {/* Main 2-Column Split: Volumes & Chapters List | Reader + Docs + Attribution */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -955,6 +1116,24 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                 </div>
               )}
 
+              {/* Contextual Pre-Filtered Historical ECU / TCU / EV Matrix at Top of Vol 4 & Vol 6 */}
+              {(activeVolume.id === 'vol-ref-04-ecu-fundamentals' ||
+                activeVolume.id === 'vol-ref-06-transmission-chassis-ev') && (
+                <div className="mb-6">
+                  <IranEcuHistoricalMatrixWidget
+                    key={`matrix-${activeVolume.id}`}
+                    apiClient={apiClient}
+                    contextMode={
+                      activeVolume.id === 'vol-ref-04-ecu-fundamentals'
+                        ? 'vol4_ecu'
+                        : 'vol6_tcu_ev'
+                    }
+                    defaultExpanded={true}
+                    onJumpToEntry={handleNavigateCrossReference}
+                  />
+                </div>
+              )}
+
               {/* Active Chapter Content */}
               {activeChapter ? (
                 <div ref={chapterReaderRef} className="space-y-5">
@@ -1012,6 +1191,80 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                     )}
                   </div>
 
+                  {/* Interactive WinOLS 8-Zone Thermal Heatmap & Kick-down Simulator in Vol 5 */}
+                  {activeVolume.id === VOL_05_ADVANCED_REMAP_WINOLS_ID &&
+                    activeChapter.id === CH_NB5_WINOLS_8ZONES_TORQUE_ID && (
+                      <WinolsIgnition8ZonesWidget
+                        onJumpToAnchor={(anchorId) => {
+                          setHighlightedAnchorId(null);
+                          window.setTimeout(() => setHighlightedAnchorId(anchorId), 40);
+                        }}
+                      />
+                    )}
+
+                  {/* Contextual Session 4 Interactive Widgets on Dedicated Chapters */}
+                  {activeChapter.id === CH_S4_VISUAL_DIAGNOSIS_ID && (
+                    <Session4VisualDiagnosisWidget
+                      onJumpToChapterAnchor={handleNavigateCrossReference}
+                      onJumpToLocalAnchor={(anchorId) => {
+                        setHighlightedAnchorId(null);
+                        window.setTimeout(() => setHighlightedAnchorId(anchorId), 40);
+                      }}
+                    />
+                  )}
+                  {activeChapter.id === CH_S4_SAGEM_VALEO_FAMILY_ID && <Session4CtsJumperWidget />}
+                  {activeChapter.id === CH_S4_GEN1_CNG_MASTER_SLAVE_ID && (
+                    <Session4CngTopologyWidget />
+                  )}
+                  {activeChapter.id === CH_S4_EVOLUTION_4PHASES_ID && (
+                    <Session4EvolutionTimelineWidget
+                      onJumpToChapterAnchor={handleNavigateCrossReference}
+                      onJumpToLocalAnchor={(anchorId) => {
+                        setHighlightedAnchorId(null);
+                        window.setTimeout(() => setHighlightedAnchorId(anchorId), 40);
+                      }}
+                    />
+                  )}
+
+                  {/* Contextual Session 5B Clinical Toolbox Triggers */}
+                  {(activeChapter.id === CH_S5B_TNM_KIT_ME744_7ZONES_ID ||
+                    activeChapter.id === CH_S5B_MANUAL_MAP_AXIS_FACTOR_ID ||
+                    activeChapter.id === CH_S5B_DAMOS_A2L_LOOKALIKE_LOCK_ID) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/25 px-4 py-2.5 text-xs">
+                      <span className="font-bold text-indigo-950 dark:text-indigo-200">
+                        ابزار محاسباتی مرتبط با این فصل: ماشین‌حساب معکوس دیاگ ← هگز و حلگر درونیابی Bilinear 2D
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWorkshopDrawerTab('diag_reverse');
+                          setWorkshopDrawerOpen(true);
+                        }}
+                        className="rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800 cursor-pointer"
+                      >
+                        باز کردن حلگر معکوس و Bilinear
+                      </button>
+                    </div>
+                  )}
+
+                  {activeChapter.id === CH_S5B_POST_REMAP_CRISIS_ID && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/25 px-4 py-2.5 text-xs">
+                      <span className="font-bold text-rose-950 dark:text-rose-200">
+                        جعبه ابزار بالینی بحران پس از ریمپ: تریاژ بریک (Boot Mode)، جدول Idle 2×2، تایمر ۳ دقیقه و اطلس شمع
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWorkshopDrawerTab('post_remap_crisis');
+                          setWorkshopDrawerOpen(true);
+                        }}
+                        className="rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-800 cursor-pointer"
+                      >
+                        باز کردن جادوگر بحران و ریلرن
+                      </button>
+                    </div>
+                  )}
+
                   {activeChapter.units.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-6 text-center text-sm text-[#6B645B] dark:text-[#8E9BB0]">
                       این فصل هنوز از صفر ایجاد شده و آماده دریافت اولین مشارکت‌های تخصصی تیم است.
@@ -1039,6 +1292,7 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                           ? (meta.crossReferences as Array<{
                               targetVolumeId: string;
                               targetChapterId?: string;
+                              targetAnchorId?: string;
                               targetTitleFa?: string;
                               targetLabelFa?: string;
                               labelFa?: string;
@@ -1098,7 +1352,34 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                               />
                             ) : (
                               /* Clean Rich Editorial Markdown, LaTeX, Callouts & Interactive Quizzes */
-                              <MasterUnitRichRenderer content={unit.cleanText} />
+                              <MasterUnitRichRenderer
+                                content={unit.cleanText}
+                                tableRowAnchors={
+                                  Array.isArray(meta.tableRowAnchors)
+                                    ? (meta.tableRowAnchors as string[])
+                                    : undefined
+                                }
+                                anchorIds={
+                                  Array.isArray(meta.anchorIds)
+                                    ? (meta.anchorIds as string[])
+                                    : undefined
+                                }
+                                redLinesAnchorId={
+                                  typeof meta.redLinesAnchorId === 'string'
+                                    ? meta.redLinesAnchorId
+                                    : undefined
+                                }
+                                highlightedAnchorId={highlightedAnchorId}
+                                enableWinolsWidget={activeChapter.id === CH_NB5_WINOLS_8ZONES_TORQUE_ID ? false : undefined}
+                                enableSession4Widgets={
+                                  activeChapter.id === CH_S4_VISUAL_DIAGNOSIS_ID ||
+                                  activeChapter.id === CH_S4_SAGEM_VALEO_FAMILY_ID ||
+                                  activeChapter.id === CH_S4_GEN1_CNG_MASTER_SLAVE_ID ||
+                                  activeChapter.id === CH_S4_EVOLUTION_4PHASES_ID
+                                    ? false
+                                    : undefined
+                                }
+                              />
                             )}
 
                             {/* Interactive Calibration Before / After / Diff Map Pairs (e.g. Valeo J34 TNM Atlas) */}
@@ -1138,7 +1419,8 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                                       onClick={() =>
                                         handleNavigateCrossReference(
                                           ref.targetVolumeId,
-                                          ref.targetChapterId
+                                          ref.targetChapterId,
+                                          ref.targetAnchorId
                                         )
                                       }
                                       className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F]/20 dark:border-[#7EB3F5]/25 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] transition-colors cursor-pointer"
