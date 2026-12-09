@@ -5,17 +5,29 @@ import { estimatePersianTokensConservative } from '../tokenOptimizer.ts';
 import { deterministicHash } from '../zeroLossPipeline.ts';
 import { buildUniversalSystemPromptBlock } from '../universalSystemPrompt.ts';
 import { resolveProviderCapabilityProfile } from './providerGuard.ts';
+import {
+  extractNumericInvariantLedger,
+  formatNumericLedgerForPrompt,
+  mergeNumericInvariantLedgers,
+} from './stage2ExtractionEngine.ts';
 import type {
   BlueprintSection,
+  BridgeModule,
   GlossaryTermEntry,
   HarnessSourceChunk,
+  KnowledgeUnit,
   Layer1Issue,
   Layer2Issue,
   LivingGlossary,
+  LockedFigureAsset,
+  LockedTableAsset,
+  NumericInvariantLedger,
+  PedagogicalState,
   PrefixCachePolicySnapshot,
   RollingSummary,
   SemanticBlock,
   SemanticSectionIR,
+  SourceSpan,
 } from './types.ts';
 
 export interface SplitPromptPayload {
@@ -132,13 +144,31 @@ const SEMANTIC_IR_SCHEMA_SPEC = `
 {
   "sectionId": "شناسه دقیق زیربخش",
   "title": "عنوان مصوب زیربخش به فارسی فنی",
+  "scaffoldingBlocks": [
+    {
+      "id": "scaf-1",
+      "kind": "callout_scaffolding",
+      "layer": "scaffolding",
+      "sourceChunkIds": ["شناسه قطعه منبع مرتبط"],
+      "title": "[پیش‌نیاز و زبان ساده] مبانی شهودی و توضیح بدون پیش‌نیاز",
+      "text": "توضیح بسیار ساده و قابل‌فهم برای فرد کاملاً بی‌اطلاع از نمادها، اصطلاحات و پیش‌نیازهای این زیربخش، بدون ایجاد تناقض علمی."
+    }
+  ],
+  "authoritativeCoreBlocks": [
+    {
+      "id": "core-1",
+      "kind": "paragraph | heading | callout_warning | callout_tip | table | formula | step_list | source_gap_flag | source_conflict_flag | figure_ref",
+      "layer": "authoritative_core",
+      "sourceChunkIds": ["شناسه قطعه منبع"]
+    }
+  ],
   "blocks": [
     {
       "id": "blk-1",
-      "kind": "heading | paragraph | callout_warning | callout_tip | table | formula | step_list | source_gap_flag | source_conflict_flag | figure_ref",
+      "kind": "heading | paragraph | callout_warning | callout_tip | callout_scaffolding | table | formula | step_list | source_gap_flag | source_conflict_flag | figure_ref",
       "sourceChunkIds": ["شناسه یک یا چند قطعه منبع دقیقاً از لیست تزریق‌شده"],
       "title": "عنوان کوتاه برای callout یا table (اختیاری)",
-      "text": "متن فارسی دقیق و بدون HTML برای heading/paragraph/callout",
+      "text": "متن فارسی دقیق و بدون HTML برای heading/paragraph/callout؛ توکن‌های [[FIG_xxx]] و [[TBL_xxx]] را عیناً نگه دار.",
       "items": ["فقط برای step_list: گام‌های عملیاتی"],
       "headers": ["فقط برای table: سرستون‌ها (تعداد ستون همه ردیف‌ها باید دقیقاً برابر سرستون‌ها باشد)"],
       "rows": [["فقط برای table: ردیف‌های داده مستطیلی"]],
@@ -150,9 +180,13 @@ const SEMANTIC_IR_SCHEMA_SPEC = `
       "conflictSourceA": "فقط برای source_conflict_flag: روایت منبع اول",
       "conflictSourceB": "فقط برای source_conflict_flag: روایت منبع دوم",
       "assetId": "فقط برای figure_ref: شناسه تصویر واقعی",
+      "lockedToken": "اختیاری: [[FIG_xxx]] یا [[TBL_xxx]]",
       "caption": "فقط برای figure_ref: زیرنویس تصویر"
     }
-  ]
+  ],
+  "coveredKnowledgeUnitIds": ["شناسه‌های واحدهای دانش پوشش‌داده‌شده در این زیربخش"],
+  "newTaughtConcepts": [{"concept": "نام مفهوم تدریس‌شده", "summaryFa": "یک جمله خلاصه"}],
+  "newLockedSymbols": [{"symbolOrTerm": "نماد یا اصطلاح", "canonicalDefinitionFa": "تعریف یکتا", "unit": "واحد اندازه"}]
 }
 `.trim();
 
@@ -230,8 +264,11 @@ export function buildImmutableCachedPrefix(
     '5. اگر داده‌ای ناقص است از source_gap_flag و اگر دو منبع با هم تناقض دارند از source_conflict_flag استفاده کن. از ارجاع عددی جعلی («جدول ۳-۲»، «شکل زیر») پرهیز کن و برای ارجاع داخلی از [[ref:sectionId]] استفاده کن.',
     '6. هیچ قطعه منبعی را به‌صورت خاموش حذف نکن؛ تمام شناسه‌های <source_chunk id="..."> باید در sourceChunkIds بلوک‌ها پوشش داده شوند و همه ردیف‌های جدول دقیقاً به تعداد سرستون‌ها باشند.',
     '7. نام‌گذاری اصطلاحات فنی باید دقیقاً مطابق واژه‌نامه زنده فریز‌شده زیر باشد و از معادل‌های ممنوع استفاده نشود.',
-    '8. توکن‌های تثبیت‌شده فنی (مانند [[HEX_IMMUTABLE_001]]، [[DTC_IMMUTABLE_001]] و [[SCALE_IMMUTABLE_001]]) مقادیر قطعی تغییرناپذیر مهندسی هستند. این توکن‌ها را دقیقاً با همان حروف و نشانه‌ها در موقعیت فنی خود حفظ کن و هرگز آنها را حذف، ترجمه یا دستکاری نکن.',
-    '9. انطباق قطعی با استاندارد WinOLS نسخه ۲.۲۴، TNM و قوانین فیزیک داینومتر (P = τ × ω، تقاطع‌های ۵۲۵۲/۹۵۴۹/۷۰۲۴، ضرایب SAE J1349/DIN 70020، تلفات چندجمله‌ای Coast-Down و راندمان VE). در غیاب داده قطعی، منحصراً «نامشخص / نیازمند بررسی روی فایل خودرو» درج کن و در ارجاعات متقاطع تک‌خطی به خوشه‌های دیگر، توکن [[ref:sectionId]] (↗) را در متن باقی بگذار.',
+    '8. توکن‌های تثبیت‌شده فنی (مانند [[HEX_IMMUTABLE_001]]، [[DTC_IMMUTABLE_001]]، [[SCALE_IMMUTABLE_001]]، [[FIG_001]] و [[TBL_001]]) مقادیر قطعی و اتمیک هستند. توکن‌های [[FIG_xxx]] و [[TBL_xxx]] را دقیقاً با همان شکل و در موقعیت آموزشی مناسب قرار بده و هرگز محتوای جدول یا تصویر قفل‌شده را بازنویسی یا حذف نکن.',
+    '9. نگارش دولایهٔ اجباری در هر زیربخش: (الف) `scaffoldingBlocks` (`[پیش‌نیاز و زبان ساده]`) بالای متن اصلی برای توضیح شهودی مفاهیم و نمادها از صفر برای فرد بی‌اطلاع (بدون تناقض علمی و بدون بیان ساده‌سازی گمراه‌کننده)، و (ب) `authoritativeCoreBlocks` (`[متن علمی و تخصصی مرجع]`) با دقت کامل علمی، حفظ تمام استثنائات، شروط «اگر و تنها اگر»، اثبات‌ها، جهت علّی و قیدهای بی‌اثر/مؤثر بدون استفاده از «و غیره»، «به همین ترتیب» یا حذف خلاصه‌وار.',
+    '10. انطباق کامل علمی: در حوزه ECU رعایت WinOLS ۲.۲۴ و قوانین داینومتر؛ در سایر حوزه‌های علمی/مهندسی حفظ کامل دقت ریاضی، واحدهای SI/تخصصی و نمادگذاری استاندارد. از ارجاعات تکراری به مفاهیم تدریس‌شده در PedagogicalState خودداری کن و صرفاً ارجاع کوتاه بده.',
+    '11. قانون سخت «امتناع به‌جای حدس» (INSUFFICIENT_SOURCE_DATA): اگر متن منبع برای توضیح جزئیات عددی، آدرس هگز، پین‌اوت یا پارامتر فنی کمبود دارد، هرگز خلأ را با دانش حدسی خود پر نکن؛ فوراً یک بلوک `source_gap_flag` تولید کن که `gapReason` و `text` آن شامل عبارت دقیق `INSUFFICIENT_SOURCE_DATA` و شرح دادهٔ مفقود باشد.',
+    '12. ممنوعیت مطلق لحن چتی و تلگرامی: هرگز عبارات محاوره‌ای یا مکالمه‌ای مثل «شاگرد من»، «بگو درس بعدی»، «اگه سوالی داری بپرس»، «پارت ۱ از ۳» یا «فوتر ممیزی هوش مصنوعی» تولید نکن.',
     '',
     `=== LIVING GLOSSARY (FROZEN v${glossary.version}) ===`,
     glossaryLines,
@@ -271,11 +308,90 @@ export function formatSourceChunksXmlForPrompt(chunks: HarnessSourceChunk[]): st
  * Builds the isolated stateless Dynamic Suffix for authoring a single subsection.
  * Contains ZERO chat history — only the compact RollingSummary and XML-isolated chunks.
  */
+function buildCompactGlossaryBookendLines(
+  entries: GlossaryTermEntry[],
+  deltaEntries: GlossaryTermEntry[] = []
+): string[] {
+  const combined = [...entries, ...deltaEntries];
+  if (combined.length === 0) {
+    return ['- واژه‌نامه: اصطلاحات تخصصی و نام نقشه‌های منبع را عیناً بدون تغییر نام حفظ کن.'];
+  }
+  const uniqueMap = new Map<string, GlossaryTermEntry>();
+  for (const g of combined) {
+    if (!uniqueMap.has(g.id)) uniqueMap.set(g.id, g);
+  }
+  return Array.from(uniqueMap.values())
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .slice(0, 30)
+    .map((g) => {
+      const forbid = g.forbiddenVariants.length
+        ? ` | ممنوع: ${g.forbiddenVariants.join('، ')}`
+        : '';
+      return `- ${g.canonicalTerm}${g.enEquivalents.length ? ` (${g.enEquivalents.join('/')})` : ''}${forbid}`;
+    });
+}
+
+function buildCompactPedagogicalBookendLines(pedState?: PedagogicalState): string[] {
+  if (!pedState) return ['- وضعیت تدریس: نخستین زیربخش یا بدون مفهوم قفل‌شده قبلی.'];
+  const taught = pedState.taughtConcepts.slice(-15);
+  const lockedSyms = pedState.lockedGlossaryAndSymbols.slice(-20);
+  const lines: string[] = [];
+  if (taught.length > 0) {
+    lines.push(
+      `- مفاهیم تدریس‌شده (تکرار نکن): ${taught.map((t) => `${t.concept} (${t.sectionId})`).join(' | ')}`
+    );
+  }
+  if (lockedSyms.length > 0) {
+    lines.push(
+      `- نمادهای قفل‌شده: ${lockedSyms
+        .map((s) => `${s.symbolOrTerm}=${s.canonicalDefinitionFa}${s.unit ? ` [${s.unit}]` : ''}`)
+        .join(' | ')}`
+    );
+  }
+  return lines.length > 0 ? lines : ['- وضعیت تدریس: بدون مفهوم قفل‌شده قبلی.'];
+}
+
+function buildCompactSpansSummaryLines(
+  sourceSpans: SourceSpan[] | undefined,
+  knowledgeUnits: KnowledgeUnit[] | undefined
+): string[] {
+  if (sourceSpans && sourceSpans.length > 0) {
+    return sourceSpans
+      .filter((s) => !s.isEmpty && s.text.trim().length > 0)
+      .slice(0, 24)
+      .map((s) => `- [${s.spanId}] ${s.text.replace(/\s+/g, ' ').trim().slice(0, 140)}`);
+  }
+  if (knowledgeUnits && knowledgeUnits.length > 0) {
+    const spanSet = new Set<string>();
+    for (const u of knowledgeUnits) {
+      for (const sid of u.sourceSpanIds || []) spanSet.add(sid);
+    }
+    if (spanSet.size > 0) {
+      return [`- بازه‌های منبع فعال (S_i): ${Array.from(spanSet).join(', ')}`];
+    }
+  }
+  return [];
+}
+
+/**
+ * Builds the isolated stateless Dynamic Suffix for authoring a single subsection.
+ * Contains ZERO chat history and applies strict Primacy + Recency Bookending
+ * (LivingGlossary + PedagogicalState + Locked Numeric/Hex Ledger + S_i Spans at BOTH start and end)
+ * to defeat Lost-in-the-Middle across massive books.
+ */
 export function buildAuthorDynamicSuffix(params: {
   section: BlueprintSection;
   sourceChunks: HarnessSourceChunk[];
   rollingSummary: RollingSummary;
+  glossary?: LivingGlossary;
   deltaGlossaryEntries?: GlossaryTermEntry[];
+  pedagogicalState?: PedagogicalState;
+  knowledgeUnits?: KnowledgeUnit[];
+  numericLedger?: NumericInvariantLedger;
+  sourceSpans?: SourceSpan[];
+  lockedFigures?: LockedFigureAsset[];
+  lockedTables?: LockedTableAsset[];
+  bridgeModules?: BridgeModule[];
 }): string {
   const summaryBlock = params.rollingSummary.compiledText.trim()
     ? params.rollingSummary.compiledText.trim()
@@ -284,9 +400,22 @@ export function buildAuthorDynamicSuffix(params: {
   const platformNote =
     params.section.ecuPlatformTags && params.section.ecuPlatformTags.length > 0
       ? `پلتفرم‌های مجاز ایسیو در این زیربخش: ${params.section.ecuPlatformTags.join(', ')}`
-      : 'پلتفرم ایسیو: صرفاً محدود به موارد مذکور در قطعات زیر';
+      : 'پلتفرم/دامنه: صرفاً محدود به موارد مذکور در قطعات زیر';
 
-  const deltaEntries = params.deltaGlossaryEntries || [];
+  const effectiveLedger = mergeNumericInvariantLedgers([
+    params.numericLedger,
+    params.section.numericLedger,
+    ...(params.knowledgeUnits || []).map((u) => u.numericLedger),
+    ...(params.sourceChunks || []).map((c) => extractNumericInvariantLedger(c.text)),
+  ]);
+  const formattedLedger = formatNumericLedgerForPrompt(effectiveLedger);
+
+  const baseGlossaryEntries = params.glossary?.entries || [];
+  const deltaEntries = params.deltaGlossaryEntries || params.glossary?.deltaEntries || [];
+  const glossaryBookendLines = buildCompactGlossaryBookendLines(baseGlossaryEntries, deltaEntries);
+  const pedBookendLines = buildCompactPedagogicalBookendLines(params.pedagogicalState);
+  const spanSummaryLines = buildCompactSpansSummaryLines(params.sourceSpans, params.knowledgeUnits);
+
   const deltaGlossarySection =
     deltaEntries.length > 0
       ? [
@@ -302,10 +431,77 @@ export function buildAuthorDynamicSuffix(params: {
         ]
       : [];
 
+  const bridgeSection: string[] = [];
+  if (params.bridgeModules && params.bridgeModules.length > 0) {
+    bridgeSection.push(
+      '',
+      '=== LATENT PREREQUISITE BRIDGE MODULES (در لایه پیش‌نیاز [پیش‌نیاز و زبان ساده] پوشش داده شوند) ===',
+      ...params.bridgeModules.map(
+        (b) =>
+          `- [${b.term} | ${b.category}]: ${b.explanationFa} | مثال: ${b.simpleExampleFa}`
+      )
+    );
+  }
+
+  const kuSection: string[] = [];
+  const sromConstraintsSummary: string[] = [];
+  if (params.knowledgeUnits && params.knowledgeUnits.length > 0) {
+    kuSection.push(
+      '',
+      '=== SPAN-ANCHORED KNOWLEDGE UNITS (۱۰۰٪ بدون حذف پوشش داده شوند؛ ReasoningBlock را تکه‌تکه نکن) ===',
+      ...params.knowledgeUnits.map((u) => {
+        const sromTag =
+          u.conditionalModifiers.length > 0 || (u.causalDirection && u.causalDirection !== 'بدون جهت علّی خاص')
+            ? ` | شروط:[${u.conditionalModifiers.join(' ؛ ')}] | جهت_علّی:[${u.causalDirection}]`
+            : '';
+        if (sromTag) {
+          sromConstraintsSummary.push(`- ${u.id}: شروط=[${u.conditionalModifiers.join(' ؛ ')}] | جهت=[${u.causalDirection}]`);
+        }
+        return `- [${u.id} | ${u.kind}${u.reasoningSubtype ? `:${u.reasoningSubtype}` : ''} | Spans:${u.sourceSpanIds.join(',')}${sromTag}] ${u.decontextualizedText}`;
+      })
+    );
+  }
+
+  const lockedSection: string[] = [];
+  const figTokens = params.lockedFigures || [];
+  const tblTokens = params.lockedTables || [];
+  if (figTokens.length > 0 || tblTokens.length > 0) {
+    lockedSection.push('', '=== LOCKED VISUAL & TABLE TOKENS (توکن را عیناً در جای مناسب قرار بده) ===');
+    for (const f of figTokens) {
+      const vf = f.visualFacts
+        ? ` | VLM Facts: ${[
+            f.visualFacts.summaryFa,
+            f.visualFacts.axes?.length ? `محورها: ${f.visualFacts.axes.join(', ')}` : '',
+            f.visualFacts.units?.length ? `واحدها: ${f.visualFacts.units.join(', ')}` : '',
+            f.visualFacts.pinouts?.length ? `پین‌ها: ${f.visualFacts.pinouts.join(', ')}` : '',
+          ]
+            .filter(Boolean)
+            .join('؛ ')}`
+        : '';
+      lockedSection.push(`- ${f.token}: "${f.caption}"${vf}`);
+    }
+    for (const t of tblTokens) {
+      lockedSection.push(`- ${t.token}: "${t.caption}" (${t.headers.join(' | ')})`);
+    }
+  }
+
   return [
+    '=== [PRIMACY ANCHOR] STATELESS ISOLATED CONTEXT (NO CHAT HISTORY) ===',
+    'تذکر اکید ایزوله‌سازی: این فراخوانی کاملاً Stateless و بدون تاریخچه چت است.',
+    '--- LivingGlossary (محدوده‌های قفل‌شده واژگان) ---',
+    ...glossaryBookendLines,
+    '--- PedagogicalState (وضعیت زنده تدریس) ---',
+    ...pedBookendLines,
+    '--- Locked Numeric / Hex / Pinout / Unit Ledger (تغییر یا اختراع مطلقاً ممنوع) ---',
+    formattedLedger,
+    ...(spanSummaryLines.length > 0 ? ['--- Source Spans (S_i) ---', ...spanSummaryLines] : []),
+    '',
     `=== ROLLING SUMMARY (فشرده مفاهیم تدریس‌شده قبلی؛ از تکرار مقدمه یا توضیح پایه خودداری کن) ===`,
     summaryBlock,
     ...deltaGlossarySection,
+    ...bridgeSection,
+    ...kuSection,
+    ...lockedSection,
     '',
     `=== TARGET SUBSECTION ===`,
     `شناسه زیربخش (sectionId): ${params.section.sectionId}`,
@@ -319,7 +515,23 @@ export function buildAuthorDynamicSuffix(params: {
     formatSourceChunksXmlForPrompt(params.sourceChunks),
     '</source_chunks>',
     '',
-    'خروجی JSON معتبر مطابق اسکیما تولید کن و اطمینان یاب همه شناسه‌های منبع بالا در sourceChunkIds بلوک‌ها پوشش داده شوند.',
+    '=== [RECENCY ANCHOR] ANTI-LOST-IN-THE-MIDDLE BOOKEND REINFORCEMENT ===',
+    '--- LivingGlossary (تأکید انتهای پرامپت) ---',
+    ...glossaryBookendLines.slice(0, 12),
+    '--- PedagogicalState (تأکید انتهای پرامپت) ---',
+    ...pedBookendLines,
+    '--- Locked Numeric / Hex / Pinout / Unit Ledger (تأکید نهایی پیش از نگارش) ---',
+    formattedLedger,
+    ...(spanSummaryLines.length > 0 ? ['--- بازه‌های منبع (S_i) ---', ...spanSummaryLines.slice(0, 12)] : []),
+    ...(sromConstraintsSummary.length > 0
+      ? [
+          '--- قیدهای شرطی و جهت علّی که حق حذف یا تعمیم دروغین آن‌ها را نداری (Anti-MontageLie) ---',
+          ...sromConstraintsSummary,
+        ]
+      : []),
+    'قانون سخت امتناع به‌جای حدس: اگر جزئیات عددی/پین/هگز در منبع نیست، هرگز حدس نزن؛ بلوک `source_gap_flag` با مقدار `INSUFFICIENT_SOURCE_DATA` صادر کن. هیچ لحن چتی/تلگرامی («شاگرد من»، «بگو درس بعدی»، «پارت ۱ از ۳») ننویس.',
+    '',
+    'خروجی JSON معتبر مطابق اسکیما (شامل scaffoldingBlocks و authoritativeCoreBlocks و blocks و coveredKnowledgeUnitIds) تولید کن و اطمینان یاب تمام شناسه‌های منبع، واحدهای دانش و توکن‌های قفل‌شده [[FIG_xxx]] / [[TBL_xxx]] به‌طور کامل حفظ شده‌اند.',
   ].join('\n');
 }
 
@@ -329,6 +541,13 @@ export function buildStatelessAuthorPrompt(params: {
   sourceChunks: HarnessSourceChunk[];
   rollingSummary: RollingSummary;
   validationDomain?: ValidationDomain;
+  pedagogicalState?: PedagogicalState;
+  knowledgeUnits?: KnowledgeUnit[];
+  numericLedger?: NumericInvariantLedger;
+  sourceSpans?: SourceSpan[];
+  lockedFigures?: LockedFigureAsset[];
+  lockedTables?: LockedTableAsset[];
+  bridgeModules?: BridgeModule[];
 }): SplitPromptPayload {
   const immutableCachedPrefix = buildImmutableCachedPrefix(params.glossary, {
     validationDomain: params.validationDomain,
@@ -340,7 +559,15 @@ export function buildStatelessAuthorPrompt(params: {
       section: params.section,
       sourceChunks: params.sourceChunks,
       rollingSummary: params.rollingSummary,
+      glossary: params.glossary,
       deltaGlossaryEntries: params.glossary.deltaEntries,
+      pedagogicalState: params.pedagogicalState,
+      knowledgeUnits: params.knowledgeUnits,
+      numericLedger: params.numericLedger,
+      sourceSpans: params.sourceSpans,
+      lockedFigures: params.lockedFigures,
+      lockedTables: params.lockedTables,
+      bridgeModules: params.bridgeModules,
     }),
   };
 }
@@ -373,6 +600,29 @@ export function buildLayer2JudgePrompt(params: {
     '{"passed": true|false, "score": 0-100, "summaryFa": "خلاصه دقیق و مستند ارزیابی", "checkedClaims": [{"blockId":"blk-1", "claimFa":"ادعای فنی بررسی‌شده", "supported": true|false, "sourceChunkId":"شناسه قطعه منبع"}], "missingTechnicalFacts": ["فهرست نکات فنی حذف‌شده از منبع (در صورت عدم حذف خالی باشد)"], "issues": [{"id":"l2-1", "blockId":"شناسه بلوک معیوب یا خالی", "category":"hallucination|omission|terminology|clarity|structure", "severity":"error|warning", "messageFa":"شرح دقیق خطا", "suggestedFixFa":"پیشنهاد ترمیم جراحی"}]}',
   ].join('\n');
 
+  // Strict blind isolation: send ONLY cleaned output blocks + source chunks; NEVER expose author provenance, rationales, or reasoning trace.
+  const sanitizedBlocksForJudge = (params.sectionIR.blocks || []).map((b) => ({
+    id: b.id,
+    kind: b.kind,
+    layer: b.layer,
+    sourceChunkIds: b.sourceChunkIds,
+    title: b.title,
+    text: b.text,
+    items: b.items,
+    headers: b.headers,
+    rows: b.rows,
+    latex: b.latex,
+    readable: b.readable,
+    gapReason: b.gapReason,
+    missingInfo: b.missingInfo,
+    conflictTopic: b.conflictTopic,
+    conflictSourceA: b.conflictSourceA,
+    conflictSourceB: b.conflictSourceB,
+    assetId: b.assetId,
+    lockedToken: b.lockedToken,
+    caption: b.caption,
+  }));
+
   const dynamicSuffix = [
     `زیربخش: ${params.section.chapterTitle} — ${params.section.title} (${params.section.sectionId})`,
     '',
@@ -381,8 +631,8 @@ export function buildLayer2JudgePrompt(params: {
     formatSourceChunksXmlForPrompt(params.sourceChunks),
     '</source_chunks>',
     '',
-    '--- خروجی Semantic IR برای ممیزی ---',
-    JSON.stringify(params.sectionIR.blocks),
+    '--- خروجی Semantic IR برای ممیزی مستقل (بدون استدلال/توجیه نویسنده) ---',
+    JSON.stringify(sanitizedBlocksForJudge),
   ].join('\n');
 
   return {
@@ -616,6 +866,7 @@ const SEMANTIC_BLOCK_GOOGLE_SCHEMA = {
         'paragraph',
         'callout_warning',
         'callout_tip',
+        'callout_scaffolding',
         'table',
         'formula',
         'step_list',
@@ -624,6 +875,7 @@ const SEMANTIC_BLOCK_GOOGLE_SCHEMA = {
         'figure_ref',
       ],
     },
+    layer: { type: 'STRING', enum: ['scaffolding', 'authoritative_core'] },
     sourceChunkIds: {
       type: 'ARRAY',
       items: { type: 'STRING' },
@@ -653,6 +905,7 @@ const SEMANTIC_BLOCK_GOOGLE_SCHEMA = {
     conflictSourceA: { type: 'STRING' },
     conflictSourceB: { type: 'STRING' },
     assetId: { type: 'STRING' },
+    lockedToken: { type: 'STRING' },
     caption: { type: 'STRING' },
   },
 };
@@ -669,6 +922,7 @@ const SEMANTIC_BLOCK_JSON_SCHEMA = {
         'paragraph',
         'callout_warning',
         'callout_tip',
+        'callout_scaffolding',
         'table',
         'formula',
         'step_list',
@@ -677,6 +931,7 @@ const SEMANTIC_BLOCK_JSON_SCHEMA = {
         'figure_ref',
       ],
     },
+    layer: { type: 'string', enum: ['scaffolding', 'authoritative_core'] },
     sourceChunkIds: { type: 'array', items: { type: 'string' } },
     title: { type: 'string' },
     text: { type: 'string' },
@@ -691,6 +946,7 @@ const SEMANTIC_BLOCK_JSON_SCHEMA = {
     conflictSourceA: { type: 'string' },
     conflictSourceB: { type: 'string' },
     assetId: { type: 'string' },
+    lockedToken: { type: 'string' },
     caption: { type: 'string' },
   },
 };
@@ -704,9 +960,44 @@ export const SEMANTIC_SECTION_IR_RESPONSE_SCHEMA = {
   properties: {
     sectionId: { type: 'STRING' },
     title: { type: 'STRING' },
+    scaffoldingBlocks: {
+      type: 'ARRAY',
+      items: SEMANTIC_BLOCK_GOOGLE_SCHEMA,
+    },
+    authoritativeCoreBlocks: {
+      type: 'ARRAY',
+      items: SEMANTIC_BLOCK_GOOGLE_SCHEMA,
+    },
     blocks: {
       type: 'ARRAY',
       items: SEMANTIC_BLOCK_GOOGLE_SCHEMA,
+    },
+    coveredKnowledgeUnitIds: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
+    newTaughtConcepts: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          concept: { type: 'STRING' },
+          summaryFa: { type: 'STRING' },
+        },
+        required: ['concept', 'summaryFa'],
+      },
+    },
+    newLockedSymbols: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          symbolOrTerm: { type: 'STRING' },
+          canonicalDefinitionFa: { type: 'STRING' },
+          unit: { type: 'STRING' },
+        },
+        required: ['symbolOrTerm', 'canonicalDefinitionFa'],
+      },
     },
   },
 };
@@ -717,9 +1008,44 @@ export const SEMANTIC_SECTION_IR_JSON_SCHEMA = {
   properties: {
     sectionId: { type: 'string' },
     title: { type: 'string' },
+    scaffoldingBlocks: {
+      type: 'array',
+      items: SEMANTIC_BLOCK_JSON_SCHEMA,
+    },
+    authoritativeCoreBlocks: {
+      type: 'array',
+      items: SEMANTIC_BLOCK_JSON_SCHEMA,
+    },
     blocks: {
       type: 'array',
       items: SEMANTIC_BLOCK_JSON_SCHEMA,
+    },
+    coveredKnowledgeUnitIds: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    newTaughtConcepts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          concept: { type: 'string' },
+          summaryFa: { type: 'string' },
+        },
+        required: ['concept', 'summaryFa'],
+      },
+    },
+    newLockedSymbols: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          symbolOrTerm: { type: 'string' },
+          canonicalDefinitionFa: { type: 'string' },
+          unit: { type: 'string' },
+        },
+        required: ['symbolOrTerm', 'canonicalDefinitionFa'],
+      },
     },
   },
 };

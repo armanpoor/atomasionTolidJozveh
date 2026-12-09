@@ -7,12 +7,14 @@ import {
 import {
   parseValeoJ34AndSiemensManuscripts,
   ensureValeoAndSiemensEncyclopediaIngested,
+  resetValeoSiemensIngestorCacheForTests,
   VOL_10_REMAP_ID,
   VOL_4_ECU_FUNDAMENTALS_ID,
   CH_VALEO_J34_ID,
   CH_SIEMENS_HW_EVOLUTION_ID,
   CH_SIEMENS_IRAN_MATRIX_ID,
 } from './valeoAndSiemensIngestor.ts';
+import { listMasterKnowledgeUnits } from '../../db/masterEncyclopediaRepository.ts';
 import {
   decodeSiemensOrIranianEcuCode,
   ECU_DECODER_PRESET_CODES,
@@ -41,10 +43,29 @@ test('Valeo J34 & 20-Year Siemens Zero-Loss Ingestion Suite', async (t) => {
     assert.ok(!stitchedMarkdown.includes('|\n\n| ۲'));
   });
 
-  await t.test('parses Valeo J34 and 20-Year Siemens manuscripts with 10 companion images and 18-family matrix', () => {
+  await t.test('parses Valeo J34 and 20-Year Siemens manuscripts with 10 locked [[FIG_001..010]] images, 5-pair table, and 18-family matrix', () => {
     const parsed = parseValeoJ34AndSiemensManuscripts();
     assert.ok(parsed.valeoJ34CalibrationPairs.length === 5, 'Must have 5 map pairs for Valeo J34');
-    assert.ok(parsed.valeoJ34ResolvedAssets.length >= 10, 'Must have resolved at least 10 companion image assets');
+    assert.equal(parsed.valeoJ34ResolvedAssets.length, 10, 'Must resolve strictly the 10 J34 map images');
+    assert.equal(parsed.valeoJ34LockedFigures.length, 10, 'Must lock strictly 10 Valeo J34 figures');
+
+    for (let i = 1; i <= 10; i++) {
+      const token = `[[FIG_${String(i).padStart(3, '0')}]]`;
+      assert.ok(parsed.valeoJ34CleanMarkdown.includes(token), `Valeo J34 Markdown must contain locked token ${token}`);
+      const fig = parsed.valeoJ34LockedFigures[i - 1];
+      assert.equal(fig.token, token);
+      assert.equal(fig.existsOnDisk, true, `${fig.src} must exist on disk`);
+      assert.ok(fig.src.includes(`image${i}_`), `Figure ${token} must map to image${i}_*.png`);
+    }
+
+    // Must NOT bind unrelated UI screenshots
+    for (const uiFile of ['image_298598b3.png', 'image_870268d7.png', 'image_d50fd19b.png']) {
+      assert.equal(parsed.valeoJ34CleanMarkdown.includes(uiFile), false, `Unrelated UI screenshot ${uiFile} must not be bound to J34`);
+      assert.equal(parsed.valeoJ34LockedFigures.some((f) => f.src.includes(uiFile)), false);
+    }
+
+    // Must include structured 5-pair Markdown table
+    assert.ok(parsed.valeoJ34CleanMarkdown.includes('| ردیف | نام جدول در TNM | ابعاد | دارایی قفل‌شده قبل (ORI) | دارایی قفل‌شده بعد / اختلاف (Diff) |'));
 
     // Verify Valeo J34 specific map metadata
     const sparkPair = parsed.valeoJ34CalibrationPairs.find((p) => p.mapName.includes('Spark'));
@@ -93,10 +114,23 @@ test('Valeo J34 & 20-Year Siemens Zero-Loss Ingestion Suite', async (t) => {
     assert.ok(traps9B00.some((t) => t.id === 'trap-siemens-noflash-9b00-voltage'));
   });
 
-  await t.test('ingests chapters into Master Encyclopedia repository with zero data loss', async () => {
+  await t.test('ingests chapters into Master Encyclopedia repository with zero data loss and locked J34 assets', async () => {
+    resetValeoSiemensIngestorCacheForTests();
     const scorecard = await ensureValeoAndSiemensEncyclopediaIngested();
     assert.ok(scorecard.valeoJ34UnitsCreated >= 0);
     assert.ok(scorecard.siemensVol4UnitsCreated >= 0);
     assert.ok(scorecard.siemensVol10UnitsCreated >= 0);
+    assert.equal(scorecard.valeoJ34LockedFiguresCount, 10);
+    assert.equal(scorecard.zeroLossVerified, true);
+
+    const units = await listMasterKnowledgeUnits();
+    const j34Unit = units.find((u) => u.id === 'unit-valeo-j34-tnm-atlas-01');
+    assert.ok(j34Unit, 'unit-valeo-j34-tnm-atlas-01 must exist');
+    const meta = (j34Unit.technicalMetadataJson || {}) as Record<string, unknown>;
+    assert.equal(Array.isArray(meta.lockedTokens) ? meta.lockedTokens.length : 0, 10);
+    assert.equal(Array.isArray(meta.lockedAssets) ? meta.lockedAssets.length : 0, 10);
+    for (let i = 1; i <= 10; i++) {
+      assert.ok(j34Unit.cleanText.includes(`[[FIG_${String(i).padStart(3, '0')}]]`));
+    }
   });
 });

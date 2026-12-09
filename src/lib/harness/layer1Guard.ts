@@ -81,6 +81,26 @@ const UNIT_SYNONYM_MAP: Record<string, string> = {
   mhz: 'mhz',
   kbps: 'kbps',
   baud: 'baud',
+  'ω': 'ohm',
+  'Ω': 'ohm',
+  ohm: 'ohm',
+  اهم: 'ohm',
+  'kω': 'kohm',
+  'kΩ': 'kohm',
+  kohm: 'kohm',
+  'کیلو اهم': 'kohm',
+  کیلواهم: 'kohm',
+  'mω': 'mohm',
+  'mΩ': 'mohm',
+  mohm: 'mohm',
+  'مگا اهم': 'mohm',
+  مگااهم: 'mohm',
+  a: 'a',
+  amp: 'a',
+  آمپر: 'a',
+  ma: 'ma',
+  'میلی آمپر': 'ma',
+  میلیآمپر: 'ma',
 };
 
 export const UNIT_DIMENSION_FAMILIES: Record<string, string[]> = {
@@ -90,6 +110,9 @@ export const UNIT_DIMENSION_FAMILIES: Record<string, string[]> = {
   temperature: ['deg_c', 'deg_f'],
   power: ['hp', 'kw'],
   torque: ['nm'],
+  resistance: ['ohm', 'kohm', 'mohm'],
+  current: ['a', 'ma'],
+  voltage: ['v', 'mv'],
 };
 
 const UNIT_TO_DIMENSION_MAP: Record<string, string> = {};
@@ -100,9 +123,9 @@ for (const [dimension, units] of Object.entries(UNIT_DIMENSION_FAMILIES)) {
 }
 
 const MEASUREMENT_TRIPLE_RX =
-  /([+-])?\s*(\d+(?:\.\d+)?)(?:\s*:\s*1)?\s*(°[CFcf]|°|mg\/stroke|mg\/str|mg\/stk|mg\/hub|kg\/h|g\/s|BTDC|ATDC|RPM|rpm|bar|BAR|psi|PSI|kPa|kpa|mbar|hPa|ms|mV|V|kHz|MHz|Hz|Nm|kW|hp|AFR|afr|lambda|λ|kbps|baud|deg|CA|%|میلی[\s\u200c]*ثانیه|میلی[\s\u200c]*ولت|دور\s+بر\s+دقیقه|نیوتن[\s\u200c]*متر|اسب\s+بخار|کیلوپاسکال|کیلووات|درجه|درصد|لامبدا|ولت|بار)(?![A-Za-z0-9\u0600-\u06FF])/g;
+  /([+-])?\s*(\d+(?:\.\d+)?)(?:\s*:\s*1)?\s*(°[CFcf]|°|mg\/stroke|mg\/str|mg\/stk|mg\/hub|kg\/h|g\/s|BTDC|ATDC|RPM|rpm|bar|BAR|psi|PSI|kPa|kpa|mbar|hPa|ms|mV|V|mA|A|kΩ|MΩ|Ω|kΩ|MΩ|Ω|kohm|mohm|ohm|kHz|MHz|Hz|Nm|kW|hp|AFR|afr|lambda|λ|kbps|baud|deg|CA|%|میلی[\s\u200c]*ثانیه|میلی[\s\u200c]*ولت|میلی[\s\u200c]*آمپر|دور\s+بر\s+دقیقه|نیوتن[\s\u200c]*متر|اسب\s+بخار|کیلوپاسکال|کیلووات|کیلو[\s\u200c]*اهم|مگا[\s\u200c]*اهم|اهم|آمپر|درجه|درصد|لامبدا|ولت|بار)(?![A-Za-z0-9\u0621-\u064A\u0660-\u0669\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06F0-\u06F9])/g;
 
-const PREFIX_PERCENT_RX = /([%٪])\s*([+-])?\s*(\d+(?:\.\d+)?)(?![A-Za-z0-9\u0600-\u06FF])/g;
+const PREFIX_PERCENT_RX = /([%٪])\s*([+-])?\s*(\d+(?:\.\d+)?)(?![A-Za-z0-9\u0621-\u064A\u0660-\u0669\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06F0-\u06F9])/g;
 
 const TABLE_HEADER_STOPWORDS = new Set([
   'در', 'از', 'با', 'به', 'و', 'یا', 'این', 'آن', 'که', 'را', 'تا', 'بر', 'برای', 'روی',
@@ -197,11 +220,15 @@ export function extractMeasurementTriples(text: string): MeasurementTriple[] {
 
   let m: RegExpExecArray | null;
   while ((m = MEASUREMENT_TRIPLE_RX.exec(normalized)) !== null) {
+    const beforeCtx = normalized.slice(Math.max(0, m.index - 24), m.index);
+    // Avoid misclassifying pin designators like "Pin 64A" as 64 Amps
+    if (/(?:\bPin|\bPIN|پین|پایه)\s*#?\s*$/i.test(beforeCtx) && /^[aA]$/.test(m[3].trim())) {
+      continue;
+    }
     let sign = (m[1] === '+' || m[1] === '-' ? m[1] : '') as '+' | '-' | '';
     if (sign === '-') {
       // Bug #14 fix: Distinguish numeric range hyphen ("3000 - 5500 RPM") from real negative sign ("-2.5°")
-      const before = normalized.slice(Math.max(0, m.index - 24), m.index);
-      if (/(?:\d|تا|الی)\s*$/.test(before)) {
+      if (/(?:\d|تا|الی)\s*$/.test(beforeCtx)) {
         sign = '';
       }
     }
@@ -229,10 +256,10 @@ export function flattenSemanticBlockText(block: SemanticBlock): string {
   if (block.title) parts.push(block.title);
   if (block.text) parts.push(block.text);
   if (Array.isArray(block.items)) parts.push(...block.items);
-  if (Array.isArray(block.headers)) parts.push(...block.headers);
+  if (Array.isArray(block.headers) && block.headers.length > 0) parts.push(block.headers.join(' | '));
   if (Array.isArray(block.rows)) {
     for (const row of block.rows) {
-      if (Array.isArray(row)) parts.push(...row);
+      if (Array.isArray(row) && row.length > 0) parts.push(row.join(' | '));
     }
   }
   if (block.readable) parts.push(block.readable);
@@ -243,7 +270,7 @@ export function flattenSemanticBlockText(block: SemanticBlock): string {
   if (block.conflictSourceA) parts.push(block.conflictSourceA);
   if (block.conflictSourceB) parts.push(block.conflictSourceB);
   if (block.caption) parts.push(block.caption);
-  return parts.join(' ').trim();
+  return parts.join('\n').trim();
 }
 
 interface ExtractedAnchorSet {
@@ -268,8 +295,13 @@ function extractExtendedEcuAnchors(text: string): ExtractedAnchorSet {
   for (const h of base.hexAddresses) {
     hexAddresses.add(canonicalizeHexAddress(h));
   }
+  const scanForHex = normalized
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\$[^$\n\u0600-\u06FF]*?(?:\\[a-zA-Z]+|[\^_{}~]|,\d{3})[^$\n\u0600-\u06FF]*?\$/g, ' ')
+    .replace(/\$\d+(?:\.\d+)?\$/g, ' ')
+    .replace(/\$\d+(?:\.\d+)?(?=(?:\\|\^|_|~|,\d{3}|\s*(?:\\text|\\cdot|\\times)))[^\n$]*/g, ' ');
   HEX_TOKEN_RX.lastIndex = 0;
-  for (const m of normalized.matchAll(HEX_TOKEN_RX)) {
+  for (const m of scanForHex.matchAll(HEX_TOKEN_RX)) {
     hexAddresses.add(canonicalizeHexAddress(m[0]));
   }
 
@@ -342,7 +374,8 @@ export function detectDegenerateRepetition(text: string): string | null {
   const isStructuredPinoutOrEnum =
     rawLines.length >= 3 && structuredLineCount / rawLines.length >= 0.5;
 
-  const normalized = normalizePersianStrict(text)
+  const rawNorm = normalizePersianStrict(text);
+  const normalized = rawNorm
     .replace(/[^\u0600-\u06FFa-zA-Z0-9\s.؟!]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -364,9 +397,17 @@ export function detectDegenerateRepetition(text: string): string | null {
     }
   }
 
+  // Strip LaTeX macro commands (e.g. \frac, \tau, \omega, \text) BEFORE punctuation stripping
+  // so calculus proofs / equations are never flagged as repetitive 4-word English loops.
+  const proseForNgram = rawNorm
+    .replace(/\\[a-zA-Z]+/g, ' ')
+    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s.؟!]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   // Bug #17 fix: structured pinout/DTC listings legitimately share connector boilerplate phrases
   const repeatThreshold = isStructuredPinoutOrEnum ? 8 : 4;
-  const words = normalized.split(/\s+/).filter(Boolean);
+  const words = proseForNgram.split(/\s+/).filter(Boolean);
   if (words.length >= 16) {
     const ngramCounts = new Map<string, number>();
     for (let i = 0; i <= words.length - 4; i++) {
@@ -628,7 +669,8 @@ export function runLayer1DeterministicGuard(
       (block.kind === 'paragraph' ||
         block.kind === 'heading' ||
         block.kind === 'callout_warning' ||
-        block.kind === 'callout_tip') &&
+        block.kind === 'callout_tip' ||
+        block.kind === 'callout_scaffolding') &&
       !flatText
     ) {
       invalidBlockSet.add(blockId);
@@ -682,6 +724,29 @@ export function runLayer1DeterministicGuard(
           }
         }
         if (repeatedGram) break;
+      }
+    } else if (block.kind === 'step_list') {
+      const items = Array.isArray(block.items) ? block.items : [];
+      let sameItemStreak = 1;
+      for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+        const normItem = normalizePersianStrict(items[itemIdx] || '');
+        if (itemIdx > 0) {
+          const prevItem = normalizePersianStrict(items[itemIdx - 1] || '');
+          if (normItem.length >= 10 && normItem === prevItem) {
+            sameItemStreak += 1;
+            if (sameItemStreak >= 3) {
+              repeatedGram = normItem.slice(0, 60);
+              break;
+            }
+          } else {
+            sameItemStreak = 1;
+          }
+        }
+        const itemRep = detectDegenerateRepetition(items[itemIdx] || '');
+        if (itemRep) {
+          repeatedGram = itemRep;
+          break;
+        }
       }
     } else {
       repeatedGram = detectDegenerateRepetition(flatText);
@@ -847,6 +912,8 @@ export function runLayer1DeterministicGuard(
       }
 
       // 5f. Strict (Sign + Number + Unit) Triple Guard & Anti-Unit-Conversion
+      // Note: Explicit `formula` blocks are allowed to show calculated derived results (hex/pins/DTCs remain locked above).
+      if (block.kind !== 'formula') {
       for (const tr of blockAnchors.measurements) {
         checkedAnchorsCount++;
         if (scopedAnchors.measurementKeys.has(tr.key)) {
@@ -926,6 +993,7 @@ export function runLayer1DeterministicGuard(
           messageFa: `مقدار فنی «${tr.raw}» در بلوک ${blockId} در قطعات منبع ارجاع‌شده وجود ندارد.`,
         });
       }
+      }
     }
 
     // 6. Broken / Fabricated Numeric Cross-Reference Guard + [[ref:sectionId]] Validator
@@ -947,9 +1015,10 @@ export function runLayer1DeterministicGuard(
       }
 
       FAKE_FIGURE_REF_RX.lastIndex = 0;
+      const hasLockedFigToken = /\[\[FIG_\d{3}\]\]/.test(flatText) || Boolean(block.lockedToken);
       for (const m of normalizedBlockText.matchAll(FAKE_FIGURE_REF_RX)) {
         const phrase = m[0];
-        if (!hasFigureRefInSection && !normalizedSourceFull.includes(phrase)) {
+        if (!hasFigureRefInSection && !hasLockedFigToken && !normalizedSourceFull.includes(phrase)) {
           invalidBlockSet.add(blockId);
           issues.push({
             id: `l1-ref-fig-${blockId}-${phrase}`,
@@ -957,7 +1026,7 @@ export function runLayer1DeterministicGuard(
             severity: 'error',
             blockId,
             offendingToken: phrase,
-            messageFa: `ارجاع شکسته به تصویر/شکل («${phrase}») در بلوک ${blockId} بدون وجود بلوک figure_ref در زیربخش.`,
+            messageFa: `ارجاع شکسته به تصویر/شکل («${phrase}») در بلوک ${blockId} بدون وجود بلوک figure_ref یا توکن [[FIG_xxx]] در زیربخش.`,
           });
         }
       }
@@ -1023,12 +1092,19 @@ export function runLayer1DeterministicGuard(
   }
 
   // 8. Excessive source_gap_flag bailout check (> 30% on a substantive subsection)
-  if (sourceWordCount >= 35 && blocks.length >= 2 && gapFlagCount / blocks.length > 0.3) {
+  // Note: Explicit honest INSUFFICIENT_SOURCE_DATA refusal blocks are counted separately so honest refusals continue without false bailout errors.
+  const honestInsufficientGapCount = blocks.filter(
+    (b) =>
+      b.kind === 'source_gap_flag' &&
+      /INSUFFICIENT_SOURCE_DATA/i.test(`${b.gapReason || ''} ${b.missingInfo || ''} ${b.text || ''}`)
+  ).length;
+  const unexcusedGapCount = Math.max(0, gapFlagCount - honestInsufficientGapCount);
+  if (sourceWordCount >= 35 && blocks.length >= 2 && unexcusedGapCount / blocks.length > 0.3) {
     issues.push({
       id: 'l1-excessive-gap-bailout',
       kind: 'excessive_gap_bailout',
       severity: 'error',
-      messageFa: `بیش از ۳۰٪ بلوک‌های این زیربخش غنی (${gapFlagCount} از ${blocks.length}) به source_gap_flag تبدیل شده‌اند (excessive_gap_bailout).`,
+      messageFa: `بیش از ۳۰٪ بلوک‌های این زیربخش غنی (${unexcusedGapCount} از ${blocks.length}) بدون پرچم مستند به source_gap_flag تبدیل شده‌اند (excessive_gap_bailout).`,
     });
   }
 
@@ -1161,7 +1237,7 @@ export function runLayer1DeterministicGuard(
       ? minWordRatioEntities
       : minWordRatio;
 
-  if (sourceWordCount >= 40 && coverageRatio < effectiveWordFloor) {
+  if (sourceWordCount >= 40 && coverageRatio < effectiveWordFloor && honestInsufficientGapCount === 0) {
     issues.push({
       id: 'l1-low-word-ratio',
       kind: 'low_word_ratio',

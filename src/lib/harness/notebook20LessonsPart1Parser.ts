@@ -97,60 +97,60 @@ export interface Session5AParserRunResult {
   plannedCrossRefPairs: Session5ACrossRefPair[];
 }
 
-// Lesson -> Target Volume & Chapter routing table (strictly 4 existing volumes, 7 chapters)
+/// Lesson -> Target Volume & Chapter routing table (strictly existing volumes, Vol 5 hosts remap foundations)
 const LESSON_ROUTING: Record<number, { volumeId: string; chapterId: string }> = {
-  1: { volumeId: VOL_10_REMAP_WINOLS_ID, chapterId: CH_S5A_PHILOSOPHY_STAGES_ID },
-  2: { volumeId: VOL_10_REMAP_WINOLS_ID, chapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID },
+  1: { volumeId: VOL_05_ADVANCED_REMAP_ID, chapterId: CH_S5A_PHILOSOPHY_STAGES_ID },
+  2: { volumeId: VOL_05_ADVANCED_REMAP_ID, chapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID },
   3: { volumeId: VOL_01_ENGINE_MECHANICS_ID, chapterId: CH_S5A_TORQUE_KNOCK_PLUGS_ID },
   4: { volumeId: VOL_01_ENGINE_MECHANICS_ID, chapterId: CH_S5A_TORQUE_KNOCK_PLUGS_ID },
-  5: { volumeId: VOL_10_REMAP_WINOLS_ID, chapterId: CH_S5A_PHILOSOPHY_STAGES_ID },
+  5: { volumeId: VOL_05_ADVANCED_REMAP_ID, chapterId: CH_S5A_PHILOSOPHY_STAGES_ID },
   6: { volumeId: VOL_04_ECU_FUNDAMENTALS_ID, chapterId: CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID },
   7: { volumeId: VOL_04_ECU_FUNDAMENTALS_ID, chapterId: CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID },
-  8: { volumeId: VOL_03_DIAGNOSTICS_DTC_ID, chapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID },
+  8: { volumeId: VOL_05_ADVANCED_REMAP_ID, chapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID },
   9: { volumeId: VOL_03_DIAGNOSTICS_DTC_ID, chapterId: CH_S5A_DYNAMIC_LIVE_DATA_IRAN_ID },
   10: { volumeId: VOL_03_DIAGNOSTICS_DTC_ID, chapterId: CH_S5A_MECHANICAL_FUEL_BASEMAP_ID },
 };
 
 /**
  * 14 Bidirectional Symmetric Cross-Reference Pairs (28 directed links A ⇄ B)
- * connecting Session 5A's 7 new chapters to existing chapters across Volumes 1, 2, 4, 5, 9, and 10.
+ * connecting Session 5A's 7 new chapters across Volumes 1, 2, 3, 4, 5, 9, and 10.
  */
 export function getPlannedSession5ABidirectionalCrossRefPairs(): Session5ACrossRefPair[] {
   return [
-    // 1. Philosophy/Stages (Vol 10) <-> Vol 9 Dyno Drivetrain Loss
+    // 1. Philosophy/Stages (Vol 5) <-> Vol 9 Dyno Drivetrain Loss
     {
       aChapterId: CH_S5A_PHILOSOPHY_STAGES_ID,
-      aVolumeId: VOL_10_REMAP_WINOLS_ID,
+      aVolumeId: VOL_05_ADVANCED_REMAP_ID,
       aTitleFa: 'فلسفه مهندسی ریمپ، شکاف ریمپ، استانداردهای Stage 1–3 و دایره‌المعارف واژگان WinOLS (دروس ۱ و ۵)',
       bChapterId: 'vol9_l3',
       bVolumeId: VOL_09_DYNO_TOOLS_ID,
       bTitleFa: 'داینامومتر شاسی، تلفات انتقال قدرت و تحلیل BHP/WHP',
       descriptionFa: 'پیوند مستقیم تلفات انتقال قدرت FWD (12–15%)، RWD (15–18%) و AWD (20–25%) و شکاف ریمپ با منحنی‌های داینو جلد ۹',
     },
-    // 2. Philosophy/Stages (Vol 10) <-> Vol 5 WinOLS 8-Zones
+    // 2. Philosophy/Stages (Vol 5) <-> Vol 5 WinOLS 8-Zones
     {
       aChapterId: CH_S5A_PHILOSOPHY_STAGES_ID,
-      aVolumeId: VOL_10_REMAP_WINOLS_ID,
+      aVolumeId: VOL_05_ADVANCED_REMAP_ID,
       aTitleFa: 'فلسفه مهندسی ریمپ، شکاف ریمپ، استانداردهای Stage 1–3 و دایره‌المعارف واژگان WinOLS (دروس ۱ و ۵)',
       bChapterId: 'ch-nb5-winols-8zones-torque',
       bVolumeId: VOL_05_ADVANCED_REMAP_ID,
       bTitleFa: 'کالبدشکافی ۸ ناحیه آوانس WinOLS و منطق Torque-Based',
       descriptionFa: 'اتصال واژگان Factor/Offset، Detection vs Limit، Overrun Fuel Cut و Pop & Bang به ۸ ناحیه عملی WinOLS در جلد ۵',
     },
-    // 3. ECU Binary/Hex/Endian (Vol 10) <-> Vol 10 Programmers L01
+    // 3. ECU Binary/Hex/Endian (Vol 5) <-> Vol 4 Programmers L01
     {
       aChapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID,
-      aVolumeId: VOL_10_REMAP_WINOLS_ID,
+      aVolumeId: VOL_05_ADVANCED_REMAP_ID,
       aTitleFa: 'معماری سخت‌افزار ECU، سیستم‌های عددی (Binary/Hex)، ساختار بافر ۸/۱۶بیتی و اندیان (درس ۲)',
       bChapterId: 'ch-prog-l01',
-      bVolumeId: VOL_10_REMAP_WINOLS_ID,
+      bVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
       bTitleFa: 'مبانی سخت‌افزار پروگرامرها و ساختار حافظه‌های ECU',
-      descriptionFa: 'پیوند ساختار بافر .bin، تفکیک ۸بیتی/۱۶بیتی و ترتیب بایت LoHi/HiLo با معماری پروگرامرها در جلد ۱۰',
+      descriptionFa: 'پیوند ساختار بافر .bin، تفکیک ۸بیتی/۱۶بیتی و ترتیب بایت LoHi/HiLo با معماری پروگرامرها در جلد ۴',
     },
-    // 4. ECU Binary/Hex/Endian (Vol 10) <-> Vol 4 Fundamentals Ch 1
+    // 4. ECU Binary/Hex/Endian (Vol 5) <-> Vol 4 Fundamentals Ch 1
     {
       aChapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID,
-      aVolumeId: VOL_10_REMAP_WINOLS_ID,
+      aVolumeId: VOL_05_ADVANCED_REMAP_ID,
       aTitleFa: 'معماری سخت‌افزار ECU، سیستم‌های عددی (Binary/Hex)، ساختار بافر ۸/۱۶بیتی و اندیان (درس ۲)',
       bChapterId: 'vol-ref-04-ecu-fundamentals-ch-1',
       bVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
@@ -227,11 +227,11 @@ export function getPlannedSession5ABidirectionalCrossRefPairs(): Session5ACrossR
       bTitleFa: 'کتابچه ریمپ کارگاهی و کدهای کالیبراسیون سشن ۴',
       descriptionFa: 'اتصال تفکیک سه‌گانه AECS دنا پلاس توربو (MT / AT با پمپ خلاء / AT بدون پمپ خلاء) به کدهای کالیبراسیون جلد ۵',
     },
-    // 12. Static Checklist/Mux/Immo (Vol 3) <-> Vol 2 Immo & Multiplex
+    // 12. Static Checklist (Vol 5) <-> Vol 2 Immo & Multiplex
     {
       aChapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID,
-      aVolumeId: VOL_03_DIAGNOSTICS_DTC_ID,
-      aTitleFa: 'منوی ۱۰گانه ریمپ، چک‌لیست ۱۱گانه سلامت، عیب‌یابی ۷ نود مالتی‌پلکس و پروتکل ۵گانه ایموبلایزر (درس ۸)',
+      aVolumeId: VOL_05_ADVANCED_REMAP_ID,
+      aTitleFa: 'منوی ۱۰گانه خدمات ریمپ و چک‌لیست ۱۱گانه سلامت پیش از ریمپ (درس ۸)',
       bChapterId: 'ch-nb5-immo-multiplex',
       bVolumeId: VOL_02_ELECTRICAL_MULTIPLEX_ID,
       bTitleFa: 'ایموبلایزر و معماری شبکه‌های مالتی‌پلکس پیشرفته',
@@ -247,15 +247,15 @@ export function getPlannedSession5ABidirectionalCrossRefPairs(): Session5ACrossR
       bTitleFa: 'کالبدشکافی چشمی و نشانگرهای قطعی تحت کاپوت',
       descriptionFa: 'ترکیب عیب‌یابی چشمی سنسورها و کویل‌ها با تحلیل دینامیک MAP بالای 400 mbar، MAF 10 kg/h و Dwell Time در درس ۹',
     },
-    // 14. Mechanical/Fuel/BaseMap (Vol 3) <-> Vol 10 Programmers L03 (Bench/OBD/Boot)
+    // 14. Mechanical/Fuel/BaseMap (Vol 3) <-> Vol 4 Programmers L03 (Bench/OBD/Boot)
     {
       aChapterId: CH_S5A_MECHANICAL_FUEL_BASEMAP_ID,
       aVolumeId: VOL_03_DIAGNOSTICS_DTC_ID,
       aTitleFa: 'تست‌های مکانیکی (کمپرس خشک/تر)، آزمون سه‌گانه سوخت، تشخیص دریچه گاز بزرگ‌تر و ساخت Base Map (درس ۱۰)',
       bChapterId: 'ch-prog-l03',
-      bVolumeId: VOL_10_REMAP_WINOLS_ID,
+      bVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
       bTitleFa: 'پروتکل‌های ارتباطی پروگرامرها (OBD / Bench / Boot / GPT / JTAG)',
-      descriptionFa: 'اتصال بارگذاری امن برنامه پایه (Base Map) موتورهای تقویت‌شده (+5..10% سوخت، -5..10% جرقه) به پروتکل‌های دانلود جلد ۱۰',
+      descriptionFa: 'اتصال بارگذاری امن برنامه پایه (Base Map) موتورهای تقویت‌شده (+5..10% سوخت، -5..10% جرقه) به پروتکل‌های دانلود جلد ۴',
     },
   ];
 }
@@ -676,13 +676,13 @@ export function runNotebook20LessonsPart1Parser(
   }> = [
     {
       chapterId: CH_S5A_PHILOSOPHY_STAGES_ID,
-      volumeId: VOL_10_REMAP_WINOLS_ID,
+      volumeId: VOL_05_ADVANCED_REMAP_ID,
       orderIndex: 25,
       titleFa:
         'فلسفه مهندسی ریمپ، شکاف ریمپ (Remap Gap)، استانداردهای Stage 1–3 و دایره‌المعارف واژگان WinOLS (دروس ۱ و ۵)',
       shortSummaryFa:
         'رویکرد مهندسی در برابر آزمون و خطا، شکاف ریمپ و یورو ۵ (NEDC -25% HC+NOx)، تلفات انتقال قدرت FWD/RWD/AWD، ضرایب Factor/Offset وینولز، Detection در برابر Limit، خطر Pop & Bang (ذوب کاتالیزور 900–1000°C) و تفکیک Full Dump از Partial Dump.',
-      domainTag: 'remap_winols',
+      domainTag: 'remap_foundations',
       sourceLessons: [1, 5],
       anchors: [
         's5a:remap-gap-euro5-nedc',
@@ -694,13 +694,13 @@ export function runNotebook20LessonsPart1Parser(
     },
     {
       chapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID,
-      volumeId: VOL_10_REMAP_WINOLS_ID,
+      volumeId: VOL_05_ADVANCED_REMAP_ID,
       orderIndex: 26,
       titleFa:
         'معماری سخت‌افزار ECU، سیستم‌های عددی (Binary/Decimal/Hex)، ساختار بافر ۸ و ۱۶ بیتی و اندیان (درس ۲)',
       shortSummaryFa:
         'چرخه سه‌مرحله‌ای ECU، تبدیل سیستم‌های عددی باینری/دسیمال/هگز، قانون طلایی اعداد ۸بیتی (0–255) و ۱۶بیتی (0–65535)، خطر خواندن ۱۶بیتی در مد ۸بیتی، مبدل ADC، PWM، TriCore و منطق Little-Endian (LoHi) در برابر Big-Endian (HiLo).',
-      domainTag: 'remap_winols',
+      domainTag: 'remap_foundations',
       sourceLessons: [2],
       anchors: [
         's5a:ecu-3step-cycle',
@@ -747,13 +747,13 @@ export function runNotebook20LessonsPart1Parser(
     },
     {
       chapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID,
-      volumeId: VOL_03_DIAGNOSTICS_DTC_ID,
+      volumeId: VOL_05_ADVANCED_REMAP_ID,
       orderIndex: 10,
       titleFa:
         'منوی ۱۰گانه خدمات ریمپ، چک‌لیست ۱۱گانه سلامت، عیب‌یابی ۷ نود مالتی‌پلکس و پروتکل ۵گانه ایموبلایزر (درس ۸)',
       shortSummaryFa:
         'منوی ۱۰گانه خدمات کالیبراسیون، ۴ دلیل محدودیت کارخانه و ۲ دلیل تأخیر DBW، نقشه راه ۴ مرحله‌ای و چک‌لیست ۱۱گانه سلامت پیش از ریمپ، تفکیک DTC حیاتی از کاذب، عیب‌یابی ۷ نود مالتی‌پلکس (ABS/Airbag/EPS/BCM/ICM/MFD/ECU)، پروتکل ۵گانه ایموبلایزر و فرم پذیرش فنی.',
-      domainTag: 'diagnostics_dtc',
+      domainTag: 'remap_foundations',
       sourceLessons: [8],
       anchors: [
         's5a:remap-10-services-menu',

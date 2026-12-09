@@ -16,6 +16,11 @@ import {
 import { ensureStarterReferenceVolumes } from '../../db/collaborationRepository.ts';
 import { ensureOfficialDynoEncyclopediaIngested } from './dynoEncyclopediaIngestor.ts';
 import { ensureValeoAndSiemensEncyclopediaIngested } from './valeoAndSiemensIngestor.ts';
+import {
+  CANONICAL_VOLUMES_MAP,
+  VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+  rewriteCrossReferencesToCanonical,
+} from './canonicalMatrixRedirect.ts';
 import type { VisualRenderPayload } from '../../components/visual/AdaptiveVisualRenderer.tsx';
 import {
   WINOLS_SAFETY_DISCLAIMER_FA,
@@ -46,6 +51,7 @@ export const OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 export const OWNER_DISPLAY_NAME = 'حسین روستا (Hossein Roosta)';
 
 export const VOL_4_ECU_FUNDAMENTALS_ID = 'vol-ref-04-ecu-fundamentals';
+export const VOL_5_ADVANCED_REMAP_ID = 'vol-ref-05-advanced-remap-winols';
 export const VOL_10_REMAP_ID = 'vol-master-10-remap-tuning-winols';
 
 export const BOOK1_FILENAME = 'BOOK_DAY01_04_Final.docx_07da70df.md';
@@ -383,9 +389,9 @@ export function parseProgrammers17LessonsCorpus(rawMarkdown: string): {
     if (num === 1) {
       figures.push(ENCYCLOPEDIA_FIGURE_ASSETS.ecu_pcb_flash_macro);
       crossRefs.push({
-        targetVolumeId: VOL_10_REMAP_ID,
+        targetVolumeId: VOL_4_ECU_FUNDAMENTALS_ID,
         targetChapterId: 'ch-remap-03',
-        targetLabelFa: 'جلد ۱۰ — فصل ۳: سخت‌افزار ایسیو، حافظه‌ها و پروتکل‌ها',
+        targetLabelFa: 'جلد ۴ — سخت‌افزار ایسیو، حافظه‌ها و پروتکل‌ها',
         reasonFa: 'تطبیق معماری ۱۶/۳۲ بیتی و حافظه‌های Flash/EEPROM با ساختار جداول کالیبراسیون',
       });
     } else if (num === 2) {
@@ -444,9 +450,9 @@ export function parseProgrammers17LessonsCorpus(rawMarkdown: string): {
       });
     } else if (num === 15) {
       crossRefs.push({
-        targetVolumeId: VOL_10_REMAP_ID,
+        targetVolumeId: VOL_5_ADVANCED_REMAP_ID,
         targetChapterId: 'ch-remap-06',
-        targetLabelFa: 'جلد ۱۰ — فصل ۶: راهنمای عملی WinOLS 2.24',
+        targetLabelFa: 'جلد ۵ — فصل ۶: راهنمای عملی WinOLS 2.24',
         reasonFa: 'انتقال امن فایل‌های خوانده‌شده به WinOLS و تطبیق SW Match / ORI vs MOD',
       });
     } else if (num === 16) {
@@ -700,13 +706,19 @@ export function parseRemapEncyclopediaCorpus(rawMarkdown: string): {
         .split('\n\n')
         .find((p) => p.length > 35 && !p.startsWith('#') && !p.startsWith('|')) || sec.title;
 
+    // Canonical separation: general WinOLS/Remap foundations (Ch 4–8) belong exclusively in Vol 5.
+    const routedVolumeId =
+      isChapter && sec.number >= 4 && sec.number <= 8 ? VOL_5_ADVANCED_REMAP_ID : VOL_10_REMAP_ID;
+
     chapters.push({
       chapterId,
-      volumeId: VOL_10_REMAP_ID,
+      volumeId: routedVolumeId,
       title: isChapter
-        ? sec.number <= 10
-          ? `مجلد ۱ کالیبراسیون · ${sec.title}`
-          : `دایره‌المعارف ایسیو · ${sec.title}`
+        ? sec.number <= 8
+          ? `مبانی ریمپ و WinOLS · ${sec.title}`
+          : sec.number <= 10
+            ? `مجلد ۱ کالیبراسیون · ${sec.title}`
+            : `دایره‌المعارف ایسیو · ${sec.title}`
         : `پیوست مرجع · ${sec.title}`,
       shortSummary: firstParagraph.replace(/[*_`#]/g, '').trim().slice(0, 190),
       orderIndex: isChapter ? 100 + sec.number : 130 + sec.number,
@@ -770,13 +782,70 @@ function resolveAssetPath(fileName: string): string {
   return path.resolve(process.cwd(), 'public', 'assets', 'aistudio', fileName);
 }
 
+/**
+ * Deterministically loads `ch-remap-01` markdown and metadata directly from disk
+ * so `canonicalReconciler` can execute a zero-loss rebuild of Vol 1 Ch 1 even on
+ * databases where the legacy `ch-remap-01` row was already merged & deleted.
+ */
+export function getCanonicalRemapChapter01SourceForReconcile(): {
+  markdown: string;
+  visualPayloads: VisualRenderPayload[];
+  crossReferences: CrossReferenceLink[];
+} | null {
+  const book1Path = resolveAssetPath(BOOK1_FILENAME);
+  if (!fs.existsSync(book1Path)) return null;
+  const book1Raw = fs.readFileSync(book1Path, 'utf8');
+  const parsedBook1 = parseRemapEncyclopediaCorpus(book1Raw);
+  const ch01 = parsedBook1.chapters.find((c) => c.chapterId === 'ch-remap-01');
+  if (!ch01 || ch01.units.length === 0) return null;
+  return {
+    markdown: ch01.units
+      .map((u) => u.cleanText.trim())
+      .filter(Boolean)
+      .join('\n\n'),
+    visualPayloads: ch01.units[0].visualPayloads ?? [],
+    crossReferences: ch01.units[0].crossReferences ?? [],
+  };
+}
+
+/**
+ * Deterministically loads `ch-remap-02` markdown and metadata directly from disk
+ * so `canonicalReconciler` can execute a zero-loss rebuild of Vol 2 Ch 1 even on
+ * databases where the legacy `ch-remap-02` row was already merged & deleted.
+ */
+export function getCanonicalRemapChapter02SourceForReconcile(): {
+  markdown: string;
+  visualPayloads: VisualRenderPayload[];
+  crossReferences: CrossReferenceLink[];
+} | null {
+  const book1Path = resolveAssetPath(BOOK1_FILENAME);
+  if (!fs.existsSync(book1Path)) return null;
+  const book1Raw = fs.readFileSync(book1Path, 'utf8');
+  const parsedBook1 = parseRemapEncyclopediaCorpus(book1Raw);
+  const ch02 = parsedBook1.chapters.find((c) => c.chapterId === 'ch-remap-02');
+  if (!ch02 || ch02.units.length === 0) return null;
+  return {
+    markdown: ch02.units
+      .map((u) => u.cleanText.trim())
+      .filter(Boolean)
+      .join('\n\n'),
+    visualPayloads: ch02.units[0].visualPayloads ?? [],
+    crossReferences: ch02.units[0].crossReferences ?? [],
+  };
+}
+
+
 export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<RemapProgrammersScorecard> {
   if (cachedScorecard) {
     const existingChapters = await listMasterChapters();
     const hasVol4Lesson1 = existingChapters.some((c) => c.id === 'ch-prog-l01');
     const hasVol10Ch22 = existingChapters.some((c) => c.id === 'ch-remap-22');
     const hasValeoJ34 = existingChapters.some((c) => c.id === 'ch-remap-23-valeo-j34');
-    const hasSiemensHw = existingChapters.some((c) => c.id === 'ch-siemens-hw-evolution');
+    const hasSiemensHw = existingChapters.some(
+      (c) =>
+        c.id === 'ch-siemens-hw-evolution' ||
+        c.id === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH4_SIEMENS_CROUSE_CNG
+    );
     const hasSiemensMatrix = existingChapters.some((c) => c.id === 'ch-remap-24-siemens-iran-matrix');
     if (hasVol4Lesson1 && hasVol10Ch22 && hasValeoJ34 && hasSiemensHw && hasSiemensMatrix) {
       return cachedScorecard;
@@ -794,7 +863,7 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
   remapProgrammersIngestionPromise = (async () => {
     const startedAt = Date.now();
 
-    // Guarantee starter volumes (incl. Vol 4) & Vol 9 / Vol 10 exist first without overwriting them
+    // Guarantee starter volumes (incl. Vol 4, Vol 5) & Vol 9 / Vol 10 exist first without overwriting them
     await ensureStarterReferenceVolumes();
     await ensureOfficialDynoEncyclopediaIngested();
 
@@ -804,22 +873,37 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
       listMasterKnowledgeUnits(),
     ]);
 
-    // Ensure Vol 4 & Vol 10 exist defensively
+    // Ensure Vol 4, Vol 5 & Vol 10 exist defensively with canonical titles
+    const vol4Spec = CANONICAL_VOLUMES_MAP[VOL_4_ECU_FUNDAMENTALS_ID];
     if (!existingVolumes.some((v) => v.id === VOL_4_ECU_FUNDAMENTALS_ID)) {
       await createMasterVolume({
         id: VOL_4_ECU_FUNDAMENTALS_ID,
         volumeNumber: 4,
-        title: 'جلد ۴: مفاهیم پایه ریمپ، سخت‌افزار ECU و پروگرامرها (PCMFlash، TNM و Multi-Prog)',
-        automotiveDomain: 'ecu_cybersecurity',
+        title: vol4Spec.title,
+        description: vol4Spec.description,
+        automotiveDomain: vol4Spec.automotiveDomain,
         status: 'published',
       });
     }
+    const vol5Spec = CANONICAL_VOLUMES_MAP[VOL_5_ADVANCED_REMAP_ID];
+    if (!existingVolumes.some((v) => v.id === VOL_5_ADVANCED_REMAP_ID)) {
+      await createMasterVolume({
+        id: VOL_5_ADVANCED_REMAP_ID,
+        volumeNumber: 5,
+        title: vol5Spec.title,
+        description: vol5Spec.description,
+        automotiveDomain: vol5Spec.automotiveDomain,
+        status: 'published',
+      });
+    }
+    const vol10Spec = CANONICAL_VOLUMES_MAP[VOL_10_REMAP_ID];
     if (!existingVolumes.some((v) => v.id === VOL_10_REMAP_ID)) {
       await createMasterVolume({
         id: VOL_10_REMAP_ID,
         volumeNumber: 10,
-        title: 'جلد ۱۰: دایره‌المعارف جامع کالیبراسیون، ریمپ ایسیو و WinOLS 2.24',
-        automotiveDomain: 'remap_tuning',
+        title: vol10Spec.title,
+        description: vol10Spec.description,
+        automotiveDomain: vol10Spec.automotiveDomain,
         status: 'published',
       });
     }
@@ -842,10 +926,15 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
     let newUnitsBook2 = 0;
 
     for (const ch of allParsedChapters) {
-      const isBook2 = ch.volumeId === VOL_4_ECU_FUNDAMENTALS_ID;
+      const isBook2 = ch.chapterId.startsWith('ch-prog-');
       const batchId = isBook2 ? BATCH_BOOK2_ID : BATCH_BOOK1_ID;
       const sourceFile = isBook2 ? BOOK2_FILENAME : BOOK1_FILENAME;
       const sourceHash = sha256Hex(`${sourceFile}:${ch.chapterId}`);
+      const domainTag = isBook2
+        ? 'ecu_cybersecurity'
+        : ch.volumeId === VOL_5_ADVANCED_REMAP_ID
+          ? 'remap_foundations'
+          : 'remap_tuning';
 
       if (!existingChapterIds.has(ch.chapterId)) {
         await createMasterChapter({
@@ -864,6 +953,22 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
       for (const unit of ch.units) {
         if (existingUnitIds.has(unit.unitId)) continue;
 
+        const normalizedCrossRefs = unit.crossReferences
+          ? rewriteCrossReferencesToCanonical(
+              unit.crossReferences.map((r) => ({
+                ...r,
+                labelFa: r.targetLabelFa,
+                descriptionFa: r.reasonFa,
+              })),
+              ch.chapterId
+            ).map((r) => ({
+              targetVolumeId: r.targetVolumeId,
+              ...(r.targetChapterId ? { targetChapterId: r.targetChapterId } : {}),
+              targetLabelFa: r.labelFa || r.targetLabelFa,
+              reasonFa: r.descriptionFa || r.reasonFa,
+            }))
+          : undefined;
+
         const createdUnit = await createMasterKnowledgeUnit({
           id: unit.unitId,
           volumeId: ch.volumeId,
@@ -874,7 +979,7 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
           normalizedHash: unit.sha256,
           cleanText: unit.cleanText,
           wordCount: unit.wordCount,
-          domainTag: isBook2 ? 'ecu_cybersecurity' : 'remap_tuning',
+          domainTag,
           verificationStatus: 'verified',
           lifecycleStatus: 'active',
           corroborationCount: 2,
@@ -895,7 +1000,7 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
             safetyDisclaimerFa: WINOLS_SAFETY_DISCLAIMER_FA,
             visualPayloads: unit.visualPayloads,
             figureAssets: unit.figureAssets,
-            crossReferences: unit.crossReferences,
+            crossReferences: normalizedCrossRefs,
             isGlossaryChapter: unit.isGlossaryChapter ?? false,
             glossaryCount: unit.glossaryCount ?? 0,
             zeroTruncationVerified: true,
@@ -951,7 +1056,7 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
         mergedUnitsCount: 0,
         conflictsCount: 0,
         stagingUnitsCount: 0,
-        createdVolumesJson: [VOL_10_REMAP_ID],
+        createdVolumesJson: [VOL_5_ADVANCED_REMAP_ID, VOL_10_REMAP_ID],
         createdChaptersJson: createdChapterTitlesBook1,
         modelsUsedJson: ['zero-token-deterministic-remap-ingestor'],
         durationMs,

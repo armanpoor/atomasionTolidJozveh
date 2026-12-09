@@ -27,6 +27,10 @@ import {
   runNotebook5ChatsZeroLossParser,
 } from '../harness/notebook5ChatsZeroLossParser.ts';
 import {
+  collectRecordedSourceOriginIds,
+  rewriteCrossReferencesToCanonical,
+} from './canonicalMatrixRedirect.ts';
+import {
   CH_NB5_BOSCH_27PT_ID,
   CH_NB5_IMMO_MULTIPLEX_ID,
   CH_NB5_SIEMENS_CGD_KESENS_ID,
@@ -38,6 +42,19 @@ import {
   VOL_05_ADVANCED_REMAP_WINOLS_ID,
   type Notebook5ChatsDiffScorecard,
 } from './notebook5ChatsShared.ts';
+
+function inferNb5DomainForVolume(volumeId: string): string {
+  switch (volumeId) {
+    case VOL_02_ELECTRICAL_MULTIPLEX_ID:
+      return 'electrical_networks';
+    case VOL_04_ECU_FUNDAMENTALS_ID:
+      return 'ecu_cybersecurity';
+    case VOL_05_ADVANCED_REMAP_WINOLS_ID:
+      return 'remap_foundations';
+    default:
+      return 'remap_tuning';
+  }
+}
 
 let inFlightNb5Ingest: Promise<{
   chaptersCreated: number;
@@ -116,7 +133,7 @@ export async function ensureNotebook5ChatsEncyclopediaIngested(): Promise<{
       listA.push({
         targetChapterId: pair.bChapterId,
         targetVolumeId: pair.bVolumeId,
-        targetDomain: 'ecu_cybersecurity',
+        targetDomain: inferNb5DomainForVolume(pair.bVolumeId),
         targetTitleFa: pair.bTitleFa,
         descriptionFa: pair.descriptionFa,
       });
@@ -127,7 +144,7 @@ export async function ensureNotebook5ChatsEncyclopediaIngested(): Promise<{
       listB.push({
         targetChapterId: pair.aChapterId,
         targetVolumeId: pair.aVolumeId,
-        targetDomain: 'ecu_cybersecurity',
+        targetDomain: inferNb5DomainForVolume(pair.aVolumeId),
         targetTitleFa: pair.aTitleFa,
         descriptionFa: pair.descriptionFa,
       });
@@ -153,12 +170,17 @@ export async function ensureNotebook5ChatsEncyclopediaIngested(): Promise<{
       {
         def: chapters.winols8ZonesTorqueVol5,
         unitId: 'unit-nb5-winols-8zones-torque',
-        domainTag: 'remap_tuning',
+        domainTag: 'remap_foundations',
       },
     ];
 
+    const recordedOriginIds = collectRecordedSourceOriginIds(existingUnits);
+
     for (const item of chapterDefinitions) {
       const { def, unitId, domainTag } = item;
+      if (recordedOriginIds.has(def.chapterId) && !existingChaptersMap.has(def.chapterId)) {
+        continue;
+      }
       const chWordCount = def.markdownBody.trim().split(/\s+/).filter(Boolean).length;
 
       if (!existingChaptersMap.has(def.chapterId)) {
@@ -174,7 +196,10 @@ export async function ensureNotebook5ChatsEncyclopediaIngested(): Promise<{
         chaptersCreated += 1;
       }
 
-      const refs = forwardRefsByChapterId.get(def.chapterId) || [];
+      const refs = rewriteCrossReferencesToCanonical(
+        forwardRefsByChapterId.get(def.chapterId) || [],
+        def.chapterId
+      );
       const batchId = `batch-nb5-${Date.now()}`;
 
       if (!existingUnitsMap.has(unitId)) {
@@ -275,7 +300,10 @@ export async function ensureNotebook5ChatsEncyclopediaIngested(): Promise<{
           await updateMasterKnowledgeUnit(primaryUnit.id, {
             technicalMetadataJson: {
               ...meta,
-              crossReferences: combinedRefs,
+              crossReferences: rewriteCrossReferencesToCanonical(
+                combinedRefs as Array<{ targetChapterId: string; targetVolumeId: string }>,
+                targetChapterId
+              ),
             },
           });
         }

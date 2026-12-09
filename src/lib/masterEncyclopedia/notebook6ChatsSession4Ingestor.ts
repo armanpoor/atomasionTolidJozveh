@@ -28,6 +28,10 @@ import {
   runNotebook6ChatsSession4Parser,
 } from '../harness/notebook6ChatsSession4Parser.ts';
 import {
+  collectRecordedSourceOriginIds,
+  rewriteCrossReferencesToCanonical,
+} from './canonicalMatrixRedirect.ts';
+import {
   CH_S4_EVOLUTION_4PHASES_ID,
   CH_S4_GEN1_CNG_MASTER_SLAVE_ID,
   CH_S4_SAGEM_VALEO_FAMILY_ID,
@@ -42,6 +46,19 @@ import {
   VOL_05_ADVANCED_REMAP_WINOLS_ID,
   type Session4DiffScorecard,
 } from './notebook6ChatsSession4Shared.ts';
+
+function inferS4DomainForVolume(volumeId: string): string {
+  switch (volumeId) {
+    case VOL_02_ELECTRICAL_MULTIPLEX_ID:
+      return 'electrical_networks';
+    case VOL_04_ECU_FUNDAMENTALS_ID:
+      return 'ecu_cybersecurity';
+    case VOL_05_ADVANCED_REMAP_WINOLS_ID:
+      return 'remap_foundations';
+    default:
+      return 'remap_tuning';
+  }
+}
 
 let inFlightSession4Ingest: Promise<{
   chaptersCreated: number;
@@ -120,7 +137,7 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
         listA.push({
           targetChapterId: pair.bChapterId,
           targetVolumeId: pair.bVolumeId,
-          targetDomain: 'ecu_cybersecurity',
+          targetDomain: inferS4DomainForVolume(pair.bVolumeId),
           targetTitleFa: pair.bTitleFa,
           descriptionFa: pair.descriptionFa,
         });
@@ -133,7 +150,7 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
         listB.push({
           targetChapterId: pair.aChapterId,
           targetVolumeId: pair.aVolumeId,
-          targetDomain: 'ecu_cybersecurity',
+          targetDomain: inferS4DomainForVolume(pair.aVolumeId),
           targetTitleFa: pair.aTitleFa,
           descriptionFa: pair.descriptionFa,
         });
@@ -165,9 +182,13 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
     ];
 
     const batchId = 'batch-session4-6chats-zero-loss-v1';
+    const recordedOriginIds = collectRecordedSourceOriginIds(existingUnits);
 
     for (const item of chapterDefinitions) {
       const { def, unitId } = item;
+      if (recordedOriginIds.has(def.chapterId) && !existingChaptersMap.has(def.chapterId)) {
+        continue;
+      }
       const chWordCount = def.markdownBody.trim().split(/\s+/).filter(Boolean).length;
 
       if (!existingChaptersMap.has(def.chapterId)) {
@@ -184,12 +205,15 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
       }
 
       // Combine forward and any internal-to-Session-4 backward refs for this chapter
-      const combinedOwnRefs = [...(forwardRefsByChapterId.get(def.chapterId) || [])];
+      const rawCombinedRefs = [...(forwardRefsByChapterId.get(def.chapterId) || [])];
       for (const br of backwardRefsByChapterId.get(def.chapterId) || []) {
-        if (!combinedOwnRefs.some((r) => r.targetChapterId === br.targetChapterId)) {
-          combinedOwnRefs.push(br);
+        if (!rawCombinedRefs.some((r) => r.targetChapterId === br.targetChapterId)) {
+          rawCombinedRefs.push(br);
         }
       }
+      const combinedOwnRefs = rewriteCrossReferencesToCanonical(rawCombinedRefs, def.chapterId);
+      const effectiveDomainTag =
+        def.chapterId === CH_S4_WORKSHOP_WINOLS_REMAP_ID ? 'remap_foundations' : def.domainTag;
 
       if (!existingUnitsMap.has(unitId)) {
         await createMasterKnowledgeUnit({
@@ -197,7 +221,7 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
           chapterId: def.chapterId,
           volumeId: def.volumeId,
           blockType: 'paragraph',
-          domainTag: def.domainTag,
+          domainTag: effectiveDomainTag,
           canonicalEntityId: def.anchors[0] || `s4:${def.chapterId}`,
           evidenceTier: 'tier1_oem_firmware',
           cleanText: def.markdownBody,
@@ -217,7 +241,7 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
             sourceFilePath: SESSION4_SOURCE_REL_PATH,
             anchorIds: def.anchors,
             canonicalAnchors: def.anchors,
-            crossReferences: combinedOwnRefs,
+            ...(def.figureAssets ? { figureAssets: def.figureAssets } : {}),
             sessionNumber: 4,
             sourceSha256: scorecard.inputSha256,
             outputSha256: scorecard.outputSha256,
@@ -248,6 +272,8 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
         await updateMasterKnowledgeUnit(unitId, {
           lifecycleStatus: 'active',
           verificationStatus: 'verified',
+          cleanText: def.markdownBody,
+          wordCount: chWordCount,
           technicalMetadataJson: {
             ...currentMeta,
             contributorEmail: SESSION4_OWNER_EMAIL,
@@ -258,6 +284,7 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
             anchorIds: def.anchors,
             canonicalAnchors: def.anchors,
             crossReferences: combinedOwnRefs,
+            ...(def.figureAssets ? { figureAssets: def.figureAssets } : {}),
             sessionNumber: 4,
             sourceSha256: scorecard.inputSha256,
             outputSha256: scorecard.outputSha256,
@@ -297,7 +324,10 @@ export async function ensureNotebook6ChatsSession4EncyclopediaIngested(): Promis
           await updateMasterKnowledgeUnit(primaryUnit.id, {
             technicalMetadataJson: {
               ...meta,
-              crossReferences: combinedRefs,
+              crossReferences: rewriteCrossReferencesToCanonical(
+                combinedRefs as Array<{ targetChapterId: string; targetVolumeId: string }>,
+                targetChapterId
+              ),
             },
           });
         }

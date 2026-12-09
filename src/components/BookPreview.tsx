@@ -163,7 +163,7 @@ function BlockRenderer({
               seg.type === 'winols_table' && seg.table ? (
                 <WinolsGraphicalTableCard key={`${block.id}_wt_${sIdx}`} table={seg.table} />
               ) : (
-                <p key={`${block.id}_tx_${sIdx}`} className="text-[14.5px] leading-[2] text-[#1A1816] dark:text-[#E8ECF2]">
+                <p key={`${block.id}_tx_${sIdx}`} className="max-w-[74ch] text-[15px] leading-[2] text-[#1A1816] dark:text-[#E8ECF2]">
                   <RichText
                     text={seg.text || ''}
                     footnoteMap={footnoteMap}
@@ -176,7 +176,7 @@ function BlockRenderer({
         );
       }
       return wrapWithProvenance(
-        <p className="my-3.5 text-[14.5px] leading-[2] text-[#1A1816] dark:text-[#E8ECF2]">
+        <p className="my-3.5 max-w-[74ch] text-[15px] leading-[2] text-[#1A1816] dark:text-[#E8ECF2]">
           <RichText text={block.text} footnoteMap={footnoteMap} onSelectFootnote={onSelectFootnote} />
         </p>
       );
@@ -242,7 +242,7 @@ function BlockRenderer({
               )}
             </div>
           )}
-          <div className="overflow-x-auto rounded-lg border border-[#D4CEC2] shadow-[0_1px_2px_rgba(26,24,22,0.03)]">
+          <div className="mobile-responsive-table-container touch-pan-x overflow-x-auto rounded-lg border border-[#D4CEC2] dark:border-[#334155] shadow-[0_1px_2px_rgba(26,24,22,0.03)]">
             <table className="w-full border-collapse text-right text-[13px]">
               <thead>
                 <tr className="bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
@@ -316,17 +316,17 @@ function BlockRenderer({
     case 'list':
       return wrapWithProvenance(
         block.ordered ? (
-          <ol className="my-3.5 space-y-2 pr-5 text-[14px] leading-[1.9] text-[#1A1816] dark:text-[#E8ECF2]">
+          <ol className="my-3.5 max-w-[74ch] space-y-2 pr-5 text-[14.5px] leading-[1.95] text-[#1A1816] dark:text-[#E8ECF2]">
             {block.items.map((item, idx) => (
-              <li key={idx} className="list-decimal marker:font-bold marker:text-[#1E3A5F]">
+              <li key={idx} className="list-decimal marker:font-bold marker:text-[#1E3A5F] dark:marker:text-[#7EB3F5]">
                 <RichText text={item} footnoteMap={footnoteMap} onSelectFootnote={onSelectFootnote} />
               </li>
             ))}
           </ol>
         ) : (
-          <ul className="my-3.5 space-y-2 pr-5 text-[14px] leading-[1.9] text-[#1A1816] dark:text-[#E8ECF2]">
+          <ul className="my-3.5 max-w-[74ch] space-y-2 pr-5 text-[14.5px] leading-[1.95] text-[#1A1816] dark:text-[#E8ECF2]">
             {block.items.map((item, idx) => (
-              <li key={idx} className="list-disc marker:text-[#1E3A5F]">
+              <li key={idx} className="list-disc marker:text-[#1E3A5F] dark:marker:text-[#7EB3F5]">
                 <RichText text={item} footnoteMap={footnoteMap} onSelectFootnote={onSelectFootnote} />
               </li>
             ))}
@@ -336,27 +336,34 @@ function BlockRenderer({
 
     case 'figure': {
       const figTheme = SPECIAL_FRAME_THEMES.figure;
+      const isLocalLockedAsset =
+        block.imageStrategy === 'LOCAL_ASSET' && Boolean(block.imageUrl);
       const isResolvedWeb =
         block.imageStrategy === 'WEB_SEARCH' &&
         block.resolutionStatus === 'resolved_web' &&
         Boolean(block.imageUrl);
+      const isResolvedImage =
+        isLocalLockedAsset ||
+        isResolvedWeb ||
+        (Boolean(block.imageUrl) && !block.aiPlaceholderSpec);
       const isPendingWeb =
         block.imageStrategy === 'WEB_SEARCH' &&
         block.resolutionStatus === 'pending';
       const isFallbackPlaceholder = block.resolutionStatus === 'fallback_placeholder';
       const isAiPlaceholder =
-        block.imageStrategy === 'AI_PLACEHOLDER' ||
-        block.resolutionStatus === 'ai_placeholder' ||
-        isFallbackPlaceholder ||
-        Boolean(block.aiPlaceholderSpec && !block.imageUrl);
+        !isResolvedImage &&
+        (block.imageStrategy === 'AI_PLACEHOLDER' ||
+          block.resolutionStatus === 'ai_placeholder' ||
+          isFallbackPlaceholder ||
+          Boolean(block.aiPlaceholderSpec && !block.imageUrl));
 
-      if (isResolvedWeb && block.imageUrl) {
+      if (isResolvedImage && block.imageUrl) {
         return wrapWithProvenance(
           <figure
-            data-testid="smart-figure-web-resolved"
+            data-testid={isLocalLockedAsset ? 'locked-figure-local-asset' : 'smart-figure-web-resolved'}
             className="my-6 overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922] shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#EEF3F8] dark:bg-[#172436] px-4 py-2.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-[#263142] bg-[#EEF3F8] dark:bg-[#172436] px-4 py-2.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
                   <ImageIcon className="h-3.5 w-3.5" />
@@ -364,7 +371,9 @@ function BlockRenderer({
                 <span>{block.caption}</span>
               </div>
               <span className="rounded bg-white dark:bg-[#161D27] px-2 py-0.5 text-[10px] font-bold text-[#14532D] dark:text-[#6EE7B7] border border-[#BBF7D0] dark:border-[#1E4D36]">
-                تصویر فنی دانلودشده از وب (WEB_SEARCH)
+                {isLocalLockedAsset
+                  ? `تصویر استخراج‌شده و قفل‌شده منبع (${block.anchorId || 'FIG'})`
+                  : 'تصویر فنی دانلودشده از وب (WEB_SEARCH)'}
               </span>
             </div>
 
@@ -376,7 +385,7 @@ function BlockRenderer({
               />
             </div>
 
-            <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4DFD4] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2 text-[11px] text-[#44403C] dark:text-[#B8C4D6]">
+            <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4DFD4] dark:border-[#263142] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2 text-[11px] text-[#44403C] dark:text-[#B8C4D6]">
               <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
                 {block.searchQuery ? `کوئری فنی: ${block.searchQuery}` : block.description}
               </span>
@@ -400,16 +409,16 @@ function BlockRenderer({
         return wrapWithProvenance(
           <aside
             data-testid="smart-figure-web-pending"
-            className="my-5 overflow-hidden rounded-xl border border-dashed border-[#3B82F6] bg-[#EFF6FF] dark:bg-[#172436] shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
+            className="my-5 overflow-hidden rounded-xl border border-dashed border-[#3B82F6] dark:border-[#3B82F6]/60 bg-[#EFF6FF] dark:bg-[#172436] shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#BFDBFE] bg-[#DBEAFE] dark:bg-[#172436] px-4 py-2.5 text-xs font-extrabold text-[#1E3A8A]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#BFDBFE] dark:border-[#2B4365] bg-[#DBEAFE] dark:bg-[#1A2D46] px-4 py-2.5 text-xs font-extrabold text-[#1E3A8A] dark:text-[#93C5FD]">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1D4ED8] text-white">
                   <Search className="h-3.5 w-3.5" />
                 </span>
                 <span>{block.caption}</span>
               </div>
-              <span className="rounded bg-white dark:bg-[#161D27] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] border border-[#93C5FD]">
+              <span className="rounded bg-white dark:bg-[#161D27] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] dark:text-[#93C5FD] border border-[#93C5FD] dark:border-[#3B6296]">
                 لنگر در صف جستجوی موازی وب (Pending)
               </span>
             </div>
@@ -433,9 +442,9 @@ function BlockRenderer({
         return wrapWithProvenance(
           <aside
             data-testid={isFallbackPlaceholder ? 'smart-figure-fallback-placeholder' : 'smart-figure-ai-placeholder'}
-            className="my-5 overflow-hidden rounded-xl border border-dashed border-[#B45309] bg-[#FFFBEB] dark:bg-[#2A2010] shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
+            className="my-5 overflow-hidden rounded-xl border border-dashed border-[#B45309] dark:border-[#D97706]/70 bg-[#FFFBEB] dark:bg-[#2A2010] shadow-[0_1px_2px_rgba(26,24,22,0.03)]"
           >
-            <div className="border-b border-[#FDE68A] bg-[#FEF9E7] dark:bg-[#2A2010] px-4 py-1.5 text-[11px] font-extrabold text-[#92400E] dark:text-[#FCD34D] flex flex-wrap items-center justify-between gap-2">
+            <div className="border-b border-[#FDE68A] dark:border-[#5C4114] bg-[#FEF9E7] dark:bg-[#2A2010] px-4 py-1.5 text-[11px] font-extrabold text-[#92400E] dark:text-[#FCD34D] flex flex-wrap items-center justify-between gap-2">
               <span>محل درج تصویر اختصاصی (نیازمند تولید با AI)</span>
               <span className="rounded bg-white dark:bg-[#161D27] px-2 py-0.5 text-[10px] font-bold text-[#92400E] dark:text-[#FCD34D] border border-[#FCD34D] dark:border-[#6B4F1A]">
                 {isFallbackPlaceholder
@@ -444,7 +453,7 @@ function BlockRenderer({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] bg-[#FEF3C7] dark:bg-[#2A2010] px-4 py-2 text-xs font-extrabold text-[#92400E] dark:text-[#FCD34D]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] dark:border-[#5C4114] bg-[#FEF3C7] dark:bg-[#332612] px-4 py-2 text-xs font-extrabold text-[#92400E] dark:text-[#FCD34D]">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#B45309] text-white">
                   <ImageIcon className="h-3.5 w-3.5" />
@@ -488,7 +497,7 @@ function BlockRenderer({
 
     case 'image':
       return wrapWithProvenance(
-        <figure className="my-6 overflow-hidden rounded-xl border border-[#D4CEC2] bg-[#FCFBF8] dark:bg-[#131922]">
+        <figure className="my-6 overflow-hidden rounded-xl border border-[#D4CEC2] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922]">
           <div className="p-3">
             <img
               src={block.dataUrl}
@@ -496,7 +505,7 @@ function BlockRenderer({
               className="mx-auto max-h-[380px] w-auto object-contain rounded-lg"
             />
           </div>
-          <figcaption className="border-t border-[#E4DFD4] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2.5 text-center text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+          <figcaption className="border-t border-[#E4DFD4] dark:border-[#263142] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2.5 text-center text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
             {block.caption}
           </figcaption>
         </figure>
@@ -513,7 +522,7 @@ function BlockRenderer({
               </span>
               <span>تکمیل‌شده از وب (جستجوی گوگل): {block.title}</span>
             </div>
-            <span className="text-[10.5px] font-semibold text-[#5B4F8A]">ایزوله از متن اصلی کاربر</span>
+            <span className="text-[10.5px] font-semibold text-[#5B4F8A] dark:text-[#C4B5FD]">ایزوله از متن اصلی کاربر</span>
           </div>
           <div className="px-4 py-4 sm:px-5 space-y-3">
             <p className="text-[13.5px] leading-[2] text-[#292524] dark:text-[#DCE3EE]">{block.summary}</p>
@@ -550,23 +559,23 @@ function BlockRenderer({
           </div>
           <div className="p-4 sm:p-5 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
-              <div className="rounded-lg border border-[#ECD0C8] bg-white dark:bg-[#161D27] p-3.5">
+              <div className="rounded-lg border border-[#ECD0C8] dark:border-[#5C2626] bg-white dark:bg-[#161D27] p-3.5">
                 <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] mb-1">روایت ۱ · {block.fileAName}</div>
                 <p className="text-[#292524] dark:text-[#DCE3EE] leading-6">{block.excerptA}</p>
               </div>
-              <div className="rounded-lg border border-[#ECD0C8] bg-white dark:bg-[#161D27] p-3.5">
+              <div className="rounded-lg border border-[#ECD0C8] dark:border-[#5C2626] bg-white dark:bg-[#161D27] p-3.5">
                 <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] mb-1">روایت ۲ · {block.fileBName}</div>
                 <p className="text-[#292524] dark:text-[#DCE3EE] leading-6">{block.excerptB}</p>
               </div>
             </div>
             {block.webSummary && (
-              <div className="rounded-lg border border-[#D4C8EE] bg-[#F5F1FC] dark:bg-[#1C2532] p-3.5 text-xs leading-relaxed text-[#292524] dark:text-[#DCE3EE]">
-                <div className="font-bold text-[#4C1A94] mb-1">نتیجه بررسی با جستجوی گوگل:</div>
+              <div className="rounded-lg border border-[#D4C8EE] dark:border-[#3F3166] bg-[#F5F1FC] dark:bg-[#1F1830] p-3.5 text-xs leading-relaxed text-[#292524] dark:text-[#DCE3EE]">
+                <div className="font-bold text-[#4C1A94] dark:text-[#C4B5FD] mb-1">نتیجه بررسی با جستجوی گوگل:</div>
                 <p>{block.webSummary}</p>
               </div>
             )}
             {block.resolutionNote && (
-              <div className="rounded-lg border border-[#BFE0CD] bg-[#EEF8F2] dark:bg-[#1C2532] px-3.5 py-2 text-xs font-semibold text-[#124E32]">
+              <div className="rounded-lg border border-[#BFE0CD] dark:border-[#1E4D36] bg-[#EEF8F2] dark:bg-[#112A1E] px-3.5 py-2 text-xs font-semibold text-[#124E32] dark:text-[#6EE7B7]">
                 تصمیم ویراستار: {block.resolutionNote}
               </div>
             )}
@@ -577,12 +586,12 @@ function BlockRenderer({
 
     case 'diagram':
       return (
-        <figure className="my-6 overflow-hidden rounded-xl border border-[#D4CEC2] bg-[#FCFBF8] dark:bg-[#131922]">
+        <figure className="my-6 overflow-hidden rounded-xl border border-[#D4CEC2] dark:border-[#334155] bg-[#FCFBF8] dark:bg-[#131922]">
           <div
             className="p-3 [&>svg]:h-auto [&>svg]:w-full"
             dangerouslySetInnerHTML={{ __html: sanitizeSvgMarkup(block.svgMarkup) }}
           />
-          <figcaption className="border-t border-[#E4DFD4] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2.5 text-center text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+          <figcaption className="border-t border-[#E4DFD4] dark:border-[#263142] bg-[#F4F1EA] dark:bg-[#1A2230] px-4 py-2.5 text-center text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
             {block.caption}
           </figcaption>
         </figure>
@@ -645,7 +654,7 @@ export function BookPreview({
   }, [selected, currentChapter, book.chapters.length]);
 
   return (
-    <div ref={scrollContainerRef} className="relative flex-1 lg:overflow-y-auto">
+    <div ref={scrollContainerRef} className="relative flex-1 min-w-0 lg:overflow-y-auto">
       {/* Sticky Return-to-TOC & Chapter Navigation Bar whenever inside any chapter or appendix */}
       {selected.kind !== 'cover' && (
         <nav
@@ -656,7 +665,7 @@ export function BookPreview({
             <button
               type="button"
               onClick={() => onSelect({ kind: 'cover' })}
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-md border border-[#1E3A5F]/25 bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-md border border-[#1E3A5F]/25 dark:border-[#4F8FEA]/40 bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               <span>بازگشت به فهرست سرفصل‌ها</span>
@@ -708,8 +717,8 @@ export function BookPreview({
       )}
 
       <div className="px-4 py-6 sm:px-8 lg:py-8">
-      {/* Paper Sheet Container */}
-      <article className="mx-auto max-w-[840px] rounded-xl border border-[#DFD9CC] bg-white dark:bg-[#161D27] px-6 py-8 shadow-[0_2px_10px_rgba(26,24,22,0.05)] sm:px-12 sm:py-12">
+      {/* Paper Sheet Container — Editorial Reading Canvas */}
+      <article className="mx-auto max-w-[800px] rounded-xl border border-[#DFD9CC] dark:border-[#263142] bg-white dark:bg-[#161D27] px-5 py-7 shadow-[0_2px_10px_rgba(26,24,22,0.05)] sm:px-10 sm:py-10">
         {/* COVER & AUTOMATIC TOC VIEW */}
         {selected.kind === 'cover' && (
           <div>
@@ -734,7 +743,7 @@ export function BookPreview({
               </div>
 
               {/* Archival Accession & Anti-Hallucination Stamp Grid */}
-              <dl className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#DDD7C9] bg-[#DDD7C9] dark:bg-[#1C2532] sm:grid-cols-2">
+              <dl className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-[#DDD7C9] dark:border-[#263142] bg-[#DDD7C9] dark:bg-[#263142] sm:grid-cols-2">
                 <div className="bg-[#FBF9F5] dark:bg-[#131922] p-4">
                   <dt className="text-[11px] font-semibold text-[#78716C] dark:text-[#8E9BB0]">تایپوگرافی و صفحه‌آرایی ورد</dt>
                   <dd className="mt-1 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
@@ -784,7 +793,7 @@ export function BookPreview({
                           Heading 1
                         </span>
                       </div>
-                      <ul className="divide-y divide-[#F0ECE3] pr-3">
+                      <ul className="divide-y divide-[#F0ECE3] dark:divide-[#263142] pr-3">
                         {volChapters.map((ch) => (
                           <li key={ch.id} className="py-2.5">
                             <button
@@ -795,7 +804,7 @@ export function BookPreview({
                               <span className="shrink-0 font-mono text-[11px] font-bold text-[#B45309] dark:text-[#FCD34D] tabular-nums">
                                 {toPersianDigits(String(ch.chapterNumber).padStart(2, '0'))}
                               </span>
-                              <span className="text-[13.5px] font-bold text-[#1A1816] dark:text-[#E8ECF2] group-hover:text-[#1E3A5F]">
+                              <span className="text-[13.5px] font-bold text-[#1A1816] dark:text-[#E8ECF2] group-hover:text-[#1E3A5F] dark:group-hover:text-[#7EB3F5]">
                                 {ch.title}
                               </span>
                               <span className="flex-1 border-b border-dotted border-[#CFC8B9] dark:border-[#334155] mx-1" aria-hidden="true" />
@@ -840,7 +849,7 @@ export function BookPreview({
           return (
           <div>
             {/* Architectural Chapter Opener Header */}
-            <header className="mb-6 overflow-hidden rounded-xl border border-[#DCE4EE] bg-gradient-to-l from-[#F3F7FB] to-[#FAFBFD]">
+            <header className="mb-6 overflow-hidden rounded-xl border border-[#DCE4EE] dark:border-[#2A3F5C] bg-gradient-to-l from-[#F3F7FB] to-[#FAFBFD] dark:from-[#162131] dark:to-[#131922]">
               <div className="border-r-[5px] border-[#1E3A5F] dark:border-[#4F8FEA] px-5 py-4 sm:px-6 sm:py-5">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex items-center gap-2">
@@ -874,7 +883,7 @@ export function BookPreview({
                 <div className={`border-b ${SPECIAL_FRAME_THEMES.chapter_meta.headerBorderClass} ${SPECIAL_FRAME_THEMES.chapter_meta.headerBgClass} px-4 py-2.5 text-xs font-extrabold ${SPECIAL_FRAME_THEMES.chapter_meta.accentTextClass}`}>
                   شناسنامه فصل
                 </div>
-                <dl className="divide-y divide-[#EAE5DA] text-xs">
+                <dl className="divide-y divide-[#EAE5DA] dark:divide-[#263142] text-xs">
                   {currentChapter.meta.map((m, idx) => (
                     <div key={idx} className="grid grid-cols-1 gap-1 px-4 py-2.5 sm:grid-cols-4">
                       <dt className="font-bold text-[#57534E] dark:text-[#A8B3C5]">{m.label}</dt>
@@ -889,7 +898,7 @@ export function BookPreview({
 
             {/* Intro Blocks */}
             {currentChapter.introBlocks.length > 0 && (
-              <div className="my-5 rounded-xl border border-[#ECE7DD] bg-[#FFFEFC] dark:bg-[#161D27] px-4 py-4 sm:px-6 sm:py-5">
+              <div className="my-5 rounded-xl border border-[#ECE7DD] dark:border-[#263142] bg-[#FFFEFC] dark:bg-[#161D27] px-4 py-4 sm:px-6 sm:py-5">
                 {currentChapter.introBlocks.map((b) => (
                   <BlockRenderer
                     key={b.id}
@@ -908,7 +917,7 @@ export function BookPreview({
                 key={sec.id}
                 className="mt-7 overflow-hidden rounded-xl border border-[#E6E0D4] dark:border-[#263142] bg-[#FFFEFC] dark:bg-[#161D27]"
               >
-                <div className="flex items-baseline justify-between gap-3 border-b border-[#EAE4D8] bg-[#F7F4EE] dark:bg-[#1C2532] px-4 py-3 sm:px-6">
+                <div className="flex items-baseline justify-between gap-3 border-b border-[#EAE4D8] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] px-4 py-3 sm:px-6">
                   <h2 className="text-[16.5px] font-extrabold leading-snug text-[#1E3A5F] dark:text-[#7EB3F5]">
                     {sec.numberLabel ? (
                       <span className="ml-1.5 tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">{sec.numberLabel}.</span>
@@ -940,7 +949,7 @@ export function BookPreview({
                 <ul className="space-y-3 px-4 py-4 sm:px-5 text-[13px] leading-relaxed text-[#292524] dark:text-[#DCE3EE]">
                   {chapterSuggestions.map((s, idx) => (
                     <li key={s.id}>
-                      <span className="font-bold text-[#154A6B]">
+                      <span className="font-bold text-[#154A6B] dark:text-[#7EB3F5]">
                         {toPersianDigits(idx + 1)}. [{s.kindLabel}] {s.title}:{' '}
                       </span>
                       <span>{s.rationale}</span>
@@ -1110,7 +1119,7 @@ export function BookPreview({
               </div>
             </div>
 
-            <div className="mt-5 divide-y divide-[#EAE5DA]">
+            <div className="mt-5 divide-y divide-[#EAE5DA] dark:divide-[#263142]">
               {book.glossary
                 .filter(
                   (g) =>
@@ -1146,7 +1155,7 @@ export function BookPreview({
             <p className="mt-3 text-xs leading-relaxed text-[#57534E] dark:text-[#A8B3C5]">
               پانویس‌های تکراری در فصل‌های مختلف ادغام و تمام ارجاعات درون متن به‌صورت خودکار به شماره یکتای جدید بازنگاشت شده‌اند.
             </p>
-            <div className="mt-5 divide-y divide-[#EAE5DA] text-[13px] leading-relaxed">
+            <div className="mt-5 divide-y divide-[#EAE5DA] dark:divide-[#263142] text-[13px] leading-relaxed">
               {book.footnotes.map((fn) => (
                 <div key={fn.canonicalId} className="flex gap-3 py-2.5">
                   <span className="w-10 shrink-0 font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5]">
@@ -1171,7 +1180,7 @@ export function BookPreview({
 
       {/* Footnote Preview Bar when clicking a superscript citation */}
       {activeFootnote && (
-        <div className="fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-[740px] border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#FBF9F5] dark:bg-[#131922] p-4 shadow-lg">
+        <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-[740px] rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#FBF9F5] dark:bg-[#131922] p-4 shadow-lg">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
@@ -1200,7 +1209,7 @@ export function BookPreview({
       )}
       {/* Block Source File Provenance Bar */}
       {activeProvenance && !activeFootnote && (
-        <div className="fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-[740px] border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#FBF9F5] dark:bg-[#131922] p-3.5 shadow-lg">
+        <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-[740px] rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#FBF9F5] dark:bg-[#131922] p-3.5 shadow-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <FileText className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />

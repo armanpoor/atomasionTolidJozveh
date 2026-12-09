@@ -36,6 +36,7 @@ import {
   createMasterIngestLog,
   createMasterKnowledgeUnit,
   createMasterUnitRevision,
+  deleteMasterKnowledgeUnit,
   enqueueMasterIngestJob,
   listMasterChapters,
   listMasterKnowledgeUnits,
@@ -43,6 +44,7 @@ import {
   updateMasterKnowledgeUnit,
 } from '../../db/masterEncyclopediaRepository.ts';
 import { ensureStarterReferenceVolumes } from '../../db/collaborationRepository.ts';
+import { collectRecordedSourceOriginIds } from './canonicalMatrixRedirect.ts';
 import { WINOLS_SAFETY_DISCLAIMER_FA } from './calibrationCalculator.ts';
 import type { VisualRenderPayload } from './remapAndProgrammersVisuals.ts';
 
@@ -553,6 +555,28 @@ export function parseFourCombustionSources(
   };
 }
 
+/**
+ * Deterministically loads `ch-net-03-kline-vs-p2p` markdown directly from disk
+ * so `canonicalReconciler` can execute a zero-loss rebuild of Vol 2 Ch 2 even on
+ * databases where the legacy `ch-net-03-kline-vs-p2p` row was already merged & deleted.
+ */
+export function getCanonicalKLineVsP2pSourceForReconcile(): {
+  markdown: string;
+  sourceHash: string;
+} | null {
+  try {
+    const parsed = parseFourCombustionSources();
+    if (!parsed.kLineVsP2pMarkdown) return null;
+    return {
+      markdown: parsed.kLineVsP2pMarkdown,
+      sourceHash: parsed.rawHashes.kLineVsP2p,
+    };
+  } catch {
+    return null;
+  }
+}
+
+
 // ============================================================================
 // 4. FOUR INTERACTIVE VISUAL WIDGETS (100% DECLARATIVE JSON / MERMAID / SVG)
 // ============================================================================
@@ -902,6 +926,131 @@ export interface CombustionKnockEgtIngestionScorecard {
   zeroLossVerified: boolean;
 }
 
+interface ChapterFigureAssetSpec {
+  id: string;
+  src: string;
+  altFa: string;
+  captionFa: string;
+  figureCode: string;
+  aspectRatio: '16:9' | '4:3';
+  connectionFa: string;
+  inspectionGuideFa: string;
+}
+
+const VOL1_CH4_FIGURE_ASSETS: ChapterFigureAssetSpec[] = [
+  {
+    id: 'vol1-fig-09-wot-afr-flame',
+    src: '/assets/encyclopedia/vol1/vol1_fig09_wot_afr_flame.jpg',
+    altFa:
+      'منحنی سرعت انتشار شعله (SL)، توان خنک‌کاری تبخیری سوخت و دمای گاز اگزوز (EGT) بر حسب ضریب لاندا (λ) و نسبت هوا به سوخت (AFR)',
+    captionFa:
+      'شکل ۴-۱: منحنی سه‌گانه سرعت شعله (S_L)، اثر خنک‌کاری تبخیری سوخت و جهش دمای اگزوز (EGT) بر حسب لاندا (λ) و AFR',
+    figureCode: 'شکل ۴-۱',
+    aspectRatio: '16:9',
+    connectionFa:
+      'این نمودار نشان می‌دهد چرا موتور در بار کامل (WOT) با نسبت ۱۴.۷ به ۱ ذوب می‌شود، چرا قله سرعت شعله در λ = 0.86 تا 0.90 قرار دارد و چرا غنای بیش‌ازحد (زیر ۱۱.۰) موتور را خفه می‌کند.',
+    inspectionGuideFa:
+      'قله منحنی آبی سرعت شعله را در بازه λ = 0.86–0.90 (AFR 12.6–13.2) ببینید؛ خط قرمز EGT را در λ = 1.00 (عبور از ۹۵۰°C) بررسی کنید و منطقه غنای ایمن توربو (λ = 0.76–0.82) در سمت چپ را مقایسه کنید.',
+  },
+];
+
+function buildEnhancedVol1Ch4WotAfrMarkdown(baseMarkdown: string): string {
+  const prependedIntro = [
+    '### پیش‌سازمان‌دهنده و نقشه یادگیری فصل ۴ {#vol1-ch4-advance-organizer}',
+    '',
+    'در فصل‌های ۲ و ۳ با مدار پاشش سوخت (`AFR` و ضریب `λ`) و مرزهای حرارتی پیشرانه (`ECT`، `IAT` و پیشگیری از کوبش) آشنا شدید. اکنون در این فصل وارد قلب **فیزیک و شیمی احتراق در بار کامل (`WOT`)** می‌شویم تا بفهمیم درون محفظه احتراق طی چند میلی‌ثانیه دقیقاً چه رخ می‌دهد: چرا نسبت «احتراق کامل شیمیایی» (`14.7:1`) در تخته‌گاز باعث ذوب شدن پیستون می‌شود، سرعت جبهه شعله در چه نسبتی به اوج می‌رسد و چگونه قوانین سخت‌گیرانه کارخانه‌ها در استانداردهای `Euro 2/4/5/6` با قانون مهندسی تیونینگ آشتی می‌یابند.',
+    '',
+    '### نقشه راه پیوند این فصل با جلدهای ۵، ۹ و ۱۰',
+    '',
+    '- **ادامه در جلد ۱ (فصل ۵):** نمودار فشار سیلندر بر حسب زاویه میل‌لنگ (`P-θ`)، اهرم مکانیکی `14°–17° ATDC` و تفکیک ناک واقعی از پیش‌اشتعالی.',
+    '- **ارتباط مستقیم با جلد ۵ (فصل‌های ۳ و ۴):** فرمول فرکانس تشدید ناک دریپر، مهار `LSPI` و مدل‌سازی برخط `EGT` و جداول حفاظت قطعات `KFLBTS` / `KFzwbts`.',
+    '- **پیاده‌سازی عملی در جلد ۹ و جلد ۱۰:** اندازه‌گیری توان واقعی روی داینو با وایدبند (`Wideband O2`) و کالیبراسیون جداول `LAMFA` و `WOT Enrichment` در ایسیوهای `Bosch ME7.4.4`، `ME17` و `Siemens SIM2K/CGE`.',
+    '',
+    '### مبانی دانش صفر برای ورود به شیمی و سینتیک احتراق (الگوی چهارمرحله‌ای)',
+    '',
+    '1. **بار کامل یا تخته‌گاز (`WOT - Wide Open Throttle`):**',
+    '   - **تشبیه روزمره:** دویدن با تمام توان در سربالایی وقتی ریه کاملاً باز است و حداکثر اکسیژن را می‌کشد.',
+    '   - **تعریف مهندسی:** وضعیتی است که دریچه گاز به طور کامل (یا نزدیک به ۱۰۰ درصد) باز است، خلأ منیفولد نزدیک به فشار جو است (`950` تا `1013 mbar` در تنفس طبیعی) و چگالی هوا و بار حرارتی درون سیلندر به حداکثر می‌رسد.',
+    '   - **نقش در موتور:** در این رژیم (`WOT`)، استراتژی ECU از «پاس کردن آلایندگی با کاتالیزور» به «تولید حداکثر گشتاور ایمن و حفاظت از ذوب نشدن قطعات» تغییر می‌کند.',
+    '2. **سرعت انتشار جبهه شعله (`Flame Speed: S_L` و `S_T`):**',
+    '   - **تشبیه روزمره:** سرعت حرکت موج آتش روی مزرعه خشک از نقطه روشن کردن کبریت تا رسیدن به انتهای مزرعه؛ اگر باد بوزد و علف‌ها متراکم‌تر و مرطوب‌تر نباشند، موج سریع‌تر می‌دود.',
+    '   - **تعریف مهندسی:** سرعت پیشروی جبهه احتراق زیرصوت (`Deflagration`) از الکترود شمع به دیواره‌های سیلندر. `S_L` سرعت شیمیایی پایه (آرام، حدود `0.4` تا `0.8 m/s`) و `S_T` سرعت واقعی تقویت‌شده با تلاطم گردابه‌های هوا درون سیلندر (`20` تا `60 m/s`) است.',
+    '   - **نقش در موتور:** هرچه سرعت شعله بیشتر باشد، سوخت سریع‌تر و در حوالی بهترین زاویه میل‌لنگ می‌سوزد و فشار کمتری به‌صورت گرمای هدررفته به اگزوز می‌ریزد.',
+    '3. **گرمای نهان تبخیر (`Latent Heat of Vaporization` — $\\Delta H_{\\text{vap}}$):**',
+    '   - **تشبیه روزمره:** خنک شدن پوست دست هنگام تبخیر الکل؛ مایع برای تبدیل به بخار، گرمای سطح فلز و هوا را می‌دزدد.',
+    '   - **تعریف مهندسی:** مقدار انرژی گرمایی لازم برای تبدیل یک کیلوگرم بنزین مایع اتمیزه‌شده به بخار سوخت در دمای ثابت (حدود `330` تا `350 kJ/kg`).',
+    '   - **نقش در موتور:** سوخت مازاد در حالت غنی، به‌عنوان خنک‌کننده داخلی عمل کرده و دمای گازهای انتهایی (`End-Gas`) را پایین می‌آورد تا آستانه ناک عقب برود.',
+    '4. **نسبت هم‌ارزی (`Equivalence Ratio` — $\\phi$):**',
+    '   - **تشبیه روزمره:** معکوس شاخص نسبت هوا؛ اگر شاخص لاندا میزان «وفور هوا» را بگوید، $\\phi = 1 / \\lambda$ میزان «وفور سوخت» نسبت به تعادل شیمیایی را بیان می‌کند.',
+    '   - **تعریف مهندسی:** نسبت سوخت واقعی به سوخت استوکیومتریک در یک جرم مشخص هوا ($\\phi > 1$ یعنی مخلوط غنی و $\\phi < 1$ یعنی مخلوط فقیر).',
+    '   - **نقش در موتور:** در محاسبات ترمودینامیکی و ادبیات شیمی احتراق برای رسم منحنی‌های سرعت شعله از $\\phi$ یا $\\lambda$ استفاده می‌شود.',
+    '5. **زمان‌بندی بهینه جرقه (`MBT - Minimum Spark Advance for Best Torque`):**',
+    '   - **تشبیه روزمره:** زمان دقیق هل دادن تاب کودک؛ نه وقتی تاب هنوز به سمت شما می‌آید (آوانس بیش‌ازحد) و نه وقتی تاب از شما دور شده است (ریتارد).',
+    '   - **تعریف مهندسی:** کمترین آوانس جرقه پیش از نقطه مرگ بالا (`BTDC`) که پیک فشار احتراق (`P_{max}`) را دقیقاً در بازه `14°` تا `17°` پس از نقطه مرگ بالا (`ATDC`) قرار دهد.',
+    '   - **نقش در موتور:** اگر تغییر `AFR` سرعت شعله را عوض کند، نقطه `MBT` نیز چند درجه جابه‌جا می‌شود.',
+    '6. **قفل آلایندگی کارخانه (`Euro 2 / Euro 4 / Euro 5 / Euro 6`):**',
+    '   - **تشبیه روزمره:** محدودکننده سرعت کامیون برای رعایت قانون جاده، نه برای بیشترین سرعت پیست.',
+    '   - **تعریف مهندسی:** استراتژی کالیبراسیون کارخانه برای نگه داشتن کاتالیزور سه‌گانه در پنجره $\\lambda = 1.00$ (یا به تأخیر انداختن غنی‌سازی بار کامل از `Euro 4` به بعد) به منظور قبولی در آزمون‌های رسمی آلایندگی.',
+    '   - **نقش در موتور:** درک این تفاوت مانع می‌شود تصور کنید عدد `14.7:1` در تخته‌گاز خودروهای یورو ۵ ایمن و ایده‌آل است.',
+    '',
+    '---',
+    '',
+  ].join('\n');
+
+  const inlineFigureBlock = [
+    '',
+    '![شکل ۴-۱: منحنی سرعت انتشار شعله (S_L)، اثر خنک‌کاری تبخیری سوخت و جهش دمای اگزوز (EGT) بر حسب ضریب لاندا (λ) و AFR](/assets/encyclopedia/vol1/vol1_fig09_wot_afr_flame.jpg)',
+    '',
+    '#### راهنمای خواندن شکل ۴-۱ و مقایسه سه رژیم مرزی لاندا',
+    '',
+    '- **نوار آبی میانی ($\\lambda = 0.86$ تا `0.90` · `AFR 12.6–13.2`):** قله منحنی سرعت شعله (`S_L`) در این محدوده رخ می‌دهد؛ سریع‌ترین سوختن با بیشترین گشتاور در موتور تنفس طبیعی (`LBT`).',
+    '- **خط قرمز خطر ($\\lambda = 1.00$ · `AFR 14.7` در `WOT`):** گرچه این نقطه روی کاغذ استوکیومتریک است، ولی زیر بار کامل دمای اگزوز (`EGT`) از `950°C` عبور می‌کند، سرعت شعله افت می‌کند و اکسیژن آزاد باقی‌مانده باعث سوختگی سوپاپ دود و پیستون می‌شود.',
+    '- **منطقه چپ ($\\lambda = 0.76$ تا `0.82` در توربو و `< 0.75` در خفگی):** در موتورهای توربوشارژ برای مهار ناک و حفاظت پره‌های توربین از گرمای نهان تبخیر در $\\lambda \\approx 0.78$ بهره می‌بریم؛ اما غنی‌تر شدن افراطی زیر `0.75` (`AFR < 11.0`) سرعت شعله را می‌شکند و فیلم روغن جداره سیلندر را می‌شوید (`Bore Washing`).',
+    '',
+  ].join('\n');
+
+  const workedComparisonAndQuiz = [
+    '',
+    '---',
+    '',
+    '### مثال عددی حل‌شده تکمیلی: مقایسه کارکرد $\\lambda = 1.00$، $\\lambda = 0.86$ و $\\lambda = 0.78$ در بار کامل ($\\dot{m}_{\\text{air}} = 110\\text{ g/s}$)',
+    '',
+    'برای آنکه اثر هم‌زمان **سرعت شعله**، **توان خنک‌کاری تبخیری** و **خطر شست‌وشوی جداره (`Bore Washing`)** را با دقت عددی مقایسه کنیم، سه سناریو را روی همان موتور تنفس طبیعی یا معادل پرخوران در جریان هوای ثابت `110 g/s` و گرمای نهان تبخیر $\\Delta H_{\\text{vap}} = 340\\text{ J/g}$ محاسبه می‌کنیم:',
+    '',
+    '| پارامتر محاسبه‌شده | حالت ۱: فقر مخرب کارخانه یورو ۵/۶ ($\\lambda = 1.00$) | حالت ۲: بهینه تنفس طبیعی ($\\lambda = 0.86$) | حالت ۳: ناحیه توربو / مرز غنای شدید ($\\lambda = 0.78$) |',
+    '| --- | --- | --- | --- |',
+    '| نسبت هوا به سوخت ($\\text{AFR} = 14.7 \\times \\lambda$) | `14.70 : 1` | `12.64 : 1` | `11.47 : 1` |',
+    '| دبی جرمی سوخت ($\\dot{m}_{\\text{fuel}} = 110 / \\text{AFR}$) | `7.48 g/s` | `8.70 g/s` (`+16.3%` سوخت بیشتر) | `9.59 g/s` (`+28.2%` سوخت بیشتر) |',
+    '| توان خنک‌کاری تبخیری ($P_{\\text{cool}} = \\dot{m}_{\\text{fuel}} \\times 340$) | `2,543 W` (`2.54 kW`) | `2,958 W` (`2.96 kW` · `+415 W` خنک‌کاری اضافه) | `3,261 W` (`3.26 kW` · `+718 W` خنک‌کاری اضافه) |',
+    '| اثر بر سرعت شعله و ریسک عملیاتی | شعله کند، وجود `O_2` آزاد داغ و عبور `EGT` از حد ایمن | **اوج سرعت شعله (`S_L`)** و حداکثر گشتاور (`LBT`) با تبخیر کامل | مناسب توربو تحت بوست؛ در تنفس طبیعی موجب افت توان و ریسک رقیق‌شدن روغن |',
+    '',
+    '### خودآزمایی تعاملی و چندسطحی فصل ۴ (سطوح درک تا تحلیل کالیبراسیون)',
+    '',
+    '**پرسش ۱ (درک مفهومی — چرا ۱۴.۷:۱ در تخته‌گاز مخرب است):** اگر نسبت `14.7:1` ($\\lambda = 1.0$) از نظر شیمیایی به معنای «احتراق کامل بدون سوخت اضافه» است، چرا قفل کردن `LAMFA` روی `1.00` در خودروهای یورو ۵ هنگام تخته‌گاز (`WOT`) باعث افت گشتاور و آسیب حرارتی به سوپاپ دود و پیستون می‌شود؟',
+    '',
+    '> **پاسخ تشریحی:** سه دلیل فیزیکی باعث خطرناک شدن $\\lambda = 1.0$ در بار کامل می‌شود: نخست، در دورهای بالا (حدود `10 ms` زمان سیکل) سوخت و هوا فرصت اختلاط همگن کامل ندارند و اگر مازاد سوخت نباشد (`12` تا `15` درصد سوخت بیشتر)، بخشی از اکسیژن دست‌نخورده در فشار و دمای بالای احتراق مانند شعله برش فلز عمل کرده و تاج پیستون و سوپاپ دود را اکسید می‌کند؛ دوم، گرمای نهان تبخیر بنزین اضافی از دست می‌رود و دمای `End-Gas` بالا می‌ماند؛ سوم، ظرفیت گرمایی ویژه محصولات غنی (`CO` و `H_2`) حذف شده و دمای پیک شعله به حدود `2300–2500 K` می‌رسد و هم‌زمان سرعت انتشار شعله نیز از قله خود ($\\lambda = 0.86–0.90$) پایین‌تر می‌آید.',
+    '',
+    '**پرسش ۲ (تحلیل کالیبراسیون — جابه‌جایی MBT و رفتار داینو):** روی یک موتور `EF7` یا `TU5` بنزینی در بار کامل با بنزین عادی پمپ‌بنزین (محدود به ناک)، با غنی کردن `AFR` از `13.8` به `12.6` چه تغییری در حد ناک (`BLD`) و زاویه جرقه قابل اعمال به سمت `MBT` ایجاد می‌شود؟ این رفتار چه تفاوتی با حالت آزمایش با بنزین اکتان ۱۰۵ (بدون حضور ناک) دارد؟',
+    '',
+    '> **پاسخ تشریحی:** با بنزین مسابقه (بدون محدودیت ناک)، چون در `AFR = 12.6` سرعت انتشار شعله سریع‌تر از `13.8` است، احتراق زودتر کامل می‌شود و برای ثابت ماندن پیک فشار در `15° ATDC` حتی نیاز به `1` تا `1.5` درجه آوانس **کمتر** است (`MBT` خالص جلوتر نیازی ندارد). اما در موتور واقعی محدود به ناک با بنزین معمولی، غنی‌سازی به `12.6` دمای مخلوط انتهای تراکم را از طریق گرمای نهان تبخیر کاهش می‌دهد، آستانه ناک حدود ۳ درجه عقب رانده می‌شود و تیونر می‌تواند جرقه را از مرز محدودیت ناک به `MBT` واقعی نزدیک‌تر کند و افزایش چشمگیر گشتاور روی داینو ثبت نماید.',
+    '',
+    '**پرسش ۳ (تست عددی و مهندسی ECU — داوری لامبدا در بوش و شست‌وشوی جداره):** فرض کنید در یک موتور اتمسفریک `110 g/s`، جدول `LAMFA` روی $\\lambda = 0.88$ تنظیم شده ولی جدول حفاظت حرارتی `KFLBTS` به دلیل دمای بالای مدل اگزوز $\\lambda = 0.76$ درخواست کرده است. سیستم داوری بوش کدام مقدار را اعمال می‌کند؟ و اگر فردی به‌اشتباه سوخت را در یک موتور تنفس طبیعی به $\\lambda = 0.72$ (`AFR = 10.6`) برساند چه دو پیامد منفی رخ می‌دهد؟',
+    '',
+    '> **پاسخ تشریحی:** مدار داوری بوش (`Min-Selection`) همیشه کوچک‌ترین عدد لاندا (یعنی غنی‌ترین حالت) را برای حفاظت از قطعات انتخاب می‌کند؛ بنابراین $\\lambda = 0.76$ اعمال می‌شود (در این حالت دبی سوخت حدود `9.85 g/s` خواهد بود). اما غنی کردن افراطی به $\\lambda = 0.72$ در موتور تنفس طبیعی دو خطای جدی ایجاد می‌کند: اولاً به علت کمبود اکسیژن و سردشدن هسته شعله، سرعت انتشار شعله به‌شدت سقوط کرده و گشتاور روی داینو افت می‌کند؛ ثانیاً قطرات تبخیرنشده بنزین مایع فیلم روغن جداره سیلندر را می‌شویند (`Bore Washing`) که به سایش سریع رینگ‌ها و رقیق شدن روغن کارتل منجر می‌شود.',
+    '',
+  ].join('\n');
+
+  const splitAnchor = '### ۴. رابطه متقابل تغییر AFR با جابه‌جایی نقطه جرقه بهینه (MBT) روی داینو';
+  let withFigure = baseMarkdown;
+  if (withFigure.includes(splitAnchor)) {
+    withFigure = withFigure.replace(splitAnchor, `${inlineFigureBlock}\n${splitAnchor}`);
+  } else {
+    withFigure = `${withFigure}\n\n${inlineFigureBlock}`;
+  }
+
+  return `${prependedIntro}${withFigure}${workedComparisonAndQuiz}`;
+}
+
 interface ChapterPlan {
   volumeId: string;
   chapterId: string;
@@ -915,6 +1064,7 @@ interface ChapterPlan {
   sourceHash: string;
   markdown: string;
   visualPayloads: VisualRenderPayload[];
+  figureAssets?: ChapterFigureAssetSpec[];
   crossReferences: ChapterCrossReference[];
 }
 
@@ -1030,8 +1180,9 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
         canonicalEntityId: 'COMB:WOT_AFR_LAMBDA_FLAME_MBT',
         sourceFileName: 'ECU_Lesson1_WOT_AFR_and_Factory_vs_Tuning.md',
         sourceHash: sha256Hex(parsed.rawHashes.ecuThreeLessons + ':' + parsed.rawHashes.afrContradiction),
-        markdown: parsed.lesson1AndAfrAppendixMarkdown,
+        markdown: buildEnhancedVol1Ch4WotAfrMarkdown(parsed.lesson1AndAfrAppendixMarkdown),
         visualPayloads: [visuals.lambdaFlameCoolingChart],
+        figureAssets: VOL1_CH4_FIGURE_ASSETS,
         crossReferences: [
           {
             targetVolumeId: VOL_05_ADVANCED_REMAP_ID,
@@ -1243,8 +1394,14 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
     // Ensure all 5 chapters exist in their exact existing target volumes (zero duplicate volumes!)
     const existingChaptersAll = await listMasterChapters();
     const existingChapterIds = new Set(existingChaptersAll.map((c) => c.id));
+    const existingUnitsAll = await listMasterKnowledgeUnits({ lifecycleStatus: 'active' });
+    const existingUnitIds = new Set(existingUnitsAll.map((u) => u.id));
+    const recordedOriginIds = collectRecordedSourceOriginIds(existingUnitsAll);
 
     for (const plan of chapterPlans) {
+      if (recordedOriginIds.has(plan.chapterId) && !existingChapterIds.has(plan.chapterId)) {
+        continue;
+      }
       if (!existingChapterIds.has(plan.chapterId)) {
         await createMasterChapter({
           id: plan.chapterId,
@@ -1259,15 +1416,14 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
       }
     }
 
-    // Check existing active unit IDs to keep ingestion 100% idempotent
-    const existingUnitsAll = await listMasterKnowledgeUnits({ lifecycleStatus: 'active' });
-    const existingUnitIds = new Set(existingUnitsAll.map((u) => u.id));
-
     let unitsCreated = 0;
     let totalWordsIngested = 0;
     let visualWidgetsAttached = 0;
 
     for (const plan of chapterPlans) {
+      if (recordedOriginIds.has(plan.chapterId) && !existingChapterIds.has(plan.chapterId)) {
+        continue;
+      }
       const chunks = splitSourceMarkdownStructureAware(plan.markdown, 1550);
       totalWordsIngested += countTechnicalWords(plan.markdown);
       visualWidgetsAttached += plan.visualPayloads.length;
@@ -1276,11 +1432,51 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
         const chunkText = chunks[idx];
         const chunkNo = idx + 1;
         const unitId = `unit-${plan.chapterId}-p${String(chunkNo).padStart(2, '0')}`;
-
-        if (existingUnitIds.has(unitId)) continue;
-
         const unitHash = sha256Hex(chunkText);
         const wordCount = countTechnicalWords(chunkText);
+        const metadataPayload = {
+          title:
+            chunks.length > 1
+              ? `${plan.title} — بخش ${chunkNo} از ${chunks.length}`
+              : plan.title,
+          contributorDisplayName: COMBUSTION_OWNER_DISPLAY_NAME,
+          contributorEmail: COMBUSTION_OWNER_EMAIL,
+          submittedByRole: 'owner',
+          sourceFileName: plan.sourceFileName,
+          sha256: unitHash,
+          chunkIndex: chunkNo,
+          totalChunksInChapter: chunks.length,
+          continuedFrom: chunkNo > 1 ? `بخش ${chunkNo - 1}` : null,
+          continuesTo: chunkNo < chunks.length ? `بخش ${chunkNo + 1}` : null,
+          safetyDisclaimerFa: WINOLS_SAFETY_DISCLAIMER_FA,
+          visualPayloads: idx === 0 ? plan.visualPayloads : [],
+          figureAssets: idx === 0 ? (plan.figureAssets ?? []) : [],
+          crossReferences: idx === 0 ? plan.crossReferences : [],
+          zeroTruncationVerified: true,
+        };
+
+        if (existingUnitIds.has(unitId)) {
+          const prevUnit = existingUnitsAll.find((u) => u.id === unitId);
+          if (
+            plan.chapterId === CH_COMB_01_WOT_AFR_ID &&
+            prevUnit &&
+            (prevUnit.cleanText !== chunkText ||
+              JSON.stringify(((prevUnit.technicalMetadataJson || {}) as Record<string, unknown>).figureAssets || []) !==
+                JSON.stringify(metadataPayload.figureAssets))
+          ) {
+            const prevMeta = (prevUnit.technicalMetadataJson || {}) as Record<string, unknown>;
+            await updateMasterKnowledgeUnit(unitId, {
+              cleanText: chunkText,
+              normalizedHash: unitHash,
+              wordCount,
+              technicalMetadataJson: {
+                ...prevMeta,
+                ...metadataPayload,
+              },
+            });
+          }
+          continue;
+        }
 
         const created = await createMasterKnowledgeUnit({
           id: unitId,
@@ -1299,26 +1495,7 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
           corroborationCount: 2,
           distinctSourceHashesJson: [plan.sourceHash],
           evidenceTier: 'a2l_xdf_verified',
-          technicalMetadataJson: {
-            title:
-              chunks.length > 1
-                ? `${plan.title} — بخش ${chunkNo} از ${chunks.length}`
-                : plan.title,
-            contributorDisplayName: COMBUSTION_OWNER_DISPLAY_NAME,
-            contributorEmail: COMBUSTION_OWNER_EMAIL,
-            submittedByRole: 'owner',
-            sourceFileName: plan.sourceFileName,
-            sha256: unitHash,
-            chunkIndex: chunkNo,
-            totalChunksInChapter: chunks.length,
-            continuedFrom: chunkNo > 1 ? `بخش ${chunkNo - 1}` : null,
-            continuesTo: chunkNo < chunks.length ? `بخش ${chunkNo + 1}` : null,
-            safetyDisclaimerFa: WINOLS_SAFETY_DISCLAIMER_FA,
-            visualPayloads: idx === 0 ? plan.visualPayloads : [],
-            figureAssets: [],
-            crossReferences: idx === 0 ? plan.crossReferences : [],
-            zeroTruncationVerified: true,
-          },
+          technicalMetadataJson: metadataPayload,
         });
 
         await createMasterUnitRevision({
@@ -1339,6 +1516,18 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
 
         existingUnitIds.add(unitId);
         unitsCreated += 1;
+      }
+
+      if (plan.chapterId === CH_COMB_01_WOT_AFR_ID) {
+        const expectedUnitIds = new Set(
+          chunks.map((_, idx) => `unit-${plan.chapterId}-p${String(idx + 1).padStart(2, '0')}`)
+        );
+        const chapterUnitsInDb = await listMasterKnowledgeUnits({ chapterId: CH_COMB_01_WOT_AFR_ID });
+        for (const dbU of chapterUnitsInDb) {
+          if (!expectedUnitIds.has(dbU.id) || dbU.lifecycleStatus !== 'active') {
+            await deleteMasterKnowledgeUnit(dbU.id);
+          }
+        }
       }
     }
 
@@ -1543,6 +1732,7 @@ export async function ensureAllOfficialEncyclopediaIngested(): Promise<void> {
       { ensureNotebook6ChatsSession4EncyclopediaIngested },
       { ensureNotebook20LessonsPart1Ingested },
       { ensureNotebook20LessonsPart2Ingested },
+      { ensureBakhshSiemensSeriesIngested },
     ] = await Promise.all([
       import('./starterVolumesRichIngestor.ts'),
       import('./dynoEncyclopediaIngestor.ts'),
@@ -1552,17 +1742,22 @@ export async function ensureAllOfficialEncyclopediaIngested(): Promise<void> {
       import('./notebook6ChatsSession4Ingestor.ts'),
       import('./notebook20LessonsPart1Ingestor.ts'),
       import('./notebook20LessonsPart2Ingestor.ts'),
+      import('./bakhshSiemensSeriesIngestor.ts'),
     ]);
 
     await ensureStarterRichContentIngested();
     await ensureOfficialDynoEncyclopediaIngested();
     await ensureRemapAndProgrammersEncyclopediaIngested();
+    await ensureBakhshSiemensSeriesIngested();
     await ensureCombustionKnockEgtNetworkIngested();
     await ensureIranEcuHistory14LessonsIngested();
     await ensureNotebook5ChatsEncyclopediaIngested();
     await ensureNotebook6ChatsSession4EncyclopediaIngested();
     await ensureNotebook20LessonsPart1Ingested();
     await ensureNotebook20LessonsPart2Ingested();
+
+    const { reconcileAllVolumesToCanonicalMatrix } = await import('./canonicalReconciler.ts');
+    await reconcileAllVolumesToCanonicalMatrix();
   })();
 
   try {

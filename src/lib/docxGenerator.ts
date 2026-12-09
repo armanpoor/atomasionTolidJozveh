@@ -682,12 +682,13 @@ function renderContentBlock(block: ContentBlock, config: DocxExportConfig): Arra
       );
 
     case 'figure': {
-      // 1. Real Binary ImageRun Embedding for resolved_web PNG/JPEG figures
+      // 1. Real Binary ImageRun Embedding for LOCAL_ASSET (locked extracted images) & resolved_web PNG/JPEG figures
       if (
-        block.imageStrategy === 'WEB_SEARCH' &&
-        block.resolutionStatus === 'resolved_web' &&
         block.imageUrl &&
-        /^data:image\/(png|jpeg|jpg);base64,/i.test(block.imageUrl)
+        /^data:image\/(png|jpeg|jpg);base64,/i.test(block.imageUrl) &&
+        (block.imageStrategy === 'LOCAL_ASSET' ||
+          (block.imageStrategy === 'WEB_SEARCH' && block.resolutionStatus === 'resolved_web') ||
+          !block.aiPlaceholderSpec)
       ) {
         const mimeMatch = block.imageUrl.match(/^data:(image\/(?:png|jpeg|jpg));base64,(.*)$/i);
         if (mimeMatch) {
@@ -723,6 +724,7 @@ function renderContentBlock(block: ContentBlock, config: DocxExportConfig): Arra
               }
             }
 
+            const hasSubNote = Boolean(block.sourceTitle || block.sourceUri || (block.imageStrategy === 'LOCAL_ASSET' && block.description));
             const elements: Array<Paragraph | Table> = [
               new Paragraph({
                 bidirectional: true,
@@ -743,10 +745,10 @@ function renderContentBlock(block: ContentBlock, config: DocxExportConfig): Arra
               new Paragraph({
                 bidirectional: true,
                 alignment: AlignmentType.CENTER,
-                keepNext: Boolean(block.sourceTitle || block.sourceUri),
-                spacing: { before: 30, after: block.sourceTitle || block.sourceUri ? 40 : 120 },
+                keepNext: hasSubNote,
+                spacing: { before: 30, after: hasSubNote ? 40 : 120 },
                 children: buildInlineRuns(
-                  block.caption || 'تصویر فنی مرجع (WEB_SEARCH)',
+                  block.caption || 'تصویر فنی مرجع',
                   config.fontFamily,
                   Math.max(18, bodySize - 2),
                   COLORS.primary,
@@ -763,6 +765,21 @@ function renderContentBlock(block: ContentBlock, config: DocxExportConfig): Arra
                   spacing: { before: 0, after: 120 },
                   children: buildInlineRuns(
                     `منبع مرجع وب: ${block.sourceTitle || ''}${block.sourceUri ? ` (${block.sourceUri})` : ''}`.trim(),
+                    config.fontFamily,
+                    Math.max(16, bodySize - 4),
+                    COLORS.muted,
+                    false
+                  ),
+                })
+              );
+            } else if (block.imageStrategy === 'LOCAL_ASSET' && block.description) {
+              elements.push(
+                new Paragraph({
+                  bidirectional: true,
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 0, after: 120 },
+                  children: buildInlineRuns(
+                    block.description,
                     config.fontFamily,
                     Math.max(16, bodySize - 4),
                     COLORS.muted,

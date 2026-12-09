@@ -197,28 +197,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {onIngestWorkspaceQueue && (
-              <button
-                type="button"
-                disabled={ingestingWorkspaceQueue || processing}
-                onClick={() => void onIngestWorkspaceQueue()}
-                data-testid="stage1-ingest-workspace-queue-btn"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#14532D] dark:bg-[#1D6B40] px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer shadow-xs"
-              >
-                {ingestingWorkspaceQueue ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ShieldCheck className="h-4 w-4" />
-                )}
-                <span>
-                  {ingestingWorkspaceQueue
-                    ? 'در حال استخراج و خوشه‌بندی ۷ فایل پروژه + ۱۰ نقشه J34...'
-                    : 'واکشی و خوشه‌بندی ۷ فایل آپلودشده + ۱۰ تصویر J34 (۰٪ سهمیه شخصی)'}
-                </span>
-              </button>
-            )}
-
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             {queuedFilesCount > 0 ? (
               <button
                 type="button"
@@ -238,13 +217,53 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
                 </span>
               </button>
             ) : (
+              onIngestWorkspaceQueue && (
+                <button
+                  type="button"
+                  disabled={ingestingWorkspaceQueue || processing}
+                  onClick={() => void onIngestWorkspaceQueue()}
+                  data-testid="stage1-ingest-workspace-queue-btn"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#14532D] dark:bg-[#1D6B40] px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#0F3F22] disabled:opacity-60 cursor-pointer shadow-xs"
+                >
+                  {ingestingWorkspaceQueue ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="h-4 w-4" />
+                  )}
+                  <span>
+                    {ingestingWorkspaceQueue
+                      ? 'در حال استخراج و خوشه‌بندی ۷ فایل پروژه + ۱۰ نقشه J34...'
+                      : 'واکشی و خوشه‌بندی ۷ فایل آپلودشده + ۱۰ تصویر J34 (۰٪ سهمیه شخصی)'}
+                  </span>
+                </button>
+              )
+            )}
+
+            {queuedFilesCount > 0 && onIngestWorkspaceQueue && (
+              <button
+                type="button"
+                disabled={ingestingWorkspaceQueue || processing}
+                onClick={() => void onIngestWorkspaceQueue()}
+                data-testid="stage1-ingest-workspace-queue-btn"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#14532D]/40 dark:border-[#244B34] bg-[#F2F7F4] dark:bg-[#112A1E] px-4 py-2 text-xs font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29] disabled:opacity-60 cursor-pointer"
+              >
+                {ingestingWorkspaceQueue ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldCheck className="h-4 w-4" />
+                )}
+                <span>واکشی ۷ فایل پروژه + ۱۰ تصویر J34</span>
+              </button>
+            )}
+
+            {queuedFilesCount === 0 && (
               <button
                 type="button"
                 onClick={onLoadDemoFiles}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#1E3A5F]/40 dark:border-[#4F8FEA]/50 bg-white dark:bg-[#161D27] px-4 py-2 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" />
-                بارگذاری ۲ فایل نمونه برای تست مرحله‌به‌مرحله
+                بارگذاری ۲ فایل نمونه
               </button>
             )}
 
@@ -252,7 +271,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenGoogleDriveImport}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#172436] px-4 py-2 text-xs sm:text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFEAF5] dark:hover:bg-[#1F314A] cursor-pointer"
               >
                 <FolderOpen className="h-4 w-4" />
                 افزودن از Google Drive / Sheets
@@ -262,7 +281,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
             <button
               type="button"
               onClick={onOpenMobileSidebar}
-              className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2.5 text-xs font-bold text-white cursor-pointer"
+              className="lg:hidden inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-4 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#232E3E] cursor-pointer"
             >
               انتخاب فایل از دستگاه
             </button>
@@ -327,7 +346,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
               disabled={ingestingWorkspaceQueue || processing}
               onClick={() => void onIngestWorkspaceQueue()}
               data-testid="stage1-header-ingest-workspace-queue-btn"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#14532D] dark:bg-[#1D6B40] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0F3F22] disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#14532D]/40 dark:border-[#244B34] bg-[#F2F7F4] dark:bg-[#112A1E] px-3.5 py-2 text-xs font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29] disabled:opacity-50 cursor-pointer"
             >
               {ingestingWorkspaceQueue ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -401,8 +420,8 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
       {audioIngestCard}
 
       {/* Ingested Source Files Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
-        <table className="w-full text-right text-xs">
+      <div className="mobile-responsive-table-container touch-pan-x overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
+        <table className="w-full min-w-[540px] text-right text-xs">
           <thead>
             <tr className="bg-[#FAF9F6] dark:bg-[#0D1117] border-b border-[#E2DDD3] dark:border-[#263142] text-[#44403C] dark:text-[#B8C4D6]">
               <th className="px-4 py-2.5 font-bold">#</th>
@@ -440,7 +459,7 @@ export const StageIngestView: React.FC<StageIngestViewProps> = ({
           <div className="text-sm font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
             گام بعدی: مرحله ۲ — ادغام بدون افت و کشف تناقض‌ها
           </div>
-          <p className="text-xs text-[#3B5578] leading-6">
+          <p className="text-xs text-[#3B5578] dark:text-[#A8C4E8] leading-6">
             با کلیک روی دکمه مقابل، فقط الگوریتم حذف تکراری بدون افت و شناسایی تناقض‌های واقعی اجرا می‌شود و گزارش آن برای تصمیم‌گیری شما باز می‌گردد.
           </p>
         </div>
@@ -588,7 +607,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
           <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#14532D] dark:text-[#6EE7B7]">
             {toPersianDigits(coverage)}٪
           </div>
-          <div className="mt-0.5 text-[11px] text-[#3F6B50]">تمام نکات یکتا حفظ شده</div>
+          <div className="mt-0.5 text-[11px] text-[#3F6B50] dark:text-[#86EFAC]">تمام نکات یکتا حفظ شده</div>
         </div>
 
         <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4">
@@ -644,7 +663,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
               بازگشت به مرحله ۲ برای تعیین‌تکلیف
             </button>
           ) : (
-            <div className="mt-0.5 text-[11px] text-[#3F6B50]">بدون تناقض بی‌پاسخ</div>
+            <div className="mt-0.5 text-[11px] text-[#3F6B50] dark:text-[#86EFAC]">بدون تناقض بی‌پاسخ</div>
           )}
         </div>
       </div>
@@ -785,7 +804,7 @@ export const StageExportView: React.FC<StageExportViewProps> = ({
               <h4 className="text-xs sm:text-sm font-extrabold text-[#14532D] dark:text-[#6EE7B7]">
                 ارسال به Google Drive و ساخت گزارش در Google Sheets
               </h4>
-              <p className="text-[11px] text-[#3F6B50] leading-5">
+              <p className="text-[11px] text-[#3F6B50] dark:text-[#86EFAC] leading-5">
                 ذخیره فایل Word (.docx) یا Markdown در درایو شخصی، به‌همراه خروجی جدول ممیزی پوشش، فصل‌ها و نقشه‌های WinOLS در Google Sheets (با تأییدیه قبل از هر تغییر).
               </p>
             </div>

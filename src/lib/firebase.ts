@@ -4,19 +4,26 @@ import {
   collection,
   deleteDoc,
   doc,
+  Firestore,
+  FirestoreSettings,
   getDoc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  setLogLevel,
   updateDoc,
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { GOOGLE_WORKSPACE_SCOPES } from './googleWorkspace.ts';
+
+// Suppress noisy internal idle WebChannel debug warnings while preserving real errors
+setLogLevel('error');
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -36,12 +43,25 @@ const configuredDatabaseId = (
   firebaseConfig as { firestoreDatabaseId?: string }
 ).firestoreDatabaseId?.trim();
 
-// Use standard getFirestore so Firebase SDK uses HTTP/2 WebChannel streaming
-// with built-in experimentalAutoDetectLongPolling fallback instead of forcing
-// legacy XHR long-polling on every client connection.
-export const db = configuredDatabaseId
-  ? getFirestore(app, configuredDatabaseId)
-  : getFirestore(app);
+function createFirestoreDb(): Firestore {
+  // Use auto-detect long polling so modern fast WebChannel streams connect in < 300ms,
+  // while automatically falling back to long-polling only if corporate VPNs/proxies block WebSockets.
+  const settings: FirestoreSettings = {
+    experimentalAutoDetectLongPolling: true,
+    ignoreUndefinedProperties: true,
+  };
+  try {
+    return configuredDatabaseId
+      ? initializeFirestore(app, settings, configuredDatabaseId)
+      : initializeFirestore(app, settings);
+  } catch {
+    return configuredDatabaseId
+      ? getFirestore(app, configuredDatabaseId)
+      : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreDb();
 
 export enum OperationType {
   CREATE = 'create',
@@ -67,6 +87,48 @@ export interface FirestoreErrorInfo {
       email?: string | null;
     }[];
   };
+}
+
+function getFirestoreErrorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code.toLowerCase();
+  }
+  return '';
+}
+
+function getFirestoreErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '');
+}
+
+export function isPermissionDeniedError(error: unknown): boolean {
+  const code = getFirestoreErrorCode(error);
+  const msg = getFirestoreErrorMessage(error).toLowerCase();
+  return (
+    code === 'permission-denied' ||
+    code === 'firestore/permission-denied' ||
+    msg.includes('missing or insufficient permissions') ||
+    msg.includes('permission-denied')
+  );
+}
+
+export function isOfflineOrUnavailableError(error: unknown): boolean {
+  if (isPermissionDeniedError(error)) return false;
+  const code = getFirestoreErrorCode(error);
+  const msg = getFirestoreErrorMessage(error).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'firestore/unavailable' ||
+    msg.includes('the client is offline') ||
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore backend') ||
+    msg.includes('the operation could not be completed') ||
+    msg.includes('network-request-failed')
+  );
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function handleFirestoreError(
@@ -95,14 +157,21 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 async function testConnection() {
-  if (typeof window === 'undefined' || navigator.onLine === false) {
+  if (typeof window === 'undefined' || isBrowserOffline()) {
     return;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
+    if (
+      error instanceof Error &&
+      error.message.includes('the client is offline')
+    ) {
       console.error('Please check your Firebase configuration.');
     }
   }
@@ -160,16 +229,68 @@ function sanitizeStr(val: string, maxLen: number): string {
   return (val || '').trim().slice(0, maxLen);
 }
 
+const syncedProfileUids = new Set<string>();
+const inflightProfileSync = new Map<string, Promise<UserWorkspacePrefs>>();
+const pendingOnlineProfileRetries = new Set<string>();
+
+function scheduleOnlineProfileRetry(params: {
+  uid: string;
+  displayName: string;
+  email: string;
+}) {
+  if (typeof window === 'undefined' || pendingOnlineProfileRetries.has(params.uid)) {
+    return;
+  }
+  pendingOnlineProfileRetries.add(params.uid);
+  const onOnline = () => {
+    window.removeEventListener('online', onOnline);
+    pendingOnlineProfileRetries.delete(params.uid);
+    if (auth.currentUser?.uid === params.uid) {
+      void ensureUserWorkspaceProfile(params).catch(() => {});
+    }
+  };
+  window.addEventListener('online', onOnline, { once: true });
+}
+
 export async function ensureUserWorkspaceProfile(params: {
   uid: string;
   displayName: string;
   email: string;
 }): Promise<UserWorkspacePrefs> {
-  const path = `users/${params.uid}`;
-  const ref = doc(db, 'users', params.uid);
-  try {
-    const snap = await getDoc(ref);
+  const existingPromise = inflightProfileSync.get(params.uid);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const task = (async (): Promise<UserWorkspacePrefs> => {
+    const path = `users/${params.uid}`;
+    const ref = doc(db, 'users', params.uid);
+
+    const readSnap = async () => {
+      try {
+        return await getDoc(ref);
+      } catch (err) {
+        if (isOfflineOrUnavailableError(err)) {
+          await delayMs(1000);
+          return await getDoc(ref);
+        }
+        throw err;
+      }
+    };
+
+    let snap;
+    try {
+      snap = await readSnap();
+    } catch (error) {
+      if (isOfflineOrUnavailableError(error)) {
+        scheduleOnlineProfileRetry(params);
+        return DEFAULT_USER_PREFS;
+      }
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+
     if (snap.exists()) {
+      syncedProfileUids.add(params.uid);
       const data = snap.data();
       return {
         defaultWorkflowMode: data.defaultWorkflowMode || DEFAULT_USER_PREFS.defaultWorkflowMode,
@@ -181,18 +302,42 @@ export async function ensureUserWorkspaceProfile(params: {
       };
     }
 
-    await setDoc(ref, {
+    const profileDoc = {
       ownerId: params.uid,
       displayName: sanitizeStr(params.displayName || 'کاربر استودیو', 120),
       email: sanitizeStr(params.email || '', 200),
       ...DEFAULT_USER_PREFS,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    return DEFAULT_USER_PREFS;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+    };
+
+    try {
+      await setDoc(ref, profileDoc);
+      syncedProfileUids.add(params.uid);
+      return DEFAULT_USER_PREFS;
+    } catch (error) {
+      if (isOfflineOrUnavailableError(error)) {
+        await delayMs(1000);
+        try {
+          await setDoc(ref, profileDoc);
+          syncedProfileUids.add(params.uid);
+          return DEFAULT_USER_PREFS;
+        } catch (retryError) {
+          if (isOfflineOrUnavailableError(retryError)) {
+            scheduleOnlineProfileRetry(params);
+            return DEFAULT_USER_PREFS;
+          }
+          handleFirestoreError(retryError, OperationType.WRITE, path);
+        }
+      }
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  })().finally(() => {
+    inflightProfileSync.delete(params.uid);
+  });
+
+  inflightProfileSync.set(params.uid, task);
+  return task;
 }
 
 export async function saveUserWorkspacePrefs(
@@ -215,6 +360,9 @@ export async function saveUserWorkspacePrefs(
     if (prefs.googleSearchMode) updatePayload.googleSearchMode = prefs.googleSearchMode;
     await updateDoc(ref, updatePayload);
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -227,6 +375,13 @@ export async function upsertProjectLiveState(
   const path = `users/${uid}/projectStates/${projectId}`;
   const ref = doc(db, 'users', uid, 'projectStates', projectId);
   try {
+    if (!syncedProfileUids.has(uid) && auth.currentUser?.uid === uid) {
+      await ensureUserWorkspaceProfile({
+        uid,
+        displayName: auth.currentUser.displayName || auth.currentUser.email || 'کاربر استودیو',
+        email: auth.currentUser.email || '',
+      });
+    }
     const existing = await getDoc(ref);
     const payload = {
       title: sanitizeStr(state.title || 'پروژه جدید', 200) || 'پروژه جدید',
@@ -253,6 +408,9 @@ export async function upsertProjectLiveState(
       await updateDoc(ref, payload);
     }
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      return;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -288,6 +446,9 @@ export function subscribeProjectLiveState(
       });
     },
     (error) => {
+      if (isOfflineOrUnavailableError(error)) {
+        return;
+      }
       handleFirestoreError(error, OperationType.GET, path);
     }
   );
@@ -306,8 +467,24 @@ export async function addProjectChatMessage(
   }
 ): Promise<void> {
   const path = `users/${uid}/projectStates/${projectId}/chatMessages/${msg.id}`;
+  const parentRef = doc(db, 'users', uid, 'projectStates', projectId);
   const ref = doc(db, 'users', uid, 'projectStates', projectId, 'chatMessages', msg.id);
   try {
+    const parentSnap = await getDoc(parentRef);
+    if (!parentSnap.exists()) {
+      await upsertProjectLiveState(uid, projectId, {
+        title: 'پروژه تدوین',
+        workflowMode: 'multi_merge',
+        stage: 1,
+        percent: 0,
+        status: 'draft',
+        stageMessage: '',
+        activeFileName: '',
+        processedCount: 0,
+        totalCount: 0,
+        paused: false,
+      });
+    }
     await setDoc(ref, {
       ownerId: uid,
       projectId,
@@ -321,6 +498,9 @@ export async function addProjectChatMessage(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      throw new Error('ارتباط با سرور همگام‌سازی موقتاً برقرار نیست. لطفاً اتصال اینترنت خود را بررسی کنید.');
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -338,6 +518,9 @@ export async function markChatProposalApplied(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -374,6 +557,9 @@ export function subscribeProjectChatMessages(
       onData(list);
     },
     (error) => {
+      if (isOfflineOrUnavailableError(error)) {
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );
@@ -384,6 +570,9 @@ export async function deleteProjectLiveState(uid: string, projectId: string): Pr
   try {
     await deleteDoc(doc(db, 'users', uid, 'projectStates', projectId));
   } catch (error) {
+    if (isOfflineOrUnavailableError(error)) {
+      return;
+    }
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

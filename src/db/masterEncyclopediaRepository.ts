@@ -461,6 +461,27 @@ export async function mergeMasterChapters(
   return { mergedUnits, targetChapter: await getMasterChapterById(targetChapterId) };
 }
 
+export async function deleteMasterChapter(chapterId: string): Promise<boolean> {
+  if (useInMemoryMode()) {
+    const store = getMemStore();
+    if (!store.chapters.has(chapterId)) return false;
+    for (const [uId, unit] of store.units.entries()) {
+      if (unit.chapterId === chapterId) {
+        store.units.delete(uId);
+      }
+    }
+    store.chapters.delete(chapterId);
+    return true;
+  }
+
+  await db.delete(masterKnowledgeUnits).where(eq(masterKnowledgeUnits.chapterId, chapterId));
+  const deleted = await db
+    .delete(masterChapters)
+    .where(eq(masterChapters.id, chapterId))
+    .returning();
+  return deleted.length > 0;
+}
+
 // ============================================================================
 // CANONICAL ENTITIES
 // ============================================================================

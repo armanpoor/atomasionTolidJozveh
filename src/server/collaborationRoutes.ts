@@ -59,6 +59,10 @@ import {
   matchWorkshopTrapsAndToolBugs,
   resolveAnchor,
 } from '../lib/masterEncyclopedia/automotiveDomainEngine.ts';
+import {
+  CANONICAL_CHAPTER_REDIRECT_MAP,
+  CANONICAL_VOLUMES_MAP,
+} from '../lib/masterEncyclopedia/canonicalMatrixRedirect.ts';
 import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
 import {
   getIranEcu14UnionMergeScorecard,
@@ -139,6 +143,16 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/=\s]+$/;
 const VALID_ACCESS_LEVELS = new Set<AccessLevel>(['open_all', 'email_only', 'owner_only']);
 const VALID_WISHLIST_DOMAINS = new Set<string>([
   'remap_tuning',
+  'remap_foundations',
+  'test_tools_dyno',
+  'ecu_cybersecurity',
+  'electrical_networks',
+  'diagnostics_obd',
+  'engine_mechanics',
+  'transmission_drivetrain',
+  'chassis_brakes',
+  'body_hvac',
+  'hybrid_ev',
   'ecu_hardware',
   'wiring_diagrams',
   'fault_diagnosis',
@@ -1061,8 +1075,29 @@ export function createCollaborationRouter(): Router {
                 0
               );
 
+              const originIdsSet = new Set<string>();
+              for (const u of chUnits) {
+                const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+                if (Array.isArray(meta.sourceOriginIds)) {
+                  for (const oid of meta.sourceOriginIds) {
+                    if (typeof oid === 'string' && oid.trim()) {
+                      originIdsSet.add(oid.trim());
+                    }
+                  }
+                }
+              }
+              for (const entry of Object.values(CANONICAL_CHAPTER_REDIRECT_MAP)) {
+                if (
+                  entry.canonicalChapterId === ch.id ||
+                  entry.secondaryTargets?.some((st) => st.chapterId === ch.id)
+                ) {
+                  originIdsSet.add(entry.legacyChapterId);
+                }
+              }
+
               return {
                 ...ch,
+                sourceOriginIds: Array.from(originIdsSet),
                 wordCount: Math.max(ch.wordCount || 0, liveChapterWordCount),
                 units: chUnits.map((u) => {
                   const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
@@ -1118,6 +1153,8 @@ export function createCollaborationRouter(): Router {
         canUseDocs: canAccessResource(settings.accessDocs, user, isOwner),
         isOwner,
         totalContributions: contributions.length,
+        redirectMap: CANONICAL_CHAPTER_REDIRECT_MAP,
+        canonicalVolumes: CANONICAL_VOLUMES_MAP,
       });
     } catch (err) {
       console.error('[CollabRoutes] GET /library error:', err);
@@ -1159,6 +1196,8 @@ export function createCollaborationRouter(): Router {
           ...report,
           volumes: enrichedVolumes,
         },
+        redirectMap: CANONICAL_CHAPTER_REDIRECT_MAP,
+        canonicalVolumes: CANONICAL_VOLUMES_MAP,
         driveRootFolderId: settings.driveRootFolderId,
         driveRootFolderName: settings.driveRootFolderName,
       });

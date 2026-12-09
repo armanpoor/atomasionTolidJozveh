@@ -378,7 +378,7 @@ const KNOWN_ECU_MAP_NAMES_RX =
   /\b(?:KFZW2?|KFZWOP2?|KFZWMS|LAMFA|KFLBTS|KFMIRL|KFMIOP|LDRXN|KFLDHBN|KFLDIMX|KFLDRL|KFPED|KFVPDKSD|NMAX(?:OG)?|VMAX|KRKTE|TVUB|TEMIN|KFFWL|KFLF|FKKVS|KFKHFM|MLHFM|ESKONF|CDKAT|CWDLSAHK|CWKONLS|SOI|EOI|IQ|DW|SMOKE|SVBL|N75|EGR|DPF|IMMO)\b/g;
 
 const KNOWN_ECU_MODEL_CODES_RX =
-  /\b(?:ME\s?7\.4\.[459]|ME\s?7\.8\.8|ME\s?17(?:\.\d+){1,2}|MEG\s?17(?:\.\d+){0,2}|MED\s?17(?:\.\d+){1,2}|MEVD\s?17(?:\.\d+){0,2}|EDC\s?1[567][A-Z0-9._-]{0,6}|M[GD]1(?:C[SP][0-9A-Z]+)?|M\s?7\.9\.7(?:\.1)?|SIM2K(?:-\d{2,3}[A-Z]?)?|S[23]000(?:-[A-Z0-9]+)?|SL96|J34P?|J35|V4[026]|EMS\s?\d{3,4}[A-Z]?|EZU|EASY[-_]?U(?:2(?:\.[0-9A-Z]+)?)?|MT(?:20U2?|22(?:\.[15])?|34|38|60|62\.1|80|86|92)|KEFICO|KESENS|SSAT|LZNF|MAW|PL4)\b/gi;
+  /\b(?:ME\s?7\.4\.[459]|ME\s?7\.8\.8|ME\s?17(?:\.\d+){1,2}|MEG\s?17(?:\.\d+){0,2}|MED\s?17(?:\.\d+){1,2}|MEVD\s?17(?:\.\d+){0,2}|EDC\s?1[567][A-Z0-9._-]{0,6}|M[GD]1(?:C[SP][0-9A-Z]+)?|M\s?7\.9\.7(?:\.1)?|SIM2K(?:-\d{2,3}[A-Z]?)?|CBAR|CBIR|CI[1-8]|CIX(?:34|48)?|S[23]000(?:-[A-Z0-9]+)?|SL96|J34P?|J35|V4[026]|EMS\s?\d{3,4}[A-Z]?|EZU|EASY[-_]?U(?:2(?:\.[0-9A-Z]+)?)?|MT(?:20U2?|22(?:\.[15])?|34|38|60|62\.1|80|86|92)|KEFICO|KESENS|SSAT|LZNF|MAW|PL4)\b/gi;
 
 export function extractTechnicalEntities(text: string): ExtractedTechnicalEntities {
   const ascii = toAsciiDigits(text || '');

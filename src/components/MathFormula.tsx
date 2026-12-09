@@ -17,19 +17,19 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
   if (displayMode) {
     if (!rendered.ok) {
       return (
-        <div
+        <span
           dir="ltr"
-          className={`my-3.5 overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF8F4] dark:bg-[#0F141C] px-4 py-3 text-center font-mono text-[13px] font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5] [unicode-bidi:isolate] ${className}`}
+          className={`block my-3.5 overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF8F4] dark:bg-[#0F141C] px-4 py-3 text-center font-mono text-[13px] font-bold tabular-nums text-[#1E3A5F] dark:text-[#7EB3F5] [unicode-bidi:isolate] ${className}`}
         >
           {formatLatexMathToUnicode(expr)}
-        </div>
+        </span>
       );
     }
 
     return (
-      <div
+      <span
         dir="ltr"
-        className={`my-3.5 overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF8F4] dark:bg-[#0F141C] px-4 py-3 text-center text-[#1E3A5F] dark:text-[#7EB3F5] [unicode-bidi:isolate] ${className}`}
+        className={`block my-3.5 overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF8F4] dark:bg-[#0F141C] px-4 py-3 text-center text-[#1E3A5F] dark:text-[#7EB3F5] [unicode-bidi:isolate] ${className}`}
         // Safe: katex.renderToString runs with trust:false and generates deterministic math HTML only
         dangerouslySetInnerHTML={{ __html: rendered.html }}
       />

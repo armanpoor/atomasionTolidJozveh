@@ -1919,6 +1919,177 @@ export async function generateUnifiedTextOrJson(params: {
   };
 }
 
+/**
+ * Real multimodal Gemini Vision caller (`@google/genai`) for:
+ * 1) VLM visual-fact extraction on extracted images (`image/png`, `image/jpeg`, `image/webp`)
+ * 2) Dual-Read visual verification on formula/table-heavy PDF documents (`application/pdf`)
+ * Never simulates outputs; throws cleanly if Google client is unconfigured.
+ */
+export async function generateGoogleMultimodalOrText(params: {
+  provider: ResolvedServerAiProvider;
+  googleModel?: string;
+  systemInstruction?: string;
+  prompt: string;
+  inlineMedia?: Array<{ mimeType: string; base64Data: string }>;
+  expectJson?: boolean;
+  googleResponseSchema?: unknown;
+}): Promise<{
+  text: string;
+  modelUsed: string;
+  promptTokens: number;
+  outputTokens: number;
+}> {
+  const googleProvider: ResolvedServerAiProvider =
+    params.provider.provider === 'google_aistudio'
+      ? params.provider
+      : createCreatorGoogleProvider();
+
+  const requestedModel = normalizeGoogleModelId(params.googleModel || 'gemini-3.8-flash');
+  const config: Record<string, unknown> = {};
+  if (params.systemInstruction) config.systemInstruction = params.systemInstruction;
+  if (params.expectJson) config.responseMimeType = 'application/json';
+  if (params.googleResponseSchema) config.responseSchema = params.googleResponseSchema;
+
+  const parts: Array<Record<string, unknown>> = [{ text: params.prompt }];
+  for (const media of params.inlineMedia || []) {
+    if (!media.base64Data || !media.mimeType) continue;
+    parts.push({
+      inlineData: {
+        mimeType: media.mimeType,
+        data: media.base64Data,
+      },
+    });
+  }
+
+  const { result } = await executeWithGoogleClientFallback(googleProvider, async (ai) =>
+    generateGoogleContentResilient({
+      ai,
+      model: requestedModel,
+      contents: [{ role: 'user', parts }] as unknown as string,
+      config,
+    })
+  );
+
+  const meta = (result.response.usageMetadata || {}) as Record<string, unknown>;
+  const text = (result.response.text || '').trim();
+  const promptTokens =
+    typeof meta.promptTokenCount === 'number' && meta.promptTokenCount > 0
+      ? meta.promptTokenCount
+      : estimatePersianTokensConservative(params.prompt);
+  const outputTokens =
+    typeof meta.candidatesTokenCount === 'number' && meta.candidatesTokenCount > 0
+      ? meta.candidatesTokenCount
+      : estimatePersianTokensConservative(text);
+
+  return {
+    text,
+    modelUsed: result.resolvedModel,
+    promptTokens,
+    outputTokens,
+  };
+}
+
+/**
+ * Honestly resolves an independent judge context:
+ * - Uses a DIFFERENT configured provider family (e.g. OpenAI or Anthropic) when configured & usable
+ * - Otherwise transparently falls back to a stateless adversarial judge on the configured Gemini family
+ *   and flags `judgeMode: 'stateless_adversarial_same_family'` (never fakes cross-family execution).
+ */
+export function resolveCrossFamilyJudgeContext(
+  req: Request,
+  authorCtx: TaskResolvedAiContext
+): {
+  judgeCtx: TaskResolvedAiContext;
+  judgeMode: 'cross_family' | 'stateless_adversarial_same_family';
+  authorModel: string;
+  judgeProvider: string;
+  judgeModel: string;
+  noteFa: string;
+} {
+  const defaultJudgeCtx = resolveProviderForTaskFromRequest(
+    req,
+    'harness_judge',
+    'gemini-3.8-flash'
+  );
+  const authorModel =
+    authorCtx.provider.provider === 'google_aistudio'
+      ? authorCtx.googleModel
+      : authorCtx.provider.customModelId || AI_PROVIDER_METADATA[authorCtx.provider.provider].defaultModelId;
+
+  // Check if explicit routing already configured a different provider family without errors
+  if (
+    defaultJudgeCtx.provider.provider !== authorCtx.provider.provider &&
+    !defaultJudgeCtx.provider.validationError &&
+    defaultJudgeCtx.provider.apiKey
+  ) {
+    const jModel =
+      defaultJudgeCtx.provider.provider === 'google_aistudio'
+        ? defaultJudgeCtx.googleModel
+        : defaultJudgeCtx.provider.customModelId ||
+          AI_PROVIDER_METADATA[defaultJudgeCtx.provider.provider].defaultModelId;
+    return {
+      judgeCtx: defaultJudgeCtx,
+      judgeMode: 'cross_family',
+      authorModel,
+      judgeProvider: defaultJudgeCtx.provider.provider,
+      judgeModel: jModel,
+      noteFa: `داوری مستقل با خانواده مدل متفاوت (${defaultJudgeCtx.provider.provider} / ${jModel}).`,
+    };
+  }
+
+  // Probe server env keys for an alternate provider family (OpenAI / Anthropic) if author wasn't that family
+  const alternateCandidates: AiProviderType[] = ['anthropic', 'openai', 'google_aistudio'].filter(
+    (p) => p !== authorCtx.provider.provider
+  ) as AiProviderType[];
+
+  for (const cand of alternateCandidates) {
+    const key = getCreatorKeyForProvider(cand);
+    if (!key) continue;
+    const altProvider = createCreatorProviderFor(cand);
+    const jModel =
+      cand === 'google_aistudio'
+        ? 'gemini-3.8-flash'
+        : AI_PROVIDER_METADATA[cand].defaultModelId;
+    return {
+      judgeCtx: {
+        ...defaultJudgeCtx,
+        provider: altProvider,
+        googleModel: cand === 'google_aistudio' ? 'gemini-3.8-flash' : defaultJudgeCtx.googleModel,
+      },
+      judgeMode: 'cross_family',
+      authorModel,
+      judgeProvider: cand,
+      judgeModel: jModel,
+      noteFa: `داوری بین‌خانواده‌ای فعال با ارائه‌دهنده متفاوت (${cand} / ${jModel}).`,
+    };
+  }
+
+  // Honest fallback: same provider family, stateless adversarial prompt isolation
+  const fallbackModel =
+    defaultJudgeCtx.provider.provider === 'google_aistudio'
+      ? defaultJudgeCtx.googleModel === authorModel
+        ? 'gemini-3.8-flash'
+        : defaultJudgeCtx.googleModel
+      : defaultJudgeCtx.provider.customModelId ||
+        AI_PROVIDER_METADATA[defaultJudgeCtx.provider.provider].defaultModelId;
+
+  return {
+    judgeCtx: {
+      ...defaultJudgeCtx,
+      googleModel:
+        defaultJudgeCtx.provider.provider === 'google_aistudio'
+          ? fallbackModel
+          : defaultJudgeCtx.googleModel,
+    },
+    judgeMode: 'stateless_adversarial_same_family',
+    authorModel,
+    judgeProvider: defaultJudgeCtx.provider.provider,
+    judgeModel: fallbackModel,
+    noteFa:
+      'کلید خانواده ارائه‌دهنده مجزا تنظیم نشده؛ ممیزی با داور خصمانه بی‌حافظه (Stateless Adversarial) روی خانواده مدل فعال اجرا شد.',
+  };
+}
+
 function parseOptionalHeaderInt(headers: Headers, names: string[]): number | null {
   for (const name of names) {
     const val = headers.get(name);

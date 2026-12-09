@@ -31,6 +31,8 @@ import type {
   HarnessSourceChunk,
   HarnessState,
   LivingGlossary,
+  LockedFigureAsset,
+  LockedTableAsset,
   MasterBlueprint,
   SemanticBlock,
   SemanticSectionIR,
@@ -486,13 +488,71 @@ export function buildInitialHarnessState(params: {
   };
 }
 
+export interface LockedAssetResolutionMaps {
+  lockedFiguresByToken?: Map<string, LockedFigureAsset>;
+  lockedTablesByToken?: Map<string, LockedTableAsset>;
+}
+
+function buildFigureContentBlockFromLocked(
+  id: string,
+  fig: LockedFigureAsset,
+  provenance: { sourceUnitIds?: string[]; sourceFileNames?: string[] },
+  extraDescription?: string
+): ContentBlock {
+  const vfParts: string[] = [];
+  if (fig.visualFacts?.summaryFa) vfParts.push(fig.visualFacts.summaryFa);
+  if (fig.visualFacts?.axes?.length) vfParts.push(`محورها: ${fig.visualFacts.axes.join('، ')}`);
+  if (fig.visualFacts?.units?.length) vfParts.push(`واحدها: ${fig.visualFacts.units.join('، ')}`);
+  if (fig.visualFacts?.labels?.length) vfParts.push(`برچسب‌ها: ${fig.visualFacts.labels.join('، ')}`);
+  if (fig.visualFacts?.pinouts?.length) vfParts.push(`پین‌اوت/اتصالات: ${fig.visualFacts.pinouts.join('، ')}`);
+  if (fig.visualFacts?.keyValues?.length) vfParts.push(`مقادیر کلیدی: ${fig.visualFacts.keyValues.join('، ')}`);
+
+  const dataUrl =
+    fig.imageBase64 && fig.mimeType
+      ? `data:${fig.mimeType};base64,${fig.imageBase64}`
+      : undefined;
+
+  return {
+    type: 'figure',
+    id,
+    caption: fig.caption || `تصویر مرجع (${fig.assetId})`,
+    description:
+      vfParts.join(' | ') ||
+      extraDescription ||
+      `تصویر قفل‌شده ${fig.token} از ${fig.fileName}${fig.pageNumber ? ` (صفحه ${toPersianDigits(fig.pageNumber)})` : ''}`,
+    imageUrl: dataUrl,
+    mimeType: fig.mimeType,
+    anchorId: fig.assetId,
+    imageStrategy: dataUrl ? 'LOCAL_ASSET' : 'AI_PLACEHOLDER',
+    resolutionStatus: dataUrl ? 'resolved_web' : 'ai_placeholder',
+    ...provenance,
+  };
+}
+
+function buildTableContentBlockFromLocked(
+  id: string,
+  tbl: LockedTableAsset,
+  provenance: { sourceUnitIds?: string[]; sourceFileNames?: string[] }
+): ContentBlock {
+  return {
+    type: 'table',
+    id,
+    caption: tbl.caption || `جدول مرجع (${tbl.assetId})`,
+    headers: tbl.headers,
+    rows: tbl.rows,
+    generatedBy: 'local',
+    ...provenance,
+  };
+}
+
 /**
  * Deterministic 100%-code converter from a single SemanticBlock into a ParsedBook ContentBlock
  * compatible with BookPreview, PrintPreviewModal (A4 RTL Vazir Medium), and docxGenerator (.docx).
  */
 export function semanticBlockToContentBlock(
   block: SemanticBlock,
-  chunkToFileName: Map<string, string>
+  chunkToFileName: Map<string, string>,
+  assetMaps?: LockedAssetResolutionMaps
 ): ContentBlock {
   const sourceFileNames = Array.from(
     new Set(
@@ -506,6 +566,19 @@ export function semanticBlockToContentBlock(
     sourceFileNames: sourceFileNames.length > 0 ? sourceFileNames : undefined,
   };
 
+  // Resolve explicit locked tokens attached to figure_ref or table blocks
+  const candidateToken =
+    block.lockedToken ||
+    (block.assetId ? `[[${block.assetId.replace(/[\[\]]/g, '')}]]` : undefined);
+  if (candidateToken && assetMaps?.lockedFiguresByToken?.has(candidateToken)) {
+    const fig = assetMaps.lockedFiguresByToken.get(candidateToken)!;
+    return buildFigureContentBlockFromLocked(block.id, fig, provenance, block.text);
+  }
+  if (candidateToken && assetMaps?.lockedTablesByToken?.has(candidateToken)) {
+    const tbl = assetMaps.lockedTablesByToken.get(candidateToken)!;
+    return buildTableContentBlockFromLocked(block.id, tbl, provenance);
+  }
+
   switch (block.kind) {
     case 'heading':
       return {
@@ -515,6 +588,24 @@ export function semanticBlockToContentBlock(
         text: (block.text || block.title || '').trim(),
         ...provenance,
       };
+    case 'callout_scaffolding': {
+      const rawTitle = (block.title || '').trim();
+      const title = rawTitle.includes('پیش‌نیاز')
+        ? rawTitle
+        : `[پیش‌نیاز و زبان ساده] ${rawTitle || 'توضیح شهودی و مبانی بدون پیش‌نیاز'}`.trim();
+      const paragraphs = [
+        ...(block.text ? [block.text.trim()] : []),
+        ...(Array.isArray(block.items) ? block.items.map((x) => `• ${x.trim()}`) : []),
+      ].filter(Boolean);
+      return {
+        type: 'callout',
+        id: block.id,
+        variant: 'concept',
+        title,
+        paragraphs,
+        ...provenance,
+      };
+    }
     case 'callout_warning':
       return {
         type: 'callout',
@@ -589,7 +680,7 @@ export function semanticBlockToContentBlock(
       return {
         type: 'figure',
         id: block.id,
-        caption: (block.caption || block.title || 'تصویر مرجع WinOLS').trim(),
+        caption: (block.caption || block.title || 'تصویر مرجع').trim(),
         description: (block.text || `شناسه تصویر مرجع: ${block.assetId || 'نامشخص'}`).trim(),
         ...provenance,
       };
@@ -602,6 +693,85 @@ export function semanticBlockToContentBlock(
         ...provenance,
       };
   }
+}
+
+/**
+ * Expands inline [[FIG_xxx]] and [[TBL_xxx]] locked tokens found in rendered paragraphs
+ * into full FigureBlock / TableBlock entries directly below the referencing paragraph.
+ */
+function expandInlineLockedAssetTokens(
+  blocks: ContentBlock[],
+  assetMaps: LockedAssetResolutionMaps
+): ContentBlock[] {
+  const figMap = assetMaps.lockedFiguresByToken;
+  const tblMap = assetMaps.lockedTablesByToken;
+  if ((!figMap || figMap.size === 0) && (!tblMap || tblMap.size === 0)) {
+    return blocks;
+  }
+
+  const emittedAssetTokens = new Set<string>();
+  for (const b of blocks) {
+    if (b.type === 'figure' && b.anchorId) {
+      emittedAssetTokens.add(`[[${b.anchorId}]]`);
+    }
+  }
+
+  const expanded: ContentBlock[] = [];
+  const TOKEN_RX = /\[\[(FIG|TBL)_\d{3}\]\]/g;
+
+  for (const blk of blocks) {
+    const inlineTokens: string[] = [];
+    if (blk.type === 'paragraph' && blk.text) {
+      const matches = blk.text.match(TOKEN_RX) || [];
+      for (const tok of matches) {
+        if (!emittedAssetTokens.has(tok)) {
+          inlineTokens.push(tok);
+        }
+      }
+      // Replace raw token placeholder in prose with clean Persian label pointing to rendered block below
+      let cleanText = blk.text;
+      for (const tok of matches) {
+        const fig = figMap?.get(tok);
+        const tbl = tblMap?.get(tok);
+        if (fig) {
+          cleanText = cleanText.split(tok).join(`«${fig.caption}»`);
+        } else if (tbl) {
+          cleanText = cleanText.split(tok).join(`«${tbl.caption}»`);
+        }
+      }
+      expanded.push({ ...blk, text: cleanText });
+    } else {
+      expanded.push(blk);
+    }
+
+    const prov = {
+      sourceUnitIds: blk.sourceUnitIds,
+      sourceFileNames: blk.sourceFileNames,
+    };
+    for (const tok of inlineTokens) {
+      if (emittedAssetTokens.has(tok)) continue;
+      emittedAssetTokens.add(tok);
+      if (figMap?.has(tok)) {
+        expanded.push(
+          buildFigureContentBlockFromLocked(
+            `${blk.id}-${tok.replace(/[\[\]]/g, '')}`,
+            figMap.get(tok)!,
+            prov
+          )
+        );
+      } else if (tblMap?.has(tok)) {
+        expanded.push(
+          buildTableContentBlockFromLocked(
+            `${blk.id}-${tok.replace(/[\[\]]/g, '')}`,
+            tblMap.get(tok)!,
+            prov
+          )
+        );
+      }
+    }
+  }
+
+  return expanded;
 }
 
 /**
@@ -654,6 +824,15 @@ export function convertHarnessStateToParsedBook(params: {
     chunkTextById.set(cid, chunk.text);
   }
 
+  const assetMaps: LockedAssetResolutionMaps = {
+    lockedFiguresByToken: new Map(
+      (harnessState.stageArtifacts?.lockedFigures || []).map((f) => [f.token, f])
+    ),
+    lockedTablesByToken: new Map(
+      (harnessState.stageArtifacts?.lockedTables || []).map((t) => [t.token, t])
+    ),
+  };
+
   const chapters: ChapterNode[] = sortedChapters.map(([chapterId, group], idx) => {
     const chapterNumber = idx + 1;
     const chapterFileNames = new Set<string>();
@@ -665,20 +844,55 @@ export function convertHarnessStateToParsedBook(params: {
         const ir: SemanticSectionIR | undefined = harnessState.sectionsIR[bpSec.sectionId];
         let blocks: ContentBlock[] = [];
 
-        if (ir && Array.isArray(ir.blocks) && ir.blocks.length > 0) {
-          blocks = ir.blocks.map((blk) => semanticBlockToContentBlock(blk, chunkToFileName));
-        } else {
-          blocks = bpSec.sourceChunkIds.map((cid, cIdx) => {
-            const fname = chunkToFileName.get(cid);
-            if (fname) chapterFileNames.add(fname);
-            return {
-              type: 'paragraph',
-              id: `raw-${bpSec.sectionId}-${cIdx + 1}`,
-              text: chunkTextById.get(cid) || '',
-              sourceUnitIds: [cid],
-              sourceFileNames: fname ? [fname] : undefined,
-            };
-          });
+        if (ir) {
+          const hasExplicitDualLayer =
+            (Array.isArray(ir.scaffoldingBlocks) && ir.scaffoldingBlocks.length > 0) ||
+            (Array.isArray(ir.authoritativeCoreBlocks) && ir.authoritativeCoreBlocks.length > 0);
+
+          if (hasExplicitDualLayer) {
+            const scafSem = ir.scaffoldingBlocks || [];
+            const coreSem =
+              ir.authoritativeCoreBlocks && ir.authoritativeCoreBlocks.length > 0
+                ? ir.authoritativeCoreBlocks
+                : ir.blocks.filter((b) => b.layer !== 'scaffolding' && b.kind !== 'callout_scaffolding');
+
+            // Ensure [پیش‌نیاز و زبان ساده] renders as a distinct framed box ABOVE authoritative scientific core
+            const scafRendered: ContentBlock[] = scafSem.map((blk) =>
+              semanticBlockToContentBlock(
+                blk.kind === 'callout_scaffolding'
+                  ? blk
+                  : { ...blk, kind: 'callout_scaffolding', layer: 'scaffolding' },
+                chunkToFileName,
+                assetMaps
+              )
+            );
+            const coreRendered: ContentBlock[] = coreSem.map((blk) =>
+              semanticBlockToContentBlock(blk, chunkToFileName, assetMaps)
+            );
+            blocks = expandInlineLockedAssetTokens([...scafRendered, ...coreRendered], assetMaps);
+          } else if (Array.isArray(ir.blocks) && ir.blocks.length > 0) {
+            blocks = expandInlineLockedAssetTokens(
+              ir.blocks.map((blk) => semanticBlockToContentBlock(blk, chunkToFileName, assetMaps)),
+              assetMaps
+            );
+          }
+        }
+
+        if (blocks.length === 0) {
+          blocks = expandInlineLockedAssetTokens(
+            bpSec.sourceChunkIds.map((cid, cIdx) => {
+              const fname = chunkToFileName.get(cid);
+              if (fname) chapterFileNames.add(fname);
+              return {
+                type: 'paragraph',
+                id: `raw-${bpSec.sectionId}-${cIdx + 1}`,
+                text: chunkTextById.get(cid) || '',
+                sourceUnitIds: [cid],
+                sourceFileNames: fname ? [fname] : undefined,
+              };
+            }),
+            assetMaps
+          );
         }
 
         const secFiles = new Set<string>();

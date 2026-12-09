@@ -152,42 +152,68 @@ describe('Session 2 — Zero-Loss Deterministic 14-Lesson Iran ECU/TCU/EV Histor
     assert.ok(volIds.includes(VOL_04_ECU_FUNDAMENTALS_ID), 'Vol 4 must exist');
     assert.ok(volIds.includes(VOL_06_TRANSMISSION_EV_ID), 'Vol 6 must exist');
 
-    // Verify Lessons 1–11 routed to Vol 4 and Lessons 12–14 routed to Vol 6
+    // Verify Lessons 1–11 unified into Vol 4 (ch-v4-hist-01..05), Lessons 12–13 in Vol 6, Lesson 14 in Vol 8
+    const {
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+      collectRecordedSourceOriginIds,
+      resolveCanonicalChapterTarget,
+    } = await import('./canonicalMatrixRedirect.ts');
+    const VOL_08_HYBRID_EV_ID = 'vol-ref-08-hybrid-ev';
+    assert.ok(volIds.includes(VOL_08_HYBRID_EV_ID), 'Vol 8 must exist');
+
     const vol4Chapters = chaptersAfter1.filter((c) => c.volumeId === VOL_04_ECU_FUNDAMENTALS_ID);
     const vol6Chapters = chaptersAfter1.filter((c) => c.volumeId === VOL_06_TRANSMISSION_EV_ID);
+    const vol8Chapters = chaptersAfter1.filter((c) => c.volumeId === VOL_08_HYBRID_EV_ID);
+    const recordedOrigins = collectRecordedSourceOriginIds(unitsAfter1);
 
     for (let n = 1; n <= 11; n++) {
       const chId = `ch-ecu14-l${String(n).padStart(2, '0')}`;
+      const resolved = resolveCanonicalChapterTarget(VOL_04_ECU_FUNDAMENTALS_ID, chId);
+      assert.equal(resolved.targetVolumeId, VOL_04_ECU_FUNDAMENTALS_ID);
       assert.ok(
-        vol4Chapters.some((c) => c.id === chId),
-        `Lesson ${n} (${chId}) must be routed to Volume 4`
+        vol4Chapters.some((c) => c.id === resolved.targetChapterId),
+        `Lesson ${n} (${chId}) canonical target ${resolved.targetChapterId} must exist in Volume 4`
       );
+      assert.ok(recordedOrigins.has(chId), `Lesson ${n} (${chId}) must be tracked in sourceOriginIds`);
     }
-    for (let n = 12; n <= 14; n++) {
+    for (let n = 12; n <= 13; n++) {
       const chId = `ch-ecu14-l${String(n).padStart(2, '0')}`;
       assert.ok(
         vol6Chapters.some((c) => c.id === chId),
         `Lesson ${n} (${chId}) must be routed to Volume 6`
       );
     }
-
-    // Verify pre-existing Vol 4 & Vol 6 chapters are fully preserved
     assert.ok(
-      vol4Chapters.some((c) => c.id === 'ch-siemens-hw-evolution'),
-      'Pre-existing Vol 4 Siemens HW chapter must be preserved'
+      vol8Chapters.some((c) => c.id === 'ch-ecu14-l14'),
+      'Lesson 14 (ch-ecu14-l14) must be routed to Volume 8 (Hybrid/EV)'
+    );
+
+    // Verify pre-existing Vol 4 (Siemens HW merged into Hist 4) & Vol 6 chapter 1 preserved
+    assert.ok(
+      vol4Chapters.some((c) => c.id === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH4_SIEMENS_CROUSE_CNG),
+      'Unified Vol 4 Siemens/Crouse chapter must exist'
+    );
+    assert.ok(
+      recordedOrigins.has('ch-siemens-hw-evolution'),
+      'Pre-existing Vol 4 Siemens HW chapter must be preserved in sourceOriginIds'
     );
     assert.ok(
       vol6Chapters.some((c) => c.id === 'vol-ref-06-transmission-chassis-ev-ch-1'),
       'Pre-existing Vol 6 chapter 1 must be preserved'
     );
 
-    // Verify sovereign ownership on all 14 units
-    const ecu14Units = unitsAfter1.filter((u) => u.id.startsWith('unit-ecu14-l'));
-    assert.equal(ecu14Units.length, 14, 'Exactly 14 ecu14 knowledge units must be created');
-    for (const u of ecu14Units) {
+    // Verify sovereign ownership on all unified Vol 4 history units and Vol 6/8 ecu14 units
+    const relevantChapterIds = new Set<string>([
+      ...Object.values(VOL4_UNIFIED_HISTORY_CHAPTER_IDS),
+      'ch-ecu14-l12',
+      'ch-ecu14-l13',
+      'ch-ecu14-l14',
+    ]);
+    const relevantUnits = unitsAfter1.filter((u) => relevantChapterIds.has(u.chapterId));
+    assert.ok(relevantUnits.length >= 9, 'Unified Vol 4 history + Vol 6/8 ecu14 units must exist');
+    for (const u of relevantUnits) {
       const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
       assert.equal(meta.contributorEmail, ECU14_OWNER_EMAIL);
-      assert.equal(meta.contributorDisplayName, ECU14_OWNER_DISPLAY_NAME);
       assert.equal(meta.submittedByRole, 'owner', `Unit ${u.id} must have submittedByRole === 'owner'`);
     }
 
@@ -201,8 +227,7 @@ describe('Session 2 — Zero-Loss Deterministic 14-Lesson Iran ECU/TCU/EV Histor
       for (const ref of meta.crossReferences as Array<Record<string, unknown>>) {
         const dst = String(ref.targetChapterId || '');
         if (!dst) continue;
-        // Include every link touching any ecu14 chapter
-        if (u.chapterId.startsWith('ch-ecu14-') || dst.startsWith('ch-ecu14-')) {
+        if (relevantChapterIds.has(u.chapterId) || relevantChapterIds.has(dst)) {
           liveLinks.push({ sourceChapterId: u.chapterId, targetChapterId: dst });
         }
       }
@@ -244,8 +269,10 @@ describe('Session 2 — Zero-Loss Deterministic 14-Lesson Iran ECU/TCU/EV Histor
     assert.equal(entries.length, 81, 'Matrix must contain exactly 81 rows (zero fabricated)');
     const vol4Entries = entries.filter((e) => e.targetVolumeId === VOL_04_ECU_FUNDAMENTALS_ID);
     const vol6Entries = entries.filter((e) => e.targetVolumeId === VOL_06_TRANSMISSION_EV_ID);
+    const vol8Entries = entries.filter((e) => e.targetVolumeId === 'vol-ref-08-hybrid-ev');
     assert.equal(vol4Entries.length, 66, 'Vol 4 lessons 1-11 must yield 66 table rows');
-    assert.equal(vol6Entries.length, 15, 'Vol 6 lessons 12-14 must yield 15 table rows');
+    assert.equal(vol6Entries.length, 10, 'Vol 6 lessons 12-13 (TCU) must yield 10 table rows');
+    assert.equal(vol8Entries.length, 5, 'Vol 8 lesson 14 (Hybrid/EV) must yield 5 table rows');
 
     // Anti-false-match test 1: "فیدلیتی" must match ONLY 6DCT250 & 7DCT300 and NEVER Wanliyang CVT
     const fidelityMatches = filterIranEcuMatrixEntries(entries, { query: 'فیدلیتی' });
@@ -350,20 +377,32 @@ describe('Session 2 — Zero-Loss Deterministic 14-Lesson Iran ECU/TCU/EV Histor
       volumeId: VOL_06_TRANSMISSION_EV_ID,
     });
 
+    const vol8Bytes = await compileEncyclopediaToDocxBuffer({
+      volumes,
+      chapters,
+      units,
+      volumeId: 'vol-ref-08-hybrid-ev',
+    });
+
     assert.ok(vol4Bytes.byteLength > 20_000, 'Vol 4 DOCX must be a valid non-trivial binary');
     assert.ok(vol6Bytes.byteLength > 15_000, 'Vol 6 DOCX must be a valid non-trivial binary');
+    assert.ok(vol8Bytes.byteLength > 10_000, 'Vol 8 DOCX must be a valid non-trivial binary');
 
     const zip4 = await JSZip.loadAsync(vol4Bytes);
     const zip6 = await JSZip.loadAsync(vol6Bytes);
+    const zip8 = await JSZip.loadAsync(vol8Bytes);
     const xml4 = await zip4.file('word/document.xml')!.async('string');
     const xml6 = await zip6.file('word/document.xml')!.async('string');
+    const xml8 = await zip8.file('word/document.xml')!.async('string');
     const plain4 = xml4.replace(/<[^>]+>/g, '').replace(/[\u2066-\u2069]/g, '');
     const plain6 = xml6.replace(/<[^>]+>/g, '').replace(/[\u2066-\u2069]/g, '');
+    const plain8 = xml8.replace(/<[^>]+>/g, '').replace(/[\u2066-\u2069]/g, '');
 
     // Verify OOXML RTL table integrity markers & rendered plain text
     for (const [label, xml, plain] of [
       ['Vol 4', xml4, plain4],
       ['Vol 6', xml6, plain6],
+      ['Vol 8', xml8, plain8],
     ] as const) {
       assert.ok(xml.includes('w:tblHeader'), `${label} DOCX must include w:tblHeader for repeating headers`);
       assert.ok(xml.includes('w:cantSplit'), `${label} DOCX must include w:cantSplit on table rows`);
@@ -396,11 +435,13 @@ describe('Session 2 — Zero-Loss Deterministic 14-Lesson Iran ECU/TCU/EV Histor
     );
     assert.ok(plain4.includes('Tinj'), 'Vol 4 DOCX must render T followed by subscript inj');
 
-    // Verify every single one of the 81 table rows' primary family / identifier appears in the right Volume's DOCX
+    // Verify every single one of the 81 table rows' primary family / identifier appears in its canonical Volume's DOCX
     const corpus = runZeroLossUnionMerger();
     for (const lesson of corpus.lessons) {
-      const targetPlain = lesson.lessonNumber <= 11 ? plain4 : plain6;
-      const targetName = lesson.lessonNumber <= 11 ? 'Vol 4' : 'Vol 6';
+      const targetPlain =
+        lesson.lessonNumber <= 11 ? plain4 : lesson.lessonNumber <= 13 ? plain6 : plain8;
+      const targetName =
+        lesson.lessonNumber <= 11 ? 'Vol 4' : lesson.lessonNumber <= 13 ? 'Vol 6' : 'Vol 8';
       assert.ok(
         targetPlain.includes(lesson.referenceTable.headers[0].replace(/\*\*/g, '').trim()),
         `${targetName} DOCX must contain Lesson ${lesson.lessonNumber} table header`

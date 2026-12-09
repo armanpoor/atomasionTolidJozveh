@@ -1,12 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   CloudUpload,
   Download,
   ExternalLink,
   Loader2,
+  MoreVertical,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Table2,
+  X,
 } from 'lucide-react';
 import type { ApiClient } from '../../lib/apiClient';
 import { escapeSafeCsvCell } from '../../lib/collaboration/contributionScoring';
@@ -16,6 +20,7 @@ import {
   ensureContributionLogSpreadsheet,
 } from '../../lib/googleWorkspace';
 import type { WorkspaceConfirmRequest } from './WorkspaceConfirmModal';
+import { countSheetsActiveFilters } from './secondaryPanelsLogic';
 
 interface Props {
   apiClient: ApiClient;
@@ -44,6 +49,32 @@ export const SheetsReportPanel: React.FC<Props> = ({
   const [showEmbed, setShowEmbed] = useState(false);
   const [tableSearch, setTableSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'added' | 'partial_merge' | 'duplicate' | 'rejected'>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreActionsOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreActionsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreActionsOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreActionsOpen]);
+
+  const activeFiltersCount = useMemo(
+    () => countSheetsActiveFilters({ statusFilter }),
+    [statusFilter]
+  );
 
   const loadReport = async () => {
     setLoading(true);
@@ -225,57 +256,89 @@ export const SheetsReportPanel: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleDownloadCsv}
-            disabled={!report || filteredRows.length === 0}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5 text-[#1F6B43] dark:text-[#6EE7B7]" />
-            دانلود گزارش CSV (اکسل)
-          </button>
-
-          <button
-            type="button"
             disabled={syncBusy}
             onClick={() => void handleSyncAllPendingToGoogleSheets()}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-bold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer shadow-xs"
           >
             {syncBusy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <CloudUpload className="h-3.5 w-3.5" />
             )}
-            ساخت / همگام‌سازی با Google Sheets
+            <span>ساخت / همگام‌سازی Google Sheets</span>
           </button>
-
-          {report?.spreadsheet.spreadsheetUrl && (
-            <>
-              <a
-                href={report.spreadsheet.spreadsheetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F2EB] dark:hover:bg-[#233044]"
-              >
-                باز کردن در Google Sheets
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <button
-                type="button"
-                onClick={() => setShowEmbed((v) => !v)}
-                className="whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] cursor-pointer"
-              >
-                {showEmbed ? 'بستن شیت زنده' : 'نمایش شیت درون اپ'}
-              </button>
-            </>
-          )}
 
           <button
             type="button"
-            onClick={() => void loadReport()}
-            className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] p-2 text-[#4A453F] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#233044] cursor-pointer"
-            aria-label="بروزرسانی جدول"
+            onClick={handleDownloadCsv}
+            disabled={!report || filteredRows.length === 0}
+            className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5 text-[#1F6B43] dark:text-[#6EE7B7]" />
+            <span>دانلود CSV</span>
           </button>
+
+          <div className="relative" ref={moreMenuRef}>
+            <button
+              type="button"
+              data-testid="sheets-more-actions-btn"
+              aria-haspopup="menu"
+              aria-expanded={moreActionsOpen}
+              onClick={() => setMoreActionsOpen((v) => !v)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#1A2332] px-3 py-2 text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#233044] cursor-pointer"
+            >
+              <MoreVertical className="h-3.5 w-3.5" />
+              <span>عملیات بیشتر</span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+
+            {moreActionsOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 z-20 mt-1.5 w-52 rounded-xl border border-[#E2DDD3] dark:border-[#334155] bg-white dark:bg-[#161D27] p-1.5 shadow-lg space-y-1"
+              >
+                {report?.spreadsheet.spreadsheetUrl && (
+                  <>
+                    <a
+                      href={report.spreadsheet.spreadsheetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setMoreActionsOpen(false)}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F2EB] dark:hover:bg-[#233044]"
+                    >
+                      <span>باز کردن در Google Sheets</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    </a>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowEmbed((v) => !v);
+                        setMoreActionsOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#233044] cursor-pointer"
+                    >
+                      <span>{showEmbed ? 'بستن شیت زنده' : 'نمایش شیت درون اپ'}</span>
+                      <Table2 className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreActionsOpen(false);
+                    void loadReport();
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#233044] cursor-pointer"
+                >
+                  <span>بروزرسانی جدول</span>
+                  <RefreshCw className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -295,38 +358,79 @@ export const SheetsReportPanel: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Search & Status Filter Strip */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute right-3 top-2.5 h-3.5 w-3.5 text-[#8C8375] dark:text-[#8E9BB0]" />
-          <input
-            type="text"
-            value={tableSearch}
-            onChange={(e) => setTableSearch(e.target.value)}
-            placeholder="فیلتر سریع در نام فایل، مدل خودرو، ECU، جلد یا نام ارسال‌کننده..."
-            aria-label="جستجو در جدول گزارش مشارکت‌ها"
-            className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-1.5 pl-3 pr-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C8375] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#0D1117] focus:outline-none"
-          />
+      {/* Search & Collapsible Mobile Status Filter Strip */}
+      <div className="space-y-2.5 rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute right-3 top-2.5 h-3.5 w-3.5 text-[#8C8375] dark:text-[#8E9BB0]" />
+            <input
+              type="text"
+              value={tableSearch}
+              onChange={(e) => setTableSearch(e.target.value)}
+              placeholder="فیلتر سریع در نام فایل، مدل خودرو، ECU، جلد یا ارسال‌کننده..."
+              aria-label="جستجو در جدول گزارش مشارکت‌ها"
+              className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-1.5 pl-3 pr-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C8375] dark:placeholder:text-[#8E9BB0] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#0D1117] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="sheets-mobile-filters-toggle"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            aria-expanded={mobileFiltersOpen}
+            className={`inline-flex sm:hidden min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              mobileFiltersOpen || activeFiltersCount > 0
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>فیلترها</span>
+            {activeFiltersCount > 0 && (
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] px-1 text-[10px] font-bold text-white tabular-nums">
+                {activeFiltersCount}
+              </span>
+            )}
+          </button>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(
-              e.target.value as 'all' | 'added' | 'partial_merge' | 'duplicate' | 'rejected'
-            )
-          }
-          aria-label="فیلتر وضعیت مشارکت"
-          className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+
+        <div
+          className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex flex-wrap items-center justify-between gap-2.5 pt-1 sm:pt-0`}
         >
-          <option value="all">همه وضعیت‌ها ({report?.rows.length || 0})</option>
-          <option value="added">اضافه‌شده (جدید)</option>
-          <option value="partial_merge">ادغام جزئی (Delta-Merge)</option>
-          <option value="duplicate">تکراری</option>
-          <option value="rejected">ردشده (غیرخودرویی)</option>
-        </select>
-        <span className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-          نمایش {filteredRows.length} از {report?.rows.length || 0} ردیف
-        </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as 'all' | 'added' | 'partial_merge' | 'duplicate' | 'rejected'
+                )
+              }
+              aria-label="فیلتر وضعیت مشارکت"
+              className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+            >
+              <option value="all">همه وضعیت‌ها ({report?.rows.length || 0})</option>
+              <option value="added">اضافه‌شده (جدید)</option>
+              <option value="partial_merge">ادغام جزئی (Delta-Merge)</option>
+              <option value="duplicate">تکراری</option>
+              <option value="rejected">ردشده (غیرخودرویی)</option>
+            </select>
+
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A3412] dark:text-[#FCA5A5] hover:underline cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+                <span>پاک کردن فیلتر</span>
+              </button>
+            )}
+          </div>
+
+          <span className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
+            نمایش {filteredRows.length} از {report?.rows.length || 0} ردیف
+          </span>
+        </div>
       </div>
 
       {/* 13-Column RTL Data Table */}
@@ -335,7 +439,7 @@ export const SheetsReportPanel: React.FC<Props> = ({
           <span>جدول ۱۳ ستونی استاندارد گزارش مشارکت‌ها</span>
           <span>برای مشاهده تمام ستون‌ها (امتیاز و لینک درایو) جدول را به چپ اسکرول کنید</span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto mobile-responsive-table-container touch-pan-x">
           <table className="w-full text-right text-[11px]">
             <thead className="border-b border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#111720] text-[#4A453F] dark:text-[#CBD5E1]">
               <tr>

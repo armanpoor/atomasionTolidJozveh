@@ -64,19 +64,19 @@ export function AdaptiveProjectProfileBanner({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {canGenerateVisuals && onGenerateAdaptiveVisuals && (
             <button
               type="button"
               data-testid="run-adaptive-visuals-btn"
               onClick={onGenerateAdaptiveVisuals}
               disabled={generatingVisuals}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[38px] max-w-full items-center justify-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50 transition-colors cursor-pointer text-center"
             >
               {generatingVisuals ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" />
               )}
               <span>
                 {generatingVisuals
@@ -89,11 +89,11 @@ export function AdaptiveProjectProfileBanner({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[38px] max-w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#263142] bg-slate-50 dark:bg-[#1A2230] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#283548] transition-colors cursor-pointer whitespace-nowrap"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
             <span>جزئیات تحلیل و تغییرات ({toPersianDigits(profile.autoAppliedChanges.length)})</span>
-            {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {expanded ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
           </button>
         </div>
       </div>

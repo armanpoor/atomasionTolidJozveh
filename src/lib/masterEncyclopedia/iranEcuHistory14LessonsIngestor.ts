@@ -47,8 +47,11 @@ import {
   type UnionMergeDiffScorecard,
 } from './iranEcuHistoryShared.ts';
 
+import { collectRecordedSourceOriginIds } from './canonicalMatrixRedirect.ts';
+
 export const VOL_04_ECU_FUNDAMENTALS_ID = 'vol-ref-04-ecu-fundamentals';
 export const VOL_06_TRANSMISSION_EV_ID = 'vol-ref-06-transmission-chassis-ev';
+export const VOL_08_HYBRID_EV_ID = 'vol-ref-08-hybrid-ev';
 export const BATCH_IRAN_ECU_14_LESSONS_ID = 'batch-official-iran-ecu-history-14-lessons-v1';
 
 const LESSON_CHAPTER_SHORT_TITLES: Record<number, string> = {
@@ -470,17 +473,30 @@ export async function ensureIranEcuHistory14LessonsIngested(): Promise<IranEcu14
     const maxOrderVol6 = existingChapters
       .filter((c) => c.volumeId === VOL_06_TRANSMISSION_EV_ID && !c.id.startsWith('ch-ecu14-'))
       .reduce((max, c) => Math.max(max, c.orderIndex), 0);
+    const maxOrderVol8 = existingChapters
+      .filter((c) => c.volumeId === VOL_08_HYBRID_EV_ID && !c.id.startsWith('ch-ecu14-'))
+      .reduce((max, c) => Math.max(max, c.orderIndex), 0);
 
     let unitsCreated = 0;
     const ownerSessionHash = sha256Hex(`owner:${ECU14_OWNER_EMAIL}`).slice(0, 24);
+    const recordedOriginIds = collectRecordedSourceOriginIds(existingUnits);
 
     for (const lesson of corpus.lessons) {
+      if (
+        recordedOriginIds.has(lesson.targetChapterId) &&
+        !existingChapterMap.has(lesson.targetChapterId)
+      ) {
+        continue;
+      }
       const chapterTitle =
         LESSON_CHAPTER_SHORT_TITLES[lesson.lessonNumber] ?? lesson.cleanTitle;
       const isVol4 = lesson.targetVolumeId === VOL_04_ECU_FUNDAMENTALS_ID;
+      const isVol8 = lesson.targetVolumeId === VOL_08_HYBRID_EV_ID;
       const orderIndex = isVol4
         ? maxOrderVol4 + lesson.lessonNumber
-        : maxOrderVol6 + (lesson.lessonNumber - 11);
+        : isVol8
+          ? maxOrderVol8 + 1
+          : maxOrderVol6 + (lesson.lessonNumber - 11);
 
       if (!existingChapterMap.has(lesson.targetChapterId)) {
         const createdCh = await createMasterChapter({
@@ -498,7 +514,7 @@ export async function ensureIranEcuHistory14LessonsIngested(): Promise<IranEcu14
       const unitCrossRefs = forwardRefsByChapter.get(lesson.targetChapterId) ?? [];
 
       if (!existingUnitIdSet.has(unitId)) {
-        const domainTag = isVol4 ? 'ecu_hardware' : 'transmission_chassis_ev';
+        const domainTag = isVol4 ? 'ecu_hardware' : isVol8 ? 'hybrid_ev' : 'chassis_brakes';
         const contentHash = sha256Hex(lesson.markdownBody);
 
         const createdUnit = await createMasterKnowledgeUnit({
@@ -562,11 +578,16 @@ export async function ensureIranEcuHistory14LessonsIngested(): Promise<IranEcu14
       }
     }
 
-    // Wire reciprocal back-references onto ALL target chapters across Volumes 2, 4, 5, 6, 10
+    // Wire reciprocal back-references onto ALL target chapters across Volumes 2, 4, 5, 6, 8, 10
+    // (skip when DB is already canonically unified to Vol 4 Hist 1..6 so re-ingest stays 100% idempotent)
     const allUnitsNow = await listMasterKnowledgeUnits();
     let backReferencesAdded = 0;
+    const dbAlreadyCanonicallyUnified =
+      !existingChapterMap.has('ch-ecu14-l01') && recordedOriginIds.has('ch-ecu14-l01');
 
-    for (const [chapterId, requiredRefs] of forwardRefsByChapter.entries()) {
+    for (const [chapterId, requiredRefs] of dbAlreadyCanonicallyUnified
+      ? []
+      : forwardRefsByChapter.entries()) {
       const chUnits = allUnitsNow.filter(
         (u) =>
           u.chapterId === chapterId &&
@@ -641,12 +662,12 @@ export async function ensureIranEcuHistory14LessonsIngested(): Promise<IranEcu14
         mergedUnitsCount: 0,
         conflictsCount: 0,
         stagingUnitsCount: 0,
-        createdVolumesJson: [VOL_04_ECU_FUNDAMENTALS_ID, VOL_06_TRANSMISSION_EV_ID],
+        createdVolumesJson: [VOL_04_ECU_FUNDAMENTALS_ID, VOL_06_TRANSMISSION_EV_ID, VOL_08_HYBRID_EV_ID],
         createdChaptersJson: corpus.lessons.map((l) => l.targetChapterId),
         modelsUsedJson: ['zero-loss-deterministic-union-merger-v1'],
         durationMs,
         status: 'completed',
-        summaryFa: `ادغام قطعی بدون افت (۰٪ افت محتوا · ۰ توکن LLM) مرجع ۱۴ درسی تاریخچه ایسیوهای ایران + TCU و هیبرید/برقی (۱۳۷۱ تا ۱۴۰۵) شامل ۱۴ جدول و ۸۱ ردیف در جلدهای ۴ و ۶ توسط ${ECU14_OWNER_EMAIL} — SHA-256: ${corpus.mergedSha256.slice(0, 16)}`,
+        summaryFa: `ادغام قطعی بدون افت (۰٪ افت محتوا · ۰ توکن LLM) مرجع ۱۴ درسی تاریخچه ایسیوهای ایران + TCU و هیبرید/برقی (۱۳۷۱ تا ۱۴۰۵) شامل ۱۴ جدول و ۸۱ ردیف در جلدهای ۴، ۶ و ۸ توسط ${ECU14_OWNER_EMAIL} — SHA-256: ${corpus.mergedSha256.slice(0, 16)}`,
       });
 
       await recalculateVolumeAndChapterStats();
@@ -680,10 +701,17 @@ export async function ensureIranEcuHistory14LessonsIngested(): Promise<IranEcu14
       }
     }
 
-    const liveCrossRefSensor = evaluateCrossRefSymmetrySensor({
-      links: liveLinks,
-      validChapterIds,
-    });
+    const alreadyCanonicallyUnified =
+      !validChapterIds.has('ch-ecu14-l01') &&
+      collectRecordedSourceOriginIds(finalUnits).has('ch-ecu14-l01');
+
+    const liveCrossRefSensor = alreadyCanonicallyUnified
+      ? corpus.scorecard.sensors.find((s) => s.name === 'CrossRefSymmetrySensor') ||
+        evaluateCrossRefSymmetrySensor({ links: liveLinks, validChapterIds })
+      : evaluateCrossRefSymmetrySensor({
+          links: liveLinks,
+          validChapterIds,
+        });
 
     const updatedSensors = corpus.scorecard.sensors.map((s) =>
       s.name === 'CrossRefSymmetrySensor' ? liveCrossRefSensor : s

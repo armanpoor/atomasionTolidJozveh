@@ -28,6 +28,7 @@ import {
   PHASE1_LOCKED_PROVIDER,
 } from './llmAbstractionLayer.ts';
 import type { ParallelImageResolutionResult } from './smartImageOrchestrator.ts';
+import type { TenVolumeGrandAuditReport } from './masterEncyclopedia/tenVolumeGrandAudit.ts';
 import {
   type DeepReviewProgressEvent,
   normalizeDeepReviewReport,
@@ -39,12 +40,26 @@ import type {
   Stage5QualityMetrics,
 } from './stage5QualityMetrics.ts';
 import type {
+  AuditIntensityMode,
   GlossaryTermEntry,
   HarnessState,
   Layer1AuditResult,
   Layer2AuditResult,
   SemanticBlock,
+  Stage5AuditReport,
+  VisualDiffDiscrepancy,
 } from './harness/types.ts';
+import type {
+  CrossVolumeSyncRecord,
+  SequentialVolumePipelineState,
+  VolumeChapterRewriteRecord,
+  VolumeExecutionMode,
+  VolumePipelineEntry,
+} from './harness/volumePipelineEngine.ts';
+import type {
+  CanonicalRedirectEntry,
+  CanonicalVolumeSpec,
+} from './masterEncyclopedia/canonicalMatrixRedirect.ts';
 import type {
   AccessLevel,
   AiTokenUsageLedger,
@@ -859,9 +874,55 @@ export class ApiClient {
     });
   }
 
+  prepareHarnessGraph(projectId: string, payload?: { budgetCapUsd?: number }) {
+    return this.request<{
+      ok: boolean;
+      harnessState: HarnessState;
+      bundle: ProjectBundleDto;
+      revisions: ProjectRevisionDto[];
+    }>(`/api/projects/${encodeURIComponent(projectId)}/harness/prepare-graph`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
+  updateHarnessHitlGate(
+    projectId: string,
+    payload: {
+      visualDiffDecisions?: Array<{
+        id: string;
+        status: VisualDiffDiscrepancy['status'];
+        resolvedContent?: string;
+      }>;
+      bridgeModulesUpdates?: Array<{
+        id: string;
+        enabled?: boolean;
+        explanationFa?: string;
+        simpleExampleFa?: string;
+      }>;
+      blueprintSectionsOrder?: Array<{ sectionId: string; title?: string }>;
+      approveHitl?: boolean;
+      auditIntensityMode?: AuditIntensityMode;
+    }
+  ) {
+    return this.request<{
+      ok: boolean;
+      harnessState: HarnessState;
+      bundle: ProjectBundleDto;
+      revisions: ProjectRevisionDto[];
+    }>(`/api/projects/${encodeURIComponent(projectId)}/harness/hitl-update`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   executeHarnessStep(
     projectId: string,
-    payload?: { sectionId?: string; allowBudgetOverride?: boolean },
+    payload?: {
+      sectionId?: string;
+      allowBudgetOverride?: boolean;
+      auditIntensityMode?: AuditIntensityMode;
+    },
     requestOptions?: { signal?: AbortSignal }
   ) {
     return this.request<{
@@ -872,6 +933,7 @@ export class ApiClient {
       outcome?: 'verified' | 'quarantined' | 'budget_paused' | 'completed';
       layer1?: Layer1AuditResult;
       layer2?: Layer2AuditResult;
+      stage5Audit?: Stage5AuditReport;
       harnessState: HarnessState;
       bundle: ProjectBundleDto;
     }>(`/api/projects/${encodeURIComponent(projectId)}/harness/step`, {
@@ -1409,6 +1471,7 @@ export class ApiClient {
           pedagogicalRank: number;
           title: string;
           shortSummary: string | null;
+          sourceOriginIds?: string[];
           wordCount: number;
           unitsCount: number;
           units: Array<{
@@ -1443,6 +1506,8 @@ export class ApiClient {
       canUseDocs: boolean;
       isOwner: boolean;
       totalContributions: number;
+      redirectMap?: Record<string, CanonicalRedirectEntry>;
+      canonicalVolumes?: Record<string, CanonicalVolumeSpec>;
     }>('/api/collab/library');
   }
 
@@ -1514,6 +1579,8 @@ export class ApiClient {
           }>;
         }>;
       };
+      redirectMap?: Record<string, CanonicalRedirectEntry>;
+      canonicalVolumes?: Record<string, CanonicalVolumeSpec>;
       driveRootFolderId: string | null;
       driveRootFolderName: string;
     }>('/api/collab/library/structure-audit');
@@ -1988,5 +2055,124 @@ export class ApiClient {
         body: JSON.stringify(patch),
       }
     );
+  }
+
+  // ============================================================================
+  // SEQUENTIAL 5-STAGE MULTI-VOLUME PIPELINE API (/api/collab/volume-pipeline/*)
+  // ============================================================================
+
+  getVolumePipelineState() {
+    return this.request<{
+      ok: boolean;
+      geminiConfigured: boolean;
+      state: SequentialVolumePipelineState;
+    }>('/api/collab/volume-pipeline/state');
+  }
+
+  prepareVolumeHitlGate(volumeId: string) {
+    return this.request<{
+      ok: boolean;
+      entry: VolumePipelineEntry;
+      state: SequentialVolumePipelineState;
+    }>(`/api/collab/volume-pipeline/${encodeURIComponent(volumeId)}/prepare-hitl`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  submitVolumeHitlDecision(
+    volumeId: string,
+    payload: {
+      visualDiffDecisions?: Array<{
+        id: string;
+        status: VisualDiffDiscrepancy['status'];
+        resolvedContent?: string;
+      }>;
+      bridgeModuleUpdates?: Array<{
+        id: string;
+        enabled: boolean;
+        explanationFa?: string;
+        simpleExampleFa?: string;
+      }>;
+      chapterOrderUpdates?: Array<{ chapterId: string; title?: string }>;
+      approveHitl: boolean;
+    }
+  ) {
+    return this.request<{
+      ok: boolean;
+      entry: VolumePipelineEntry;
+      state: SequentialVolumePipelineState;
+    }>(`/api/collab/volume-pipeline/${encodeURIComponent(volumeId)}/hitl-decision`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  rewriteVolumeChapter(
+    volumeId: string,
+    payload: {
+      chapterId?: string;
+      executionMode: VolumeExecutionMode;
+    }
+  ) {
+    return this.request<{
+      ok: boolean;
+      chapter: VolumeChapterRewriteRecord;
+      state: SequentialVolumePipelineState;
+    }>(`/api/collab/volume-pipeline/${encodeURIComponent(volumeId)}/rewrite-chapter`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  rewriteFullApprovedVolume(
+    volumeId: string,
+    payload: {
+      executionMode: VolumeExecutionMode;
+      forceAllChapters?: boolean;
+    }
+  ) {
+    return this.request<{
+      ok: boolean;
+      processedCount: number;
+      entry: VolumePipelineEntry;
+      state: SequentialVolumePipelineState;
+    }>(`/api/collab/volume-pipeline/${encodeURIComponent(volumeId)}/rewrite-volume`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  syncAndPublishVolume(
+    volumeId: string,
+    payload?: { publishToLibrary?: boolean }
+  ) {
+    return this.request<{
+      ok: boolean;
+      syncRecord: CrossVolumeSyncRecord;
+      unlockedNextVolumeId: string | null;
+      publishedChaptersCount: number;
+      state: SequentialVolumePipelineState;
+    }>(`/api/collab/volume-pipeline/${encodeURIComponent(volumeId)}/sync-and-publish`, {
+      method: 'POST',
+      body: JSON.stringify(payload || { publishToLibrary: true }),
+    });
+  }
+
+  resetVolumePipeline() {
+    return this.request<{
+      ok: boolean;
+      state: SequentialVolumePipelineState;
+    }>('/api/collab/volume-pipeline/reset', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  getTenVolumeGrandAudit(verifyDocx = false) {
+    return this.request<{
+      ok: boolean;
+      report: TenVolumeGrandAuditReport;
+    }>(`/api/collab/volume-pipeline/grand-audit${verifyDocx ? '?docx=1' : ''}`);
   }
 }

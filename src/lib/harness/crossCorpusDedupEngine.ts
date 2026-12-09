@@ -234,18 +234,18 @@ const SUBSECTION_DEDUP_RULES: Record<string, DedupRuleSpec> = {
     ],
   },
 
-  // Lesson 7: 7-4 5 programming methods already covered in Vol 10 ch-prog-l03 & ch-prog-l04
+  // Lesson 7: 7-4 5 programming methods already covered in Vol 4 ch-prog-l03 & ch-prog-l04
   '7-4': {
     status: 'ALREADY_COVERED_CROSSREF',
-    existingCoveredVolumeId: VOL_10_REMAP_WINOLS_ID,
+    existingCoveredVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
     existingCoveredChapterId: 'ch-prog-l03',
     existingCoveredAnchorId: 'prog:obd-bench-boot-jtag-gpt',
-    existingCoveredTitleFa: 'روش‌های پنج‌گانه دسترسی پروگرامرها: OBD / Bench / Boot / GPT / JTAG (جلد ۱۰: ch-prog-l03 و ch-prog-l04)',
+    existingCoveredTitleFa: 'روش‌های پنج‌گانه دسترسی پروگرامرها: OBD / Bench / Boot / GPT / JTAG (جلد ۴: ch-prog-l03 و ch-prog-l04)',
     rationaleFa:
-      'پروتکل‌های پنج‌گانه برنامه‌ریزی (OBD، Bench، K-TAG/Boot، GPT و JTAG) و معرفی پروگرامرها قبلاً با جزئیات کامل در جلد ۱۰ (فصول ch-prog-l03 و ch-prog-l04) ثبت شده‌اند؛ برای جلوگیری از تکرار، بدنه حذف و ارجاع متقابل دقیق ثبت شد.',
+      'پروتکل‌های پنج‌گانه برنامه‌ریزی (OBD، Bench، K-TAG/Boot، GPT و JTAG) و معرفی پروگرامرها قبلاً با جزئیات کامل در جلد ۴ (فصول ch-prog-l03 و ch-prog-l04) ثبت شده‌اند؛ برای جلوگیری از تکرار، بدنه حذف و ارجاع متقابل دقیق ثبت شد.',
     preservedExclusiveHighlightsFa: [
       'جلوگیری از درج مجدد توضیحات تکراری OBD/Bench/Boot/GPT/JTAG در جلد ۴',
-      'ارجاع متقابل به ch-prog-l03 و ch-prog-l04 در جلد ۱۰ و حفظ ردیابی شکل ۷-۴',
+      'ارجاع متقابل به ch-prog-l03 و ch-prog-l04 در جلد ۴ و حفظ ردیابی شکل ۷-۴',
     ],
   },
 };
@@ -550,13 +550,13 @@ export function runCrossCorpusDedupForLesson(params: {
 // ============================================================================
 
 const SUBSECTION_DEDUP_RULES_PART2: Record<string, DedupRuleSpec> = {
-  // Lesson 11-1 overlaps Vol 10 ch-prog-l01 -> keep exclusive TNM 5000/7000 hardware ports & OBD option warnings
+  // Lesson 11-1 overlaps Vol 4 ch-prog-l01 -> keep exclusive TNM 5000/7000 hardware ports & OBD option warnings
   '11-1': {
     status: 'DELTA_ENRICHMENT',
-    existingCoveredVolumeId: VOL_10_REMAP_WINOLS_ID,
+    existingCoveredVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
     existingCoveredChapterId: 'ch-prog-l01',
     existingCoveredAnchorId: 'prog:hardware-architecture',
-    existingCoveredTitleFa: 'مبانی سخت‌افزار پروگرامرها در جلد ۱۰ (ch-prog-l01)',
+    existingCoveredTitleFa: 'مبانی سخت‌افزار پروگرامرها در جلد ۴ (ch-prog-l01)',
     rationaleFa:
       'معرفی عمومی تفاوت دیاگ با پروگرمر و سخت‌افزار پروگرمرها قبلاً در ch-prog-l01 ثبت شده است؛ صرفاً دلتای انحصاری سخت‌افزار TNM 5000/7000، پورت‌ها و مبدل‌های ZIF/OBD و بلوپرینت شکل ۱۱-۱ استخراج شد.',
     preservedExclusiveHighlightsFa: [
@@ -570,13 +570,13 @@ const SUBSECTION_DEDUP_RULES_PART2: Record<string, DedupRuleSpec> = {
     ],
   },
 
-  // Lesson 11-6 overlaps Vol 10 ch-s5a-ecu-binary-hex-endian -> keep Swap Bytes & ORI/MOD archive rules
+  // Lesson 11-6 overlaps Vol 5 ch-s5a-ecu-binary-hex-endian -> keep Swap Bytes & ORI/MOD archive rules
   '11-6': {
     status: 'DELTA_ENRICHMENT',
-    existingCoveredVolumeId: VOL_10_REMAP_WINOLS_ID,
+    existingCoveredVolumeId: VOL_05_ADVANCED_REMAP_ID,
     existingCoveredChapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID,
     existingCoveredAnchorId: 's5a:endianness-lohi-hilo',
-    existingCoveredTitleFa: 'ساختار بافر ۸ و ۱۶ بیتی و اندیان در سشن ۵A (درس ۲)',
+    existingCoveredTitleFa: 'ساختار بافر ۸ و ۱۶ بیتی و اندیان در جلد ۵ (سشن ۵A درس ۲)',
     rationaleFa:
       'تئوری ۸/۱۶ بیتی و LoHi/HiLo در سشن ۵A پوشش کامل دارد؛ صرفاً دلتای کارگاهی منطق Swap Bytes در TNM ECU Kit، فایل بازیابی Bitmap و استاندارد نام‌گذاری ORI/MOD حفظ شد.',
     preservedExclusiveHighlightsFa: [
@@ -660,13 +660,13 @@ const SUBSECTION_DEDUP_RULES_PART2: Record<string, DedupRuleSpec> = {
     ],
   },
 
-  // Lesson 15-6 overlaps Vol 10 ch-remap-05 -> keep Iran ECU Factor & Offset reference table
+  // Lesson 15-6 overlaps Vol 5 ch-remap-05 -> keep Iran ECU Factor & Offset reference table
   '15-6': {
     status: 'DELTA_ENRICHMENT',
-    existingCoveredVolumeId: VOL_10_REMAP_WINOLS_ID,
+    existingCoveredVolumeId: VOL_05_ADVANCED_REMAP_ID,
     existingCoveredChapterId: 'ch-remap-05',
     existingCoveredAnchorId: 'remap:axis-factor-unit',
-    existingCoveredTitleFa: 'مبانی محور، فکتور و واحد در جلد ۱۰ (ch-remap-05) و درس ۵ سشن ۵A',
+    existingCoveredTitleFa: 'مبانی محور، فکتور و واحد در جلد ۵ (ch-remap-05) و درس ۵ سشن ۵A',
     rationaleFa:
       'تعاریف نظری Factor و Offset پیش‌تر در ch-remap-05 و درس ۵ سشن ۵A ثبت شده‌اند؛ در اینجا جدول عملی ضرایب تبدیل پرکاربرد ایسیوهای بازار ایران (بوش 0.75، زیمنس 0.375/-48، دمای آب، لاندا و EGT) و نکات عددی حفظ شد.',
     preservedExclusiveHighlightsFa: [
@@ -786,11 +786,11 @@ export function runCrossCorpusDedupForHalf2Lesson(params: {
                   : block.sectionCode === '18-3'
                     ? { vol: VOL_09_DYNO_TOOLS_ID, ch: 'vol9_l10', anchor: 'vol9:knock-retard-graph' }
                     : block.sectionCode === '20-3'
-                      ? { vol: 'vol-ref-03-diagnostics-dtc', ch: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID, anchor: 's5a:multiplex-7nodes-diagnostics' }
+                      ? { vol: VOL_05_ADVANCED_REMAP_ID, ch: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID, anchor: 's5a:multiplex-7nodes-diagnostics' }
                       : block.sectionCode === '20-6'
                         ? { vol: VOL_01_ENGINE_MECHANICS_ID, ch: CH_S5A_TORQUE_KNOCK_PLUGS_ID, anchor: 's5a:spark-plug-ngk-vs-bosch' }
                         : block.sectionCode === '14-1' || block.sectionCode === '15-1'
-                          ? { vol: VOL_10_REMAP_WINOLS_ID, ch: CH_S5A_PHILOSOPHY_STAGES_ID, anchor: 's5a:winols-factor-offset-vocab' }
+                          ? { vol: VOL_05_ADVANCED_REMAP_ID, ch: CH_S5A_PHILOSOPHY_STAGES_ID, anchor: 's5a:winols-factor-offset-vocab' }
                           : null;
 
       decisions.push({

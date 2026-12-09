@@ -9,9 +9,11 @@ import {
   saveHarnessStateLocal,
 } from '../lib/harness/harnessStore';
 import type {
+  AuditIntensityMode,
   GlossaryTermEntry,
   HarnessState,
   SemanticBlock,
+  VisualDiffDiscrepancy,
 } from '../lib/harness/types';
 
 export interface HarnessRoutingInfo {
@@ -25,6 +27,7 @@ export interface UseHarnessRunnerResult {
   harnessState: HarnessState | null;
   routingInfo: HarnessRoutingInfo | null;
   initializing: boolean;
+  preparingGraph: boolean;
   approving: boolean;
   running: boolean;
   steppingSectionId: string | null;
@@ -35,10 +38,29 @@ export interface UseHarnessRunnerResult {
   lastStepMessage: string | null;
   avgStepLatencyMs: number | null;
   etaSeconds: number | null;
+  auditIntensityMode: AuditIntensityMode;
+  setAuditIntensityMode: (mode: AuditIntensityMode) => void;
   initBlueprint: (options?: {
     budgetCapUsd?: number;
     forceReset?: boolean;
     validationDomain?: ValidationDomain;
+  }) => Promise<void>;
+  prepareStages1To3Graph: (options?: { budgetCapUsd?: number }) => Promise<void>;
+  updateHitlGate: (payload: {
+    visualDiffDecisions?: Array<{
+      id: string;
+      status: VisualDiffDiscrepancy['status'];
+      resolvedContent?: string;
+    }>;
+    bridgeModulesUpdates?: Array<{
+      id: string;
+      enabled?: boolean;
+      explanationFa?: string;
+      simpleExampleFa?: string;
+    }>;
+    blueprintSectionsOrder?: Array<{ sectionId: string; title?: string }>;
+    approveHitl?: boolean;
+    auditIntensityMode?: AuditIntensityMode;
   }) => Promise<void>;
   approveAndOptionallyStart: (options?: {
     budgetCapUsd?: number;
@@ -74,6 +96,7 @@ export function useHarnessRunner(params: {
   const [harnessState, setHarnessState] = useState<HarnessState | null>(null);
   const [routingInfo, setRoutingInfo] = useState<HarnessRoutingInfo | null>(null);
   const [initializing, setInitializing] = useState(false);
+  const [preparingGraph, setPreparingGraph] = useState(false);
   const [approving, setApproving] = useState(false);
   const [running, setRunning] = useState(false);
   const [steppingSectionId, setSteppingSectionId] = useState<string | null>(null);
@@ -84,6 +107,7 @@ export function useHarnessRunner(params: {
   const [lastStepMessage, setLastStepMessage] = useState<string | null>(null);
   const [avgStepLatencyMs, setAvgStepLatencyMs] = useState<number | null>(null);
   const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
+  const [auditIntensityMode, setAuditIntensityMode] = useState<AuditIntensityMode>('full_3_layer');
 
   const pauseRequestedRef = useRef(false);
   const activeRunRef = useRef(false);
@@ -141,6 +165,9 @@ export function useHarnessRunner(params: {
       const reconciled = reconcileHarnessStates(cloudState, localState);
       if (cancelled || activeRunRef.current) return;
       setHarnessState(reconciled);
+      if (reconciled?.auditIntensityMode) {
+        setAuditIntensityMode(reconciled.auditIntensityMode);
+      }
       if (reconciled) {
         await saveHarnessStateLocal(reconciled, ownerUid);
       }
@@ -189,6 +216,70 @@ export function useHarnessRunner(params: {
     [api, projectId, ownerUid, onBundleUpdated]
   );
 
+  const prepareStages1To3Graph = useCallback(
+    async (options?: { budgetCapUsd?: number }) => {
+      if (!projectId) return;
+      setPreparingGraph(true);
+      setError(null);
+      try {
+        const res = await api.prepareHarnessGraph(projectId, options);
+        setHarnessState(res.harnessState);
+        await saveHarnessStateLocal(res.harnessState, ownerUid);
+        onBundleUpdated(res.bundle, res.revisions);
+        setLastStepMessage(
+          `مراحل ۱ تا ۳ اجرا شد: پوشش ${res.harnessState.stageArtifacts?.spanCoveragePercent ?? 100}٪ بازه‌ها، ${res.harnessState.stageArtifacts?.knowledgeUnits.length ?? 0} واحد دانش و ${res.harnessState.stageArtifacts?.bridgeModules.length ?? 0} ماژول پیش‌نیاز پنهان.`
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'خطا در آماده‌سازی گراف دانش مراحل ۱ تا ۳.');
+      } finally {
+        setPreparingGraph(false);
+      }
+    },
+    [api, projectId, ownerUid, onBundleUpdated]
+  );
+
+  const updateHitlGate = useCallback(
+    async (payload: {
+      visualDiffDecisions?: Array<{
+        id: string;
+        status: VisualDiffDiscrepancy['status'];
+        resolvedContent?: string;
+      }>;
+      bridgeModulesUpdates?: Array<{
+        id: string;
+        enabled?: boolean;
+        explanationFa?: string;
+        simpleExampleFa?: string;
+      }>;
+      blueprintSectionsOrder?: Array<{ sectionId: string; title?: string }>;
+      approveHitl?: boolean;
+      auditIntensityMode?: AuditIntensityMode;
+    }) => {
+      if (!projectId) return;
+      setApproving(true);
+      setError(null);
+      try {
+        const res = await api.updateHarnessHitlGate(projectId, payload);
+        setHarnessState(res.harnessState);
+        if (res.harnessState.auditIntensityMode) {
+          setAuditIntensityMode(res.harnessState.auditIntensityMode);
+        }
+        await saveHarnessStateLocal(res.harnessState, ownerUid);
+        onBundleUpdated(res.bundle, res.revisions);
+        setLastStepMessage(
+          payload.approveHitl
+            ? 'دروازه انسانی سه‌گزارشی (HITL Gate) با موفقیت تأیید شد.'
+            : 'تغییرات گزارش‌های دروازه انسانی ذخیره شد.'
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'خطا در ثبت تصمیمات دروازه انسانی.');
+      } finally {
+        setApproving(false);
+      }
+    },
+    [api, projectId, ownerUid, onBundleUpdated]
+  );
+
   const runLoop = useCallback(
     async (allowBudgetOverride = false) => {
       if (!projectId || activeRunRef.current) return;
@@ -219,6 +310,7 @@ export function useHarnessRunner(params: {
             projectId,
             {
               allowBudgetOverride: overrideForNext,
+              auditIntensityMode,
             },
             { signal: controller.signal }
           );
@@ -272,7 +364,7 @@ export function useHarnessRunner(params: {
         setSteppingSectionId(null);
       }
     },
-    [api, projectId, ownerUid, onBundleUpdated, updateEtaMetrics]
+    [api, projectId, ownerUid, onBundleUpdated, updateEtaMetrics, auditIntensityMode]
   );
 
   const approveAndOptionallyStart = useCallback(
@@ -337,6 +429,7 @@ export function useHarnessRunner(params: {
           {
             sectionId: options?.sectionId,
             allowBudgetOverride: Boolean(options?.allowBudgetOverride),
+            auditIntensityMode,
           },
           { signal: controller.signal }
         );
@@ -374,7 +467,7 @@ export function useHarnessRunner(params: {
         setSteppingSectionId(null);
       }
     },
-    [api, projectId, ownerUid, onBundleUpdated, updateEtaMetrics]
+    [api, projectId, ownerUid, onBundleUpdated, updateEtaMetrics, auditIntensityMode]
   );
 
   const resolveQuarantine = useCallback(
@@ -455,6 +548,7 @@ export function useHarnessRunner(params: {
     harnessState,
     routingInfo,
     initializing,
+    preparingGraph,
     approving,
     running,
     steppingSectionId,
@@ -465,7 +559,11 @@ export function useHarnessRunner(params: {
     lastStepMessage,
     avgStepLatencyMs,
     etaSeconds,
+    auditIntensityMode,
+    setAuditIntensityMode,
     initBlueprint,
+    prepareStages1To3Graph,
+    updateHitlGate,
     approveAndOptionallyStart,
     startRun,
     pauseRun,

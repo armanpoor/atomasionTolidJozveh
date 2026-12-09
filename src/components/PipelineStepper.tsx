@@ -126,7 +126,7 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
 
       {/* Interactive Stage Buttons */}
       <ol
-        className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+        className="flex overflow-x-auto sm:flex-wrap items-center gap-1.5 sm:gap-2 pb-1 sm:pb-0 touch-pan-x"
         aria-label="مراحل تدوین کتاب"
       >
         {BOOK_WORKFLOW_STAGES.map((item) => {
@@ -192,7 +192,7 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({
       </ol>
 
       {/* Single-Responsibility Stage Scope Line */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EDE6] pt-1.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EDE6] dark:border-[#263142] pt-1.5 text-[11px] text-[#57534E] dark:text-[#A8B3C5]">
         <span>
           <strong className="text-[#1E3A5F] dark:text-[#7EB3F5]">وظیفه این مرحله:</strong>{' '}
           {activeMeta.singleResponsibilityFa}

@@ -399,11 +399,33 @@ function demoteInternalH1Headings(markdown: string): string {
  *    repeating `نام ایسیو` in both tables so zero horizontal overflow occurs on A4 pages.
  * 2. Promotes standalone `💡 نکته آموزشی` / `⛔` / `⚠️` paragraphs into styled Word callouts.
  */
-function normalizeDocxBlocksForA4(blocks: ContentBlock[], idPrefix: string): ContentBlock[] {
+function normalizeDocxBlocksForA4(
+  blocks: ContentBlock[],
+  idPrefix: string,
+  loadAsset?: LocalAssetLoader
+): ContentBlock[] {
   const out: ContentBlock[] = [];
   let seq = 0;
 
   for (const blk of blocks) {
+    if (
+      blk.type === 'image' &&
+      typeof blk.dataUrl === 'string' &&
+      !blk.dataUrl.includes('base64,') &&
+      loadAsset
+    ) {
+      const loaded = loadAsset(blk.dataUrl);
+      if (loaded) {
+        out.push({
+          ...blk,
+          dataUrl: loaded.dataUrl,
+          mimeType: loaded.mimeType,
+          widthPx: loaded.widthPx ?? blk.widthPx,
+          heightPx: loaded.heightPx ?? blk.heightPx,
+        });
+        continue;
+      }
+    }
     if (blk.type === 'table' && isBosch16ColMasterTable(blk.headers)) {
       const split = splitBosch16ColTableToPartAB(blk.headers, blk.rows);
       out.push({
@@ -691,6 +713,14 @@ export function buildParsedBookForEncyclopedia(params: {
       const chSourceSet = new Set<string>();
       let chWordCount = 0;
 
+      const chapterInlineAssetSrcs = new Set<string>();
+      for (const chUnit of chUnits) {
+        const { cleanMarkdown: preScan } = stripBase64ImagesFromMarkdown(chUnit.cleanText);
+        for (const m of preScan.matchAll(/!\[[^\]]*\]\((\/assets\/[^)\s]+)\)/g)) {
+          if (m[1]) chapterInlineAssetSrcs.add(m[1].trim());
+        }
+      }
+
       if (ch.shortSummary?.trim()) {
         introBlocks.push({
           type: 'callout',
@@ -732,10 +762,13 @@ export function buildParsedBookForEncyclopedia(params: {
               .split(/\s+/)
               .filter(Boolean).length;
 
-          // 1. Embed local high-resolution technical figures cleanly (e.g. Vol 4 hardware photos & Vol 1–9 diagrams)
+          // 1. Embed local high-resolution technical figures cleanly when NOT already inline in Markdown
+          const { cleanMarkdown } = stripBase64ImagesFromMarkdown(u.cleanText);
+
           if (Array.isArray(meta.figureAssets)) {
             for (const rawFig of meta.figureAssets as Array<Record<string, unknown>>) {
-              const src = String(rawFig.src || '');
+              const src = String(rawFig.src || '').trim();
+              if (!src || chapterInlineAssetSrcs.has(src)) continue;
               const caption = String(rawFig.captionFa || rawFig.altFa || 'تصویر مرجع سخت‌افزار');
               const connectionFa =
                 typeof rawFig.connectionFa === 'string' ? rawFig.connectionFa.trim() : '';
@@ -773,14 +806,14 @@ export function buildParsedBookForEncyclopedia(params: {
           }
 
           // 2. Parse Markdown content into structured Sections & Blocks
-          const { cleanMarkdown } = stripBase64ImagesFromMarkdown(u.cleanText);
           const preparedUnitMd = `# سرمقاله\n\n${demoteInternalH1Headings(cleanMarkdown.trim())}`;
           const parsedUnit = parseMarkdownDocument(preparedUnitMd, srcName || `${ch.id}.md`);
 
           for (const parsedCh of parsedUnit.chapters) {
             const normalizedIntro = normalizeDocxBlocksForA4(
               parsedCh.introBlocks,
-              `${u.id}_intro`
+              `${u.id}_intro`,
+              loadAsset
             );
             for (const b of normalizedIntro) {
               if (sections.length > 0) {
@@ -798,7 +831,8 @@ export function buildParsedBookForEncyclopedia(params: {
 
               let finalBlocks: ContentBlock[] = normalizeDocxBlocksForA4(
                 sec.blocks,
-                `${u.id}_${sec.id}`
+                `${u.id}_${sec.id}`,
+                loadAsset
               );
 
               if (isWorkshopRedLinesSection && finalBlocks.length > 0) {
@@ -1094,7 +1128,12 @@ export function buildParsedBookForEncyclopedia(params: {
     const volNb5Units = activeVerified.filter((u) => {
       if (u.volumeId !== vol.id) return false;
       const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-      return Boolean(m.nb5Session3);
+      const origins = Array.isArray(m.sourceOriginIds) ? (m.sourceOriginIds as string[]) : [];
+      return (
+        Boolean(m.nb5Session3) ||
+        m.sessionNumber === 3 ||
+        origins.some((id) => typeof id === 'string' && id.startsWith('ch-nb5-'))
+      );
     });
     if (volNb5Units.length > 0) {
       const firstMeta = (volNb5Units[0].technicalMetadataJson || {}) as Record<string, unknown>;
@@ -1155,7 +1194,11 @@ export function buildParsedBookForEncyclopedia(params: {
     const volSession4Units = activeVerified.filter((u) => {
       if (u.volumeId !== vol.id) return false;
       const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-      return m.sessionNumber === 4;
+      const origins = Array.isArray(m.sourceOriginIds) ? (m.sourceOriginIds as string[]) : [];
+      return (
+        m.sessionNumber === 4 ||
+        origins.some((id) => typeof id === 'string' && id.startsWith('ch-s4-'))
+      );
     });
     if (volSession4Units.length > 0) {
       const firstMeta = (volSession4Units[0].technicalMetadataJson || {}) as Record<string, unknown>;

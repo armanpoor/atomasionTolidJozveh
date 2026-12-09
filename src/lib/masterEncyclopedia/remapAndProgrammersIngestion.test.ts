@@ -214,12 +214,17 @@ describe('ECU Remap Encyclopedia (22 Ch + 3 App) & Programmers Textbook (17 Less
     assert.ok(vol4Chapters.some((c) => c.id === 'ch-prog-l01'));
     assert.ok(vol4Chapters.some((c) => c.id === 'ch-prog-l17'));
 
-    // Verify Vol 10 has all 22 chapters + appendices AND existing Dyno/WinOLS chapters
+    // Verify Vol 5 receives foundational remap chapters ch-remap-04..08 and Vol 10 preserves practical ECU chapters + appendices
+    const vol5Chapters = chapters.filter((c) => c.volumeId === 'vol-ref-05-advanced-remap-winols');
     const vol10Chapters = chapters.filter((c) => c.volumeId === VOL_10_REMAP_ID);
-    assert.ok(vol10Chapters.some((c) => c.id === 'ch-remap-01'));
+    assert.ok(vol5Chapters.some((c) => c.id === 'ch-remap-04'));
+    assert.ok(vol5Chapters.some((c) => c.id === 'ch-remap-08'));
     assert.ok(vol10Chapters.some((c) => c.id === 'ch-remap-22'));
     assert.ok(vol10Chapters.some((c) => c.id === 'ch-remap-app-1'));
-    assert.ok(vol10Chapters.length >= 28, `Vol 10 should preserve existing chapters + 26 new chapters/appendices (got ${vol10Chapters.length})`);
+    assert.ok(
+      vol5Chapters.length + vol10Chapters.length >= 28,
+      `Vol 5 + Vol 10 should preserve existing chapters + 26 remap chapters/appendices (got ${vol5Chapters.length} + ${vol10Chapters.length})`
+    );
 
     // Verify strict sovereign owner attribution on newly created units
     const newUnits = units.filter((u) => u.id.startsWith('ch-prog-') || u.id.startsWith('ch-remap-'));

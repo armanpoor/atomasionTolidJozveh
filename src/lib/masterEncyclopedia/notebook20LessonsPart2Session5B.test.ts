@@ -232,8 +232,8 @@ describe('Session 5B: 20-Lesson Book Part 2 (Lessons 11–20) Deterministic Inte
     await ensureAllOfficialEncyclopediaIngested();
 
     const volumes = await listMasterVolumes();
-    // Strictly 0 new volumes beyond the 8 official volumes
-    assert.equal(volumes.length, 8, `Expected 8 volumes, found ${volumes.length}`);
+    // Strictly 0 new volumes beyond the 10 official volumes
+    assert.equal(volumes.length, 10, `Expected 10 volumes, found ${volumes.length}`);
 
     const allChapters = await listMasterChapters();
     const allUnits = await listMasterKnowledgeUnits();

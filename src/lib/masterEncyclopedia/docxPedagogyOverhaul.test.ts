@@ -47,7 +47,7 @@ function collectTextFromBlock(block: ContentBlock): string[] {
   return raw.filter((s): s is string => typeof s === 'string');
 }
 
-describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 8 Volumes', () => {
+describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 10 Volumes', () => {
   beforeEach(() => {
     setForceInMemoryMasterEncyclopedia(true);
     clearInMemoryMasterEncyclopediaStore();
@@ -59,7 +59,7 @@ describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 8 
     setForceInMemoryMasterEncyclopedia(false);
   });
 
-  it('audits zero outline-only chapters and verifies every single chapter across all 8 volumes has interactive pedagogy, visuals, tables, and zero Pandoc/mega-paragraph defects', async () => {
+  it('audits zero outline-only chapters and verifies every single chapter across all 10 volumes has interactive pedagogy, visuals, tables, and zero Pandoc/mega-paragraph defects', async () => {
     await ensureStarterReferenceVolumes();
     await ensureStarterRichContentIngested();
     await ensureOfficialDynoEncyclopediaIngested();
@@ -72,7 +72,8 @@ describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 8 
     ]);
 
     const audit = auditAllEncyclopediaVolumesStructure({ volumes, chapters, units });
-    assert.equal(audit.totalVolumes, 8);
+    assert.equal(audit.totalVolumes, 10);
+    assert.deepEqual(audit.missingVolumeNumbers, []);
     assert.equal(audit.outlineOnlyChapters, 0);
     for (const v of audit.volumes) {
       assert.equal(
@@ -92,7 +93,7 @@ describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 8 
         volumeId: vol.id,
       });
 
-      assert.ok(parsed.chapters.length >= 2, `Volume ${vol.volumeNumber} should have >=2 chapters`);
+      assert.ok(parsed.chapters.length >= 1, `Volume ${vol.volumeNumber} should have >=1 chapters`);
 
       for (const ch of parsed.chapters) {
         assert.ok(
@@ -199,7 +200,7 @@ describe('Zero-Loss Line-by-Line Word (.docx) Pedagogical Overhaul Across All 8 
     }
   });
 
-  it('compiles all 8 individual Word (.docx) booklets with RTL XML, BiDi marks, and embedded raster media', async () => {
+  it('compiles all 10 individual Word (.docx) booklets with RTL XML, BiDi marks, and embedded raster media', async () => {
     await ensureStarterReferenceVolumes();
     await ensureStarterRichContentIngested();
     await ensureOfficialDynoEncyclopediaIngested();

@@ -1,12 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   cleanPandocAutomotiveMarkdown,
   computeDynoPhysicsSnapshot,
   computeAtmosphericCorrectionFactors,
   computeDraperKnockFrequency,
+  extractLessonNumber,
   parseDynoCorpusWithLock,
   ensureOfficialDynoEncyclopediaIngested,
+  resetDynoIngestorCacheForTests,
   buildDynoFoundationSvgPayload,
   buildTu5DynoChartPayload,
   buildAtmosphericSpecTablePayload,
@@ -177,5 +181,80 @@ describe('Phase 4 — Automotive Dyno & WinOLS Ingestion, Pure Physics & Harness
     const dynoLog = logs.find((l) => l.sourceFileName.includes('dyno'));
     assert.ok(dynoLog, 'Ingest log for dyno must be recorded');
     assert.ok(dynoLog.summaryFa?.includes(OWNER_EMAIL), 'Log summary must cite owner email');
+
+    const chapters = await listMasterChapters();
+    const vol9Foundation = chapters.filter((c) => c.volumeId === VOL_9_ID && /^vol9_f\d+$/.test(c.id));
+    assert.equal(vol9Foundation.length, 4, 'Volume 9 must contain strictly 4 unified foundation chapters');
+    for (let k = 5; k <= 17; k++) {
+      assert.equal(
+        chapters.some((c) => c.id === `vol9_f${k}`),
+        false,
+        `Legacy micro-chapter vol9_f${k} must not exist`
+      );
+    }
+  });
+
+  it('7. prevents Persian ordinal substring collisions (دوازدهم != دو, چهاردهم != چهار) and title truncation on real manuscripts', async () => {
+    assert.equal(extractLessonNumber('درس دوم: فیزیک گشتاور', 99), 2);
+    assert.equal(extractLessonNumber('درس دوازدهم: استخراج نقشه تنفسی VE و مرز MBT/Knock', 99), 12);
+    assert.equal(extractLessonNumber('درس چهارم: ضرایب تصحیح اتمسفری', 99), 4);
+    assert.equal(extractLessonNumber('درس چهاردهم: امضای عیوب مکانیکی تایم/کمپرس/فیلر/Valve Float', 99), 14);
+    assert.equal(extractLessonNumber('فصل یازدهم‌: تست کوست‌داون', 99), 11);
+    assert.equal(extractLessonNumber('درس بیستم: جمع‌بندی کالیبراسیون', 99), 20);
+
+    const dyno1Path = path.resolve(process.cwd(), 'public', 'assets', 'aistudio', 'dyno_b0cdc4f0.md');
+    const dyno2Path = path.resolve(process.cwd(), 'public', 'assets', 'aistudio', 'dyno2_9f9558f8.md');
+    const dyno1Raw = fs.readFileSync(dyno1Path, 'utf8');
+    const dyno2Raw = fs.readFileSync(dyno2Path, 'utf8');
+
+    const { chaptersVol9, chaptersVol10, scorecard } = parseDynoCorpusWithLock(dyno1Raw, dyno2Raw);
+
+    assert.equal(scorecard.unassignedCount, 0);
+    assert.equal(scorecard.zeroTruncationVerified, true);
+    assert.equal(chaptersVol9.length, 20, 'Volume 9 must have strictly 4 foundation chapters + 16 lessons = 20 chapters');
+    assert.equal(chaptersVol10.length, 4, 'Volume 10 must have strictly 4 WinOLS lessons (17..20)');
+
+    // Strictly 4 foundation chapters
+    const foundationIds = chaptersVol9.filter((c) => c.id.startsWith('vol9_f')).map((c) => c.id);
+    assert.deepEqual(foundationIds, ['vol9_f1', 'vol9_f2', 'vol9_f3', 'vol9_f4']);
+
+    // Every single lesson 1..16 exists independently in Vol 9 without collision
+    for (let n = 1; n <= 16; n++) {
+      const ch = chaptersVol9.find((c) => c.id === `vol9_l${n}`);
+      assert.ok(ch, `Volume 9 must contain independent chapter vol9_l${n}`);
+      assert.ok(ch.units.length > 0, `vol9_l${n} must contain parsed units`);
+      assert.equal(ch.title.includes('\n'), false, `Title of vol9_l${n} must not contain raw newlines`);
+    }
+
+    // Specific collision victims vol9_l12 & vol9_l14 must retain their true content separately from vol9_l2 & vol9_l4
+    const l2 = chaptersVol9.find((c) => c.id === 'vol9_l2')!;
+    const l12 = chaptersVol9.find((c) => c.id === 'vol9_l12')!;
+    const l4 = chaptersVol9.find((c) => c.id === 'vol9_l4')!;
+    const l14 = chaptersVol9.find((c) => c.id === 'vol9_l14')!;
+
+    const l12Text = l12.units.map((u) => u.cleanText).join('\n');
+    const l14Text = l14.units.map((u) => u.cleanText).join('\n');
+    assert.notEqual(l2.title, l12.title);
+    assert.notEqual(l4.title, l14.title);
+    assert.ok(/VE|MBT|راندمان\s*حجمی/i.test(l12Text) || /VE|MBT|راندمان/i.test(l12.title), 'vol9_l12 must contain VE & MBT content');
+    assert.ok(/Valve Float|کمپرس|تایم|فیلر/i.test(l14Text) || /کمپرس|فیلر|Valve Float/i.test(l14.title), 'vol9_l14 must contain mechanical fault signatures');
+
+    // Lessons 11, 13, 15 and foundation chapters must not have clipped/truncated titles
+    for (const id of ['vol9_f1', 'vol9_f2', 'vol9_f3', 'vol9_f4', 'vol9_l11', 'vol9_l13', 'vol9_l15']) {
+      const ch = chaptersVol9.find((c) => c.id === id);
+      assert.ok(ch && ch.title.length >= 15, `${id} must have a complete non-truncated title (got: ${ch?.title})`);
+    }
+
+    // All 4 Volume 10 lessons (17..20)
+    for (let n = 17; n <= 20; n++) {
+      assert.ok(chaptersVol10.some((c) => c.id === `vol10_l${n}`), `Volume 10 must contain vol10_l${n}`);
+    }
+
+    // Re-running ensureOfficialDynoEncyclopediaIngested after cache reset must be idempotent
+    resetDynoIngestorCacheForTests();
+    const rerun = await ensureOfficialDynoEncyclopediaIngested();
+    assert.equal(rerun.unassignedCount, 0);
+    assert.equal(rerun.vol9Chapters, 20);
+    assert.equal(rerun.vol10Chapters, 4);
   });
 });

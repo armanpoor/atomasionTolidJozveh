@@ -6,6 +6,7 @@ export type SemanticBlockKind =
   | 'paragraph'
   | 'callout_warning'
   | 'callout_tip'
+  | 'callout_scaffolding'
   | 'table'
   | 'formula'
   | 'step_list'
@@ -13,10 +14,14 @@ export type SemanticBlockKind =
   | 'source_conflict_flag'
   | 'figure_ref';
 
+export type PedagogicalLayerTag = 'scaffolding' | 'authoritative_core';
+
 export interface SemanticBlock {
   id: string;
   kind: SemanticBlockKind;
+  layer?: PedagogicalLayerTag;
   sourceChunkIds: string[];
+  sourceSpanIds?: string[];
   text?: string;
   title?: string;
   items?: string[];
@@ -30,19 +35,150 @@ export interface SemanticBlock {
   conflictTopic?: string;
   conflictSourceA?: string;
   conflictSourceB?: string;
-  /** Used by figure_ref for WinOLS / ECU image preservation */
+  /** Used by figure_ref / locked visual & table tokens ([[FIG_xxx]], [[TBL_xxx]]) */
   assetId?: string;
+  lockedToken?: string;
   caption?: string;
+}
+
+export type AuditIntensityMode = 'full_3_layer' | 'fast';
+
+export interface JudgeFamilyInfo {
+  judgeMode: 'cross_family' | 'stateless_adversarial_same_family';
+  authorProvider?: string;
+  authorModel: string;
+  judgeProvider: string;
+  judgeModel: string;
+  noteFa?: string;
+}
+
+export interface ReverseQaItem {
+  id: string;
+  targetFactId?: string;
+  questionFa: string;
+  expectedAnswerFa: string;
+  blindReaderAnswerFa: string;
+  matched: boolean;
+  gapNoteFa?: string;
+}
+
+export interface MisconceptionFinding {
+  id: string;
+  severity: 'error' | 'warning';
+  scaffoldingExcerptFa: string;
+  coreExcerptFa: string;
+  explanationFa: string;
+  suggestedFixFa?: string;
+}
+
+export interface NumericLedgerMeasurement {
+  raw: string;
+  sign: '+' | '-' | '';
+  value: string;
+  unit: string;
+  key: string;
+  sourceSpanIds?: string[];
+}
+
+export interface NumericLedgerFactorOffset {
+  kind: 'factor' | 'offset' | 'scale';
+  raw: string;
+  value: string;
+  sourceSpanIds?: string[];
+}
+
+export interface NumericInvariantLedger {
+  hexAddresses: string[];
+  ecuDtcCodes: string[];
+  pinNumbers: string[];
+  factorOffsets: NumericLedgerFactorOffset[];
+  measurements: NumericLedgerMeasurement[];
+  sourceSpanIds?: string[];
+}
+
+export interface SromDriftFinding {
+  id: string;
+  unitId: string;
+  severity: 'error' | 'warning';
+  driftType: 'dropped_conditional_modifier' | 'causal_direction_flipped' | 'inefficacy_negation_lost';
+  expectedModifiers: string[];
+  expectedCausalDirection: string;
+  explanationFa: string;
+  offendingExcerptFa?: string;
+}
+
+export interface BlindCoveClaimItem {
+  id: string;
+  questionFa: string;
+  outputClaimFa: string;
+  supportedBySource: boolean;
+  contradictsSource: boolean;
+  sourceSpanRef?: string;
+  noteFa?: string;
+}
+
+export interface Stage5AuditReport {
+  auditIntensityMode: AuditIntensityMode;
+  layer1DeterministicPassed: boolean;
+  numericInvariantGatePassed?: boolean;
+  chattyToneScrubbedCount?: number;
+  insufficientSourceDataFlags?: string[];
+  figureTableCoveragePercent: number;
+  missingLockedTokens: string[];
+  knowledgeUnitCoveragePercent: number;
+  uncoveredKnowledgeUnitIds: string[];
+  mechanicalGates: {
+    finishReason: string | null;
+    truncated: boolean;
+    lazyElisionPhrases: string[];
+    chattyToneRemnants?: string[];
+    wordsPerFactRatio: number;
+    minWordsPerFactRequired: number;
+    passed: boolean;
+  };
+  reverseQa?: {
+    executed: boolean;
+    questionsCount: number;
+    blindAnsweredCorrectlyCount: number;
+    insufficientOrWrongCount: number;
+    scorePercent: number;
+    items: ReverseQaItem[];
+    passed: boolean;
+  };
+  misconceptionAudit?: {
+    executed: boolean;
+    hasContradictions: boolean;
+    findings: MisconceptionFinding[];
+    passed: boolean;
+  };
+  sromDriftAudit?: {
+    executed: boolean;
+    findings: SromDriftFinding[];
+    passed: boolean;
+  };
+  blindCoveAudit?: {
+    executed: boolean;
+    questionsCount: number;
+    verifiedCount: number;
+    failedCount: number;
+    items: BlindCoveClaimItem[];
+    passed: boolean;
+  };
+  judgeFamilyInfo?: JudgeFamilyInfo;
+  overallPassed: boolean;
+  auditedAt: string;
 }
 
 export interface SectionProvenance {
   prefixHash?: string | null;
   authorModelUsed: string;
   judgeModelUsed?: string | null;
+  judgeFamilyInfo?: JudgeFamilyInfo;
   patchAttempts: number;
   finishReason?: string | null;
   outputTruncated?: boolean;
   lowEffortJudgeFlagged?: boolean;
+  stage5Summary?: Stage5AuditReport;
   sourceChunkHashes: Record<string, string>;
   auditedAt: string;
 }
@@ -51,8 +187,15 @@ export interface SemanticSectionIR {
   sectionId: string;
   chapterId: string;
   title: string;
+  /** Optional explicit dual-layer arrays; also merged deterministically into `blocks` */
+  scaffoldingBlocks?: SemanticBlock[];
+  authoritativeCoreBlocks?: SemanticBlock[];
   blocks: SemanticBlock[];
   sourceChunkIds: string[];
+  coveredKnowledgeUnitIds?: string[];
+  newTaughtConcepts?: Array<{ concept: string; summaryFa: string }>;
+  newLockedSymbols?: Array<{ symbolOrTerm: string; canonicalDefinitionFa: string; unit?: string }>;
+  stage5Audit?: Stage5AuditReport;
   generatedAt: string;
   modelUsed: string;
   tierUsed: 'economy' | 'balanced' | 'flagship' | 'manual';
@@ -90,6 +233,16 @@ export interface BlueprintSection {
   estimatedCostUsd: number;
   /** ECU / engine platforms legitimately present in this subsection's source chunks */
   ecuPlatformTags?: string[];
+  /** Stage 3 hierarchical graph metadata */
+  clusterId?: string;
+  clusterTitleFa?: string;
+  complexityLevel?: number;
+  knowledgeUnitIds?: string[];
+  bridgeModuleIds?: string[];
+  lockedTokens?: string[];
+  numericLedger?: NumericInvariantLedger;
+  isSpiralSplit?: boolean;
+  spiralPhase?: 'introductory_intuitive' | 'formal_scientific';
 }
 
 export interface BlueprintAuditReport {
@@ -111,6 +264,8 @@ export interface MasterBlueprint {
   version: number;
   approved: boolean;
   approvedAt: string | null;
+  hitlApprovedReports?: boolean;
+  hitlApprovedAt?: string | null;
   frozenGlossaryVersion: number;
   budgetCapUsd: number;
   totalSections: number;
@@ -235,7 +390,14 @@ export type Layer1IssueKind =
   | 'cross_section_duplication'
   | 'source_drift_detected'
   | 'output_truncated'
-  | 'physical_engineering_anomaly';
+  | 'physical_engineering_anomaly'
+  | 'missing_locked_asset_token'
+  | 'lazy_elision_detected'
+  | 'low_fact_density'
+  | 'missing_knowledge_unit'
+  | 'invented_hex_or_pin'
+  | 'causal_conditional_drift'
+  | 'chatty_tone_detected';
 
 export interface Layer1Issue {
   id: string;
@@ -387,6 +549,163 @@ export interface HarnessTelemetry {
   lastUpdatedAt: string;
 }
 
+// ============================================================================
+// 5-STAGE ZERO-LOSS PIPELINE ARTIFACTS (STAGE 1 -> STAGE 4 LIVE STATE)
+// ============================================================================
+
+export interface SourceSpan {
+  spanId: string; // e.g. S_001
+  sourceFileId: string;
+  fileName: string;
+  pageNumber?: number;
+  lineStart: number;
+  lineEnd: number;
+  text: string;
+  isEmpty?: boolean;
+  lockedTokenRefs: string[];
+  numericLedger?: NumericInvariantLedger;
+}
+
+export interface FigureVisualFacts {
+  axes?: string[];
+  units?: string[];
+  labels?: string[];
+  pinouts?: string[];
+  keyValues?: string[];
+  summaryFa?: string;
+}
+
+export interface LockedFigureAsset {
+  token: string; // e.g. [[FIG_001]]
+  assetId: string; // e.g. FIG_001
+  sourceFileId?: string;
+  fileName: string;
+  pageNumber?: number;
+  caption: string;
+  visualFacts?: FigureVisualFacts;
+  imageBase64?: string;
+  mimeType?: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml';
+  vlmModelUsed?: string;
+}
+
+export interface LockedTableAsset {
+  token: string; // e.g. [[TBL_001]]
+  assetId: string; // e.g. TBL_001
+  sourceFileId?: string;
+  fileName: string;
+  pageNumber?: number;
+  caption: string;
+  headers: string[];
+  rows: string[][];
+  rawMarkdown: string;
+}
+
+export interface VisualDiffDiscrepancy {
+  id: string;
+  fileName: string;
+  pageNumber: number;
+  kind: 'formula' | 'table' | 'numeric' | 'ocr_mismatch';
+  textExtractExcerpt: string;
+  visionExtractExcerpt: string;
+  severity: 'high' | 'medium';
+  status: 'open' | 'accepted_text' | 'accepted_vision' | 'manual_edit';
+  resolvedContent?: string;
+}
+
+export type KnowledgeUnitKind = 'AtomicFact' | 'ReasoningBlock';
+export type ReasoningSubtype =
+  | 'proof'
+  | 'algorithm'
+  | 'causal_chain'
+  | 'iff_condition'
+  | 'safety_warning'
+  | 'calibration_sequence';
+
+export interface KnowledgeUnit {
+  id: string;
+  kind: KnowledgeUnitKind;
+  reasoningSubtype?: ReasoningSubtype;
+  titleFa: string;
+  contentFa: string;
+  decontextualizedText: string;
+  subjectPrefix: string;
+  sourceSpanIds: string[];
+  verbatimQuote: string;
+  lockedTokens: string[];
+  conditionalModifiers: string[];
+  causalDirection: string;
+  numericLedger?: NumericInvariantLedger;
+  prerequisites: string[];
+  complexityLevel: number; // 1..10
+  clusterId: string;
+  clusterTitleFa: string;
+  relatedTerms: string[];
+  isResidualExtracted?: boolean;
+}
+
+export interface PedagogicalGraphNode {
+  nodeId: string;
+  labelFa: string;
+  clusterId: string;
+  clusterTitleFa: string;
+  complexityLevel: number; // 1..10
+  knowledgeUnitIds: string[];
+  isSpiralSplit?: boolean;
+  spiralPhase?: 'introductory_intuitive' | 'formal_scientific';
+  spiralPartnerId?: string;
+  prerequisiteNodeIds: string[];
+  relatedNodeIds: string[];
+}
+
+export interface BridgeModule {
+  id: string;
+  term: string;
+  category: 'term' | 'symbol' | 'formula' | 'acronym';
+  explanationFa: string;
+  simpleExampleFa: string;
+  insertBeforeNodeId: string;
+  firstOccurrenceSpanId?: string;
+  enabled: boolean;
+  editedByUser?: boolean;
+}
+
+export interface Stage1To3Artifacts {
+  preparedAt: string;
+  detectedDomain: ValidationDomain;
+  mineruDoclingDetectedFiles: string[];
+  visionAnalyzedPagesCount: number;
+  sourceSpans: SourceSpan[];
+  nonEmptySpanCount: number;
+  spanCoveragePercent: number;
+  uncoveredSpanIds: string[];
+  residualExtractionLoops: number;
+  decontextualizationWarnings: string[];
+  lockedFigures: LockedFigureAsset[];
+  lockedTables: LockedTableAsset[];
+  visualDiffs: VisualDiffDiscrepancy[];
+  knowledgeUnits: KnowledgeUnit[];
+  numericLedger?: NumericInvariantLedger;
+  graphNodes: PedagogicalGraphNode[];
+  orderedNodeIds: string[];
+  spiralSplitsCount: number;
+  bridgeModules: BridgeModule[];
+}
+
+export interface PedagogicalState {
+  taughtConcepts: Array<{
+    concept: string;
+    sectionId: string;
+    summaryFa: string;
+  }>;
+  lockedGlossaryAndSymbols: Array<{
+    symbolOrTerm: string;
+    canonicalDefinitionFa: string;
+    unit?: string;
+    lockedInSectionId?: string;
+  }>;
+  updatedAt: string;
+}
+
 export interface ActiveStepLock {
   stepRunId: string;
   sectionId: string;
@@ -399,9 +718,12 @@ export interface HarnessState {
   schemaVersion: 1;
   projectId: string;
   status: 'idle' | 'blueprint_ready' | 'running' | 'paused' | 'budget_paused' | 'completed';
+  auditIntensityMode?: AuditIntensityMode;
   blueprint: MasterBlueprint;
   glossary: LivingGlossary;
   rollingSummary: RollingSummary;
+  pedagogicalState?: PedagogicalState;
+  stageArtifacts?: Stage1To3Artifacts;
   coverageLedger: CoverageLedger;
   sectionsIR: Record<string, SemanticSectionIR>;
   quarantineQueue: QuarantineItem[];

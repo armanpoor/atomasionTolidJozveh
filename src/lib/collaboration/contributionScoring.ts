@@ -345,15 +345,16 @@ function formatIsoForSheet(iso: string): string {
 }
 
 const DOMAIN_BADGE_MAP: Record<string, string> = {
-  remap_tuning: 'مرجع ریمپ و WinOLS',
-  test_tools_dyno: 'متخصص داینو و ابزار تست',
-  ecu_cybersecurity: 'معمار سخت‌افزار و امنیت ECU',
-  electrical_networks: 'متخصص برق و مالتی‌پلکس',
-  body_hvac: 'متخصص سیستم‌های بدنه و تهویه',
-  diagnostics_obd: 'استاد دیاگ و عیب‌یابی',
-  engine_mechanics: 'مهندس موتور و تنظیم موتور',
+  remap_tuning: 'مرجع ریمپ و کالیبراسیون عملی ECU (ایران و چین)',
+  remap_foundations: 'متخصص مبانی ریمپ، باینری و WinOLS/DAMOS',
+  test_tools_dyno: 'متخصص داینو، لاگ‌گیری و تحلیل گراف',
+  ecu_cybersecurity: 'معمار سخت‌افزار، تبارشناسی و امنیت ECU',
+  electrical_networks: 'متخصص برق، سنسور و مالتی‌پلکس',
+  body_hvac: 'متخصص سیستم‌های بدنه، HVAC و ADAS',
+  diagnostics_obd: 'استاد دیاگ و داده‌های زنده',
+  engine_mechanics: 'مهندس موتور و احتراق',
   transmission_drivetrain: 'متخصص گیربکس و انتقال قدرت',
-  chassis_brakes: 'متخصص سیستم‌های ایمنی و ترمز',
+  chassis_brakes: 'متخصص سیستم‌های ایمنی، شاسی و ترمز',
   hybrid_ev: 'پیشگام هیبرید و برقی',
 };
 

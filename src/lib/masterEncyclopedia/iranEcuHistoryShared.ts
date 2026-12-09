@@ -336,7 +336,7 @@ export interface IranEcuMatrixFilterState {
   era?: IranEcuHistoricalEra | 'all';
   protocol?: IranEcuProtocolTag | 'all';
   riskLevel?: IranEcuRiskLevel | 'all';
-  scopePreset?: 'all' | 'vol4_ecu' | 'vol6_tcu_ev';
+  scopePreset?: 'all' | 'vol4_ecu' | 'vol6_tcu_ev' | 'vol8_ev';
 }
 
 /**
@@ -353,16 +353,18 @@ export function filterIranEcuMatrixEntries(
   const queryTokens = normQuery ? normQuery.split(' ').filter(Boolean) : [];
 
   return entries.filter((entry) => {
-    // Scope preset (used for smart default in Vol 4 vs Vol 6 when user hasn't explicitly switched to "همه")
+    // Scope preset (used for smart default in Vol 4 vs Vol 6 vs Vol 8 when user hasn't explicitly switched to "همه")
     if (filters.scopePreset === 'vol4_ecu' && entry.category !== 'gasoline_cng') {
       return false;
     }
     if (
       filters.scopePreset === 'vol6_tcu_ev' &&
       entry.category !== 'at_cvt' &&
-      entry.category !== 'dct' &&
-      entry.category !== 'hev_ev'
+      entry.category !== 'dct'
     ) {
+      return false;
+    }
+    if (filters.scopePreset === 'vol8_ev' && entry.category !== 'hev_ev') {
       return false;
     }
 

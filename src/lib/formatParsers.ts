@@ -1738,6 +1738,63 @@ export async function parsePdfDocument(
   return parsed;
 }
 
+/**
+ * Extracts raw 1-based page text strings from a PDF buffer using `unpdf`
+ * for Stage 1 heavy formula/table detection & Gemini Vision Dual-Read Diff.
+ */
+export async function extractPdfPagesText(
+  buffer: ArrayBuffer | Uint8Array
+): Promise<string[]> {
+  try {
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    const { extractText, getDocumentProxy } = await import('unpdf');
+    const pdf = await getDocumentProxy(bytes);
+    const result = await extractText(pdf, { mergePages: false });
+    const pages = Array.isArray(result.text) ? result.text : [String(result.text || '')];
+    return pages.map((p) => cleanDirectionalMarks(String(p || '')));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Collects binary images already extracted into a ParsedBook (e.g. DOCX embedded media)
+ * so Stage 1 locks them atomically as [[FIG_xxx]] assets with VLM inspection support.
+ */
+export function collectExtractedImagesFromParsedBook(parsed: ParsedBook): Array<{
+  caption: string;
+  imageBase64?: string;
+  mimeType?: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml';
+}> {
+  const out: Array<{
+    caption: string;
+    imageBase64?: string;
+    mimeType?: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml';
+  }> = [];
+
+  const inspectBlocks = (blocks: ContentBlock[]) => {
+    for (const blk of blocks) {
+      if (blk.type === 'image' && blk.dataUrl) {
+        const commaIdx = blk.dataUrl.indexOf(',');
+        const b64 = commaIdx >= 0 ? blk.dataUrl.slice(commaIdx + 1) : blk.dataUrl;
+        out.push({
+          caption: blk.caption || 'تصویر استخراج‌شده از سند Word',
+          imageBase64: b64,
+          mimeType: blk.mimeType || 'image/png',
+        });
+      }
+    }
+  };
+
+  for (const ch of parsed.chapters) {
+    inspectBlocks(ch.introBlocks || []);
+    for (const sec of ch.sections) {
+      inspectBlocks(sec.blocks || []);
+    }
+  }
+  return out;
+}
+
 // ============================================================================
 // UNIFIED ENTRY POINT & MULTI-FILE MERGER
 // ============================================================================

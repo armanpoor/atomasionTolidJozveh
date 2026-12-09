@@ -1,10 +1,16 @@
 import type { CalibrationEvidenceTier, StrictCalibrationMapSpec } from './ecuBinaryAnalyzer.ts';
 
+import {
+  resolveCanonicalChapterTarget,
+  VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+} from './canonicalMatrixRedirect.ts';
+
 export type AutomotiveDomainId =
   | 'engine_mechanics'
   | 'electrical_networks'
   | 'diagnostics_obd'
   | 'ecu_cybersecurity'
+  | 'remap_foundations'
   | 'transmission_drivetrain'
   | 'chassis_brakes'
   | 'body_hvac'
@@ -27,111 +33,122 @@ export const AUTOMOTIVE_DOMAIN_TAXONOMY: readonly AutomotiveDomainDefinition[] =
   {
     id: 'engine_mechanics',
     defaultVolumeNumber: 1,
-    titleFa: 'جلد ۱: مکانیک و ساختار موتور، سوخت‌رسانی (PFI/GDI) و احتراق',
+    titleFa: 'جلد ۱: مکانیک، ساختار موتور، احتراق و تست کمپرس (PFI / GDI)',
     shortLabelFa: 'مکانیک موتور و احتراق',
     pedagogicalOrder: 1,
     keywords: [
-      /\b(pfi|gdi|t-?gdi|mpi|crdi|common\s*rail|camshaft|crankshaft|piston|compression\s*ratio|valvetrain|vvt|vanos|vtec|combustion|stoichiometric|injector)\b/i,
-      /(مکانیک\s*موتور|احتراق|سوخت‌رسانی|پاشش\s*مستقیم|سرسیلندر|میل‌لنگ|پیستون|سوپاپ|نسبت\s*تراکم|فشار\s*ریل|انژکتور|ناک|کوبش)/i,
+      /\b(pfi|gdi|t-?gdi|mpi|crdi|common\s*rail|camshaft|crankshaft|piston|compression\s*(?:ratio|test)|wet\s*compression|valvetrain|vvt|vanos|vtec|combustion|stoichiometric|injector|mbt|detonation|pre-?ignition)\b/i,
+      /(مکانیک\s*موتور|احتراق|سوخت‌رسانی|پاشش\s*مستقیم|سرسیلندر|میل‌لنگ|پیستون|سوپاپ|نسبت\s*تراکم|تست\s*کمپرس|کمپرس\s*(?:خشک|تر)|فشار\s*ریل|انژکتور|ناک|کوبش)/i,
     ],
   },
   {
     id: 'electrical_networks',
     defaultVolumeNumber: 2,
-    titleFa: 'جلد ۲: برق، سنسورها، الکترونیک خودرو و شبکه‌های مالتی‌پلکس (CAN / CAN-FD / LIN / DoIP)',
-    shortLabelFa: 'برق و شبکه‌های مالتی‌پلکس',
+    titleFa: 'جلد ۲: برق، سنسورها، عملگرها، شبکهٔ مالتی‌پلکس و پروتکل‌های K-Line / CAN',
+    shortLabelFa: 'برق، سنسورها و مالتی‌پلکس',
     pedagogicalOrder: 2,
     keywords: [
-      /\b(can-?bus|can-?fd|lin-?bus|flexray|doip|automotive\s*ethernet|pinout|wiring\s*diagram|ckp|cmp|maf|map\s*sensor|tps|o2\s*sensor|wideband|hall\s*effect|alternator|bcm|bsi)\b/i,
-      /(برق\s*خودرو|شبکه\s*مالتی‌پلکس|کن\s*باس|سیم‌کشی|پیناوت|سنسور\s*اکسیژن|سنسور\s*دور\s*موتور|سنسور\s*مپ|سنسور\s*ماف|دینام|استارت|کویل|رله\s*دوبل)/i,
+      /\b(k-?line|iso\s*9141|iso\s*14230|p2p|can-?bus|can-?fd|lin-?bus|flexray|doip|automotive\s*ethernet|pinout|wiring\s*diagram|ckp|cmp|maf|map\s*sensor|tps|o2\s*sensor|wideband|hall\s*effect|alternator|bcm|bsi)\b/i,
+      /(برق\s*خودرو|شبکه\s*مالتی‌پلکس|کن\s*باس|ک[یـ]?لاین|سیم‌کشی|پیناوت|سنسور\s*اکسیژن|سنسور\s*دور\s*موتور|سنسور\s*مپ|سنسور\s*ماف|دینام|استارت|کویل|اکوماکس|رله\s*دوبل)/i,
     ],
   },
   {
     id: 'diagnostics_obd',
     defaultVolumeNumber: 3,
-    titleFa: 'جلد ۳: عیب‌یابی و دیاگ کلاسیک و مدرن (OBD2 / DTC / PIDs / OBDonUDS / ZEVonUDS)',
-    shortLabelFa: 'دیاگ و عیب‌یابی مدرن',
+    titleFa: 'جلد ۳: عیب‌یابی تخصصی، دیاگ، کدهای خطا (DTC) و تحلیل داده‌های زنده',
+    shortLabelFa: 'دیاگ و داده‌های زنده',
     pedagogicalOrder: 3,
     keywords: [
-      /\b(obd-?ii|obd2|obdonuds|zevonuds|j1979-?2|uds|iso\s*14229|dtc|pids?|freeze\s*frame|mode\s*(?:0?[1-9]|10)|bidirectional|tsb|[pbcu][0-3][0-9a-f]{3}|p0[0-9a-f]{3}|u0[0-9a-f]{3})\b/i,
-      /(دیاگ|عیب‌یابی|کد\s*خطا|داده‌های\s*زنده|فریز\s*فریم|تست\s*عملگر|بولتن\s*فنی|چراغ\s*چک)/i,
+      /\b(obd-?ii|obd2|obdonuds|zevonuds|j1979-?2|uds|iso\s*14229|dtc|pids?|freeze\s*frame|stft|ltft|live\s*data|mode\s*(?:0?[1-9]|10)|bidirectional|tsb|[pbcu][0-3][0-9a-f]{3}|p0[0-9a-f]{3}|u0[0-9a-f]{3})\b/i,
+      /(دیاگ|عیب‌یابی|کد\s*خطا|داده‌های\s*زنده|فریز\s*فریم|تریم\s*سوخت|تست\s*عملگر|بولتن\s*فنی|چراغ\s*چک)/i,
     ],
   },
   {
     id: 'ecu_cybersecurity',
     defaultVolumeNumber: 4,
-    titleFa: 'جلد ۴: امنیت سایبری خودرو و قفل‌های ECU (SGW / SFD / SFD2 / Bench & Boot)',
-    shortLabelFa: 'امنیت سایبری و قفل ECU',
+    titleFa: 'جلد ۴: معماری سخت‌افزار و تبارشناسی جامع ECU، پروگرامرها، ایموبلایزر و ریکاوری بریک',
+    shortLabelFa: 'سخت‌افزار، تبارشناسی و امنیت ECU',
     pedagogicalOrder: 4,
     keywords: [
-      /\b(sgw|security\s*gateway|sfd2?|seed-?key|bench\s*mode|boot\s*mode|tricore|jtag|bdm|gpt|obd\s*lock|cybersecurity)\b/i,
-      /(امنیت\s*سایبری|قفل\s*ایسیو|دروازه\s*امنیتی|بنچ\s*مود|بوت\s*مود|پروگرامر)/i,
+      /\b(sgw|security\s*gateway|sfd2?|seed-?key|bench\s*mode|boot\s*mode|tricore|jtag|bdm|gpt|obd\s*lock|cybersecurity|immo-?off|immobilizer|virgin|brick\s*recovery|sl96|s2000|pcmflash|multi-?prog|tnm\s*5000|tnm\s*7000|crouse|kesens|lznf)\b/i,
+      /(امنیت\s*سایبری|قفل\s*ایسیو|تبارشناسی|سخت‌افزار\s*ایسیو|ایموبلایزر|بی‌کد|ریکاوری\s*بریک|دروازه\s*امنیتی|بنچ\s*مود|بوت\s*مود|پروگرامر|ساژم|کروز|کسنس)/i,
+    ],
+  },
+  {
+    id: 'remap_foundations',
+    defaultVolumeNumber: 5,
+    titleFa: 'جلد ۵: مبانی مهندسی ریمپ، باینری/هگز، محوریابی، WinOLS / TNM / DAMOS و زنجیرهٔ گشتاورمدار',
+    shortLabelFa: 'مبانی ریمپ و WinOLS / DAMOS',
+    pedagogicalOrder: 5,
+    keywords: [
+      /\b(endian(?:ness)?|lohi|hilo|checksum|noread|asap2|damos|map\s*pack|axis\s*detection|fce6|2d\s*mode|3d\s*mode|factor\s*offset|torque\s*chain|stage\s*[123]\s*(?:definition|philosophy|overview|guide)|pop\s*and\s*bang|binary|hex\s*dump)\b/i,
+      /(مبانی\s*مهندسی\s*ریمپ|فلسفه\s*(?:ریمپ|استیج)|محوریابی|باینری|هگزادسیمال|چک‌لیست\s*۱۱\s*گانه|چک‌سام|زنجیره\s*گشتاورمدار|استخراج\s*دستی\s*نقشه|داموس|نوار\s*عنوان\s*دمو)/i,
     ],
   },
   {
     id: 'transmission_drivetrain',
-    defaultVolumeNumber: 5,
-    titleFa: 'جلد ۵: گیربکس دستی و اتوماتیک و سیستم انتقال قدرت',
+    defaultVolumeNumber: 6,
+    titleFa: 'جلد ۶: گیربکس (AT / CVT / DCT) و شاسی، تعلیق، فرمان و ترمز (ABS / ESP / EPS)',
     shortLabelFa: 'گیربکس و انتقال قدرت',
-    pedagogicalOrder: 5,
+    pedagogicalOrder: 6,
     keywords: [
-      /\b(tcu|tcm|automatic\s*transmission|manual\s*transmission|dct|dsg|cvt|torque\s*converter|valve\s*body|mechatronic|clutch|differential|al4|zf\s*8hp)\b/i,
-      /(گیربکس|جعبه‌دنده|تورک\s*کانورتر|ساعت\s*گیربکس|مکاترونیک|کلاچ|دیفرانسیل)/i,
+      /\b(tcu|tcm|automatic\s*transmission|manual\s*transmission|dct|dsg|cvt|torque\s*converter|valve\s*body|mechatronic|clutch|differential|al4|dp0|zf\s*8hp)\b/i,
+      /(گیربکس|جعبه‌دنده|تورک\s*کانورتر|ساعت\s*گیربکس|مکاترونیک|کلاچ|دیفرانسیل|دوکلاچه)/i,
     ],
   },
   {
     id: 'chassis_brakes',
     defaultVolumeNumber: 6,
-    titleFa: 'جلد ۶: سیستم تعلیق، فرمان و ترمز (ABS / ESP / EPS)',
+    titleFa: 'جلد ۶: گیربکس (AT / CVT / DCT) و شاسی، تعلیق، فرمان و ترمز (ABS / ESP / EPS)',
     shortLabelFa: 'تعلیق، فرمان و ترمز',
     pedagogicalOrder: 6,
     keywords: [
-      /\b(abs|esp|esc|ebd|eps|brake\s*caliper|suspension|steering\s*rack|wheel\s*alignment|tpms)\b/i,
-      /(تعلیق|جلوبندی|فرمان\s*برقی|ترمز|لنت|کمک‌فنر|کمبر|کاستر)/i,
+      /\b(abs|esp|esc|ebd|eps|sas|steering\s*angle|brake\s*caliper|suspension|steering\s*rack|wheel\s*alignment|tpms)\b/i,
+      /(تعلیق|جلوبندی|فرمان\s*برقی|ترمز|لنت|کمک‌فنر|زاویه\s*فرمان|کمبر|کاستر)/i,
     ],
   },
   {
     id: 'body_hvac',
     defaultVolumeNumber: 7,
-    titleFa: 'جلد ۷: تهویه مطبوع (HVAC)، بدنه و سیستم‌های ایمنی و رفاهی',
-    shortLabelFa: 'تهویه مطبوع و بدنه',
+    titleFa: 'جلد ۷: بدنه (BCM / Keyless)، تهویه مطبوع (HVAC)، ایمنی (SRS) و سامانه‌های ADAS',
+    shortLabelFa: 'بدنه، HVAC و ADAS',
     pedagogicalOrder: 7,
     keywords: [
-      /\b(hvac|a\/c\s*compressor|refrigerant|r134a|r1234yf|airbag|srs|adas|central\s*locking)\b/i,
-      /(کولر\s*خودرو|تهویه\s*مطبوع|کمپرسور\s*کولر|ایربگ|کیسه\s*هوا|بدنه\s*خودرو|قفل\s*مرکزی)/i,
+      /\b(hvac|a\/c\s*compressor|refrigerant|r134a|r1234yf|airbag|srs|adas|peps|keyless|parasitic\s*draw|central\s*locking)\b/i,
+      /(کولر\s*خودرو|تهویه\s*مطبوع|کمپرسور\s*کولر|ایربگ|کیسه\s*هوا|بدنه\s*خودرو|کی‌لس|قفل\s*مرکزی)/i,
     ],
   },
   {
     id: 'hybrid_ev',
     defaultVolumeNumber: 8,
-    titleFa: 'جلد ۸: خودروهای هیبریدی و برقی (EV / BMS / Inverter)',
+    titleFa: 'جلد ۸: خودروهای هیبریدی و برقی (HEV / PHEV / EV / BMS / Inverter)',
     shortLabelFa: 'هیبریدی و برقی (EV)',
     pedagogicalOrder: 8,
     keywords: [
-      /\b(hev|phev|bev|bms|high\s*voltage|inverter|dc-?dc|regenerative\s*braking|traction\s*motor|obc|ccs2|soh|soc)\b/i,
+      /\b(hev|phev|bev|bms|hcu|vcu|mcu|high\s*voltage|inverter|dc-?dc|regenerative\s*braking|traction\s*motor|obc|ccs2|hvil|imd|loto|soh|soc)\b/i,
       /(خودرو(?:ی|های)?\s*برقی|خودرو(?:ی|های)?\s*هیبریدی|باتری\s*ولتاژ\s*بالا|اینورتر|مدیریت\s*باتری|موتور\s*کششی|شارژر\s*خودرو)/i,
     ],
   },
   {
     id: 'test_tools_dyno',
     defaultVolumeNumber: 9,
-    titleFa: 'جلد ۹: ابزارهای تست، اسیلوسکوپ و داینومتر (Dyno)',
-    shortLabelFa: 'ابزار تست و داینو',
+    titleFa: 'جلد ۹: داینومتر، ابزارهای تست، لاگ‌گیری و تحلیل گراف',
+    shortLabelFa: 'داینومتر، لاگ‌گیری و گراف',
     pedagogicalOrder: 9,
     keywords: [
-      /\b(dyno|dynamometer|oscilloscope|multimeter|datalog|data\s*logging|wideband\s*afr|egt\s*probe|smoke\s*tester|inertia\s*dyno|eddy\s*current|coast-?down|smoothing\s*factor|sae\s*j1349|din\s*70020|iso\s*1585|5252|7023\.?5|7024|heat\s*soak|strapping|tire\s*slip|transport\s*delay|drivetrain\s*loss|moment\s*of\s*inertia)\b/i,
-      /(داینو|داینومتر|دینامومتر|اسیلوسکوپ|مولتی‌متر|دیتالاگ|دیتالاگینگ|تست\s*موتور|اینرسی|غلتک|ضریب\s*اصلاح|افت\s*انتقال\s*قدرت|تست\s*کوست\s*داون|تقاطع\s*۵۲۵۲|گراف\s*خوانی|نمودار\s*گشتاور|گشتاور\s*و\s*اسب\s*بخار)/i,
+      /\b(dyno|dynamometer|oscilloscope|multimeter|datalog|data\s*logging|wideband\s*afr|lsu\s*4\.9|egt\s*probe|dragy|inertia\s*dyno|eddy\s*current|coast-?down|smoothing\s*factor|sae\s*j1349|din\s*70020|iso\s*1585|5252|7023\.?5|7024|heat\s*soak|strapping|tire\s*slip|transport\s*delay|drivetrain\s*loss)\b/i,
+      /(داینو|داینومتر|دینامومتر|اسیلوسکوپ|مولتی‌متر|دیتالاگ|دیتالاگینگ|درگی|تست\s*موتور|اینرسی|غلتک|ضریب\s*اصلاح|افت\s*انتقال\s*قدرت|تست\s*کوست\s*داون|تقاطع\s*۵۲۵۲|گراف\s*خوانی|نمودار\s*گشتاور|تحلیل\s*گراف)/i,
     ],
   },
   {
     id: 'remap_tuning',
     defaultVolumeNumber: 10,
-    titleFa: 'جلد ۱۰: ریمپ، تیونینگ و کالیبراسیون فوق‌دقیق ECU (WinOLS / DAMOS / A2L / XDF)',
-    shortLabelFa: 'ریمپ و کالیبراسیون ECU',
+    titleFa: 'جلد ۱۰: دایره‌المعارف کالیبراسیون عملی خودروبه‌خودرو و ECUبه‌ECU (بازار ایران و چین)',
+    shortLabelFa: 'کالیبراسیون عملی ایران و چین',
     pedagogicalOrder: 10,
     keywords: [
-      /\b(winols|damos|a2l|xdf|asap2|remap|remapping|chiptuning|checksum|kfzw|kfzwop|lamfa|ldrxn|kfmirl|kfmiop|dwell|0x[0-9a-f]{4,}|hilo|lohi|16\s*x\s*16|me7\.4\.4|med17|edc17|sim2k|ms43)\b/i,
-      /(ریمپ|تیونینگ|وینولز|داموس|کالیبراسیون|آدرس\s*هگز|جدول\s*جرقه|جدول\s*سوخت|آوانس\s*جرقه|بوست\s*توربو|کات‌آف|چک‌سام|نقشه\s*ایسیو)/i,
+      /\b(winols|a2l|xdf|remap|remapping|chiptuning|kfzw|kfzwop|lamfa|ldrxn|kfmirl|kfmiop|me7\.4\.4|me7\.4\.9|me7\.8\.8|me17\.9\.71|med17|edc17|sim2k|j34|j35|pl4|v46|ezu|easyu|cbar|cr3|m15|tu5|tu5p|xu7|xu7p|ef7|tc7|aecs|fc34|chery|kmc|0x14000|0x68000|58982|0x18000)\b/i,
+      /(کالیبراسیون\s*عملی|ریمپ\s*(?:۲۰۶|تیبا|ساینا|کوئیک|دنا|پارس|سمند|شاهین|تارا|چری|جک)|زیمنس\s*(?:تیبا|پژو|سمند|پلاس)|والئو\s*j34|لوازمی|توربو\s*دنا|توربوشارژ\s*چینی|آدرس\s*هگز|جدول\s*جرقه|جدول\s*سوخت)/i,
     ],
   },
 ] as const;
@@ -198,7 +215,23 @@ export function classifyAutomotiveContent(text: string, fileName = ''): Automoti
 
   const sorted = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
   let primaryDomain: AutomotiveDomainId = sorted[0]?.[0] ?? 'engine_mechanics';
-  if (highPrecisionRemapMode && (!sorted[0] || (scores.get('remap_tuning') ?? 0) >= sorted[0][1] * 0.7)) {
+  const hasSpecificEcuOrVehicleCalibration =
+    /\b(me7\.4\.4|me7\.4\.9|me7\.8\.8|me17|med17|edc17|sim2k|j34|j35|pl4|v46|ezu|easyu|cbar|m15|tu5|xu7|ef7|tc7|aecs|fc34|kfzw|lamfa|ldrxn)\b/i.test(
+      combined
+    );
+  if (
+    hasSpecificEcuOrVehicleCalibration &&
+    (scores.get('remap_tuning') ?? 0) > 0 &&
+    primaryDomain === 'remap_foundations' &&
+    (scores.get('remap_tuning') ?? 0) >= (scores.get('remap_foundations') ?? 0)
+  ) {
+    primaryDomain = 'remap_tuning';
+  } else if (
+    highPrecisionRemapMode &&
+    (!sorted[0] ||
+      ((scores.get('remap_tuning') ?? 0) >= sorted[0][1] * 0.7 &&
+        (hasSpecificEcuOrVehicleCalibration || (scores.get('remap_foundations') ?? 0) < (scores.get('remap_tuning') ?? 0))))
+  ) {
     primaryDomain = 'remap_tuning';
   }
   const secondaryDomains = sorted
@@ -210,7 +243,11 @@ export function classifyAutomotiveContent(text: string, fileName = ''): Automoti
   let pedagogicalRank = 2;
   if (/(مقدمه|مبانی|آشنایی|مفاهیم\s*پایه|پیش‌نیاز|اصول\s*اولیه|basics|introduction)/i.test(combined)) {
     pedagogicalRank = 1;
-  } else if (highPrecisionRemapMode || primaryDomain === 'ecu_cybersecurity') {
+  } else if (
+    highPrecisionRemapMode ||
+    primaryDomain === 'ecu_cybersecurity' ||
+    primaryDomain === 'remap_foundations'
+  ) {
     pedagogicalRank = 5;
   } else if (/(عیب‌یابی\s*پیشرفته|اسیلوسکوپ|داینو|آنالیز|تست\s*عملگر|advanced|calibration)/i.test(combined)) {
     pedagogicalRank = 4;
@@ -1021,7 +1058,7 @@ export interface WorkshopTrapOrToolBugEntry {
   targetAnchorId?: string;
 }
 
-export const WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY: readonly WorkshopTrapOrToolBugEntry[] = [
+const RAW_WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY: readonly WorkshopTrapOrToolBugEntry[] = [
   {
     id: 'bug-tnm-1404-valeo-j34-pedal',
     kind: 'tool_bug',
@@ -1624,6 +1661,21 @@ export const WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY: readonly WorkshopTrapOrToolBug
   },
 ];
 
+export const WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY: readonly WorkshopTrapOrToolBugEntry[] =
+  RAW_WORKSHOP_TRAP_AND_TOOL_BUG_REGISTRY.map((entry) => {
+    const resolved = resolveCanonicalChapterTarget(
+      entry.targetVolumeId,
+      entry.targetChapterId,
+      entry.targetAnchorId
+    );
+    return {
+      ...entry,
+      targetVolumeId: resolved.targetVolumeId,
+      targetChapterId: resolved.targetChapterId,
+      ...(resolved.targetAnchorId ? { targetAnchorId: resolved.targetAnchorId } : {}),
+    };
+  });
+
 export function matchWorkshopTrapsAndToolBugs(query: string): WorkshopTrapOrToolBugEntry[] {
   const clean = (query || '')
     .trim()
@@ -1897,7 +1949,10 @@ export function resolveNb5AnchorForQuery(chapterId: string, query: string): stri
     .replace(/ك/g, 'ک')
     .replace(/ي/g, 'ی');
 
-  if (chapterId === 'ch-nb5-bosch-27pt-reference') {
+  if (
+    chapterId === 'ch-nb5-bosch-27pt-reference' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH3_BOSCH_LINEAGE
+  ) {
     if (q.includes('b59233') || q.includes('me7.4.4') || q.includes('m7.4.4') || q.includes('۷۴۴')) return 'nb5:bosch:p01';
     if (q.includes('st10f275') || q.includes('30522') || q.includes('me7.4.5') || q.includes('۷۴۵')) return 'nb5:bosch:p02';
     if (q.includes('30639') || q.includes('tle7209') || q.includes('me7.4.9') || q.includes('۷۴۹')) return 'nb5:bosch:p03';
@@ -1909,7 +1964,11 @@ export function resolveNb5AnchorForQuery(chapterId: string, query: string): stri
     if (q.includes('بازار') || q.includes('فروشگاه') || q.includes('قیمت')) return 'nb5:bosch:market';
   }
 
-  if (chapterId === 'ch-nb5-siemens-cgd-kesens') {
+  if (
+    chapterId === 'ch-nb5-siemens-cgd-kesens' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH4_SIEMENS_CROUSE_CNG ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY
+  ) {
     if (q.includes('cgd') || q.includes('کویل') || q.includes('مقاومت ۱ کیلو')) return 'nb5:siemens:cgd';
     if (q.includes('kesens') || q.includes('کسنس') || q.includes('سازه‌پویش') || q.includes('سازه پویش')) return 'nb5:siemens:kesens';
     if (q.includes('immo off') || q.includes('بی‌کد') || q.includes('icu') || q.includes('سوکت')) return 'nb5:siemens:immo-off';
@@ -1952,7 +2011,10 @@ export function resolveSession4AnchorForQuery(chapterId: string, query: string):
     if (q.includes('کوئل') || q.includes('کویل') || q.includes('dwell')) return 's4:visual:coil-geometry';
   }
 
-  if (chapterId === 'ch-s4-sagem-valeo-sl96-v46') {
+  if (
+    chapterId === 'ch-s4-sagem-valeo-sl96-v46' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH2_SAGEM_VALEO
+  ) {
     if (q.includes('sl96') || q.includes('tms374') || q.includes('uv')) return 's4:sagem:sl96';
     if (q.includes('m1d4') || q.includes('m1a3') || q.includes('-40') || q.includes('منفی ۴۰') || q.includes('منفی 40') || q.includes('cts')) return 's4:sagem:cts-minus40-jumper';
     if (q.includes('رزین') || q.includes('تینر') || q.includes('تولوئن') || q.includes('کف‌تراشی')) return 's4:sagem:resin-toluene';
@@ -1974,7 +2036,11 @@ export function resolveSession4AnchorForQuery(chapterId: string, query: string):
     if (q.includes('master') || q.includes('slave') || q.includes('امولاتور') || q.includes('ادوانسر')) return 's4:cng:master-slave-overview';
   }
 
-  if (chapterId === 'ch-s4-iran-china-4phase-timeline') {
+  if (
+    chapterId === 'ch-s4-iran-china-4phase-timeline' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH1_ECU_HW_AND_TIMELINE ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH5_MODERN_IRAN_CHINA_DELPHI
+  ) {
     if (q.includes('mm8p') || q.includes('زیمنس کیا') || q.includes('mp5.2') || q.includes('mp7.3') || q.includes('فاز اول')) return 's4:timeline:phase1';
     if (q.includes('6lpb') || q.includes('s3000') || q.includes('مگان') || q.includes('فاز دوم')) return 's4:timeline:phase2';
     if (q.includes('em1001') || q.includes('em1002') || q.includes('13540000') || q.includes('easyu') || q.includes('فاز سوم')) return 's4:timeline:phase3';
@@ -2071,7 +2137,11 @@ export function resolveSession5AAnchorForQuery(chapterId: string, query: string)
     }
   }
 
-  if (chapterId === 'ch-s5a-static-checklist-mux-immo') {
+  if (
+    chapterId === 'ch-s5a-static-checklist-mux-immo' ||
+    chapterId === 'vol-ref-02-electrical-multiplex-ch-2' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY
+  ) {
     if (q.includes('چک‌لیست') || q.includes('چک لیست') || q.includes('۱۱ گانه') || q.includes('11 گانه') || q.includes('۱۱گانه')) {
       return 's5a:preremap-11-point-checklist';
     }
@@ -2101,7 +2171,11 @@ export function resolveSession5AAnchorForQuery(chapterId: string, query: string)
     }
   }
 
-  if (chapterId === 'ch-s5a-mechanical-fuel-basemap') {
+  if (
+    chapterId === 'ch-s5a-mechanical-fuel-basemap' ||
+    chapterId === 'vol-ref-01-engine-mechanics-ch-1' ||
+    chapterId === 'ch-remap-09'
+  ) {
     if (q.includes('base map') || q.includes('بیس‌مپ') || q.includes('بیس مپ') || q.includes('برنامه پایه') || q.includes('آب‌بندی')) {
       return 's5a:basemap-safe-zone-5-10pct';
     }
@@ -2210,7 +2284,10 @@ export function resolveSession5BAnchorForQuery(chapterId: string, query: string)
     }
   }
 
-  if (chapterId === 'ch-s5b-post-remap-crisis-relearn') {
+  if (
+    chapterId === 'ch-s5b-post-remap-crisis-relearn' ||
+    chapterId === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY
+  ) {
     if (q.includes('boot mode') || q.includes('jtag') || q.includes('mask rom') || q.includes('بریک') || q.includes('چراغ چک') || q.includes('یورو')) {
       return 's5b:brick-triage-euro45-boot-mask-rom';
     }

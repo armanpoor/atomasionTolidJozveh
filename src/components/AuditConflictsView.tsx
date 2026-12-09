@@ -778,7 +778,7 @@ export const AuditConflictsView: React.FC<AuditConflictsViewProps> = ({
             <FileCheck2 className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
             <span>پوشش محتوا به تفکیک هر فایل ورودی</span>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
+          <div className="overflow-x-auto mobile-responsive-table-container touch-pan-x rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27]">
             <table className="w-full border-collapse text-right text-xs">
               <thead>
                 <tr className="bg-[#FAF9F6] dark:bg-[#0D1117] text-[#57534E] dark:text-[#A8B3C5] border-b border-[#E2DDD3] dark:border-[#263142]">

@@ -7,6 +7,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  ChevronDown,
   Download,
   FolderOpen,
   Globe,
@@ -21,6 +22,7 @@ import {
   LogOut,
   Menu,
   Printer,
+  SlidersHorizontal,
   Sparkles,
   UserRound,
   X,
@@ -49,6 +51,10 @@ import { MasterEncyclopediaAdminModal } from './components/MasterEncyclopediaAdm
 import { SkillStudioModal } from './components/admin/SkillStudioModal';
 import { AdaptiveProjectProfileBanner } from './components/AdaptiveProjectProfileBanner';
 import { CollaborativeHubShell } from './components/collaborative/CollaborativeHubShell';
+import {
+  buildStudioToolMenuItems,
+  type StudioToolMenuActionId,
+} from './components/collaborative/secondaryPanelsLogic';
 import { ThemeToggleButton } from './components/ThemeToggleButton';
 import { ChapterSidebar, SelectedChapterKey } from './components/ChapterSidebar';
 import { QueuedUploadFile } from './components/FileDropzone';
@@ -211,6 +217,10 @@ export default function App() {
   const [highlightedOutlineNodeId, setHighlightedOutlineNodeId] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobileChaptersOpen, setMobileChaptersOpen] = useState(false);
+  const [studioToolsMenuOpen, setStudioToolsMenuOpen] = useState(false);
+  const studioToolsMenuRef = useRef<HTMLDivElement | null>(null);
+  const [stage4ToolsMenuOpen, setStage4ToolsMenuOpen] = useState(false);
+  const stage4ToolsMenuRef = useRef<HTMLDivElement | null>(null);
   const [canManageEncyclopedia, setCanManageEncyclopedia] = useState(false);
   const [encyclopediaAdminOpen, setEncyclopediaAdminOpen] = useState(false);
   const [serverPersonalOutputAllowed, setServerPersonalOutputAllowed] = useState(false);
@@ -236,6 +246,54 @@ export default function App() {
       }
     }
   );
+
+  useEffect(() => {
+    if (!studioToolsMenuOpen && !stage4ToolsMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (
+        studioToolsMenuOpen &&
+        studioToolsMenuRef.current &&
+        target &&
+        !studioToolsMenuRef.current.contains(target)
+      ) {
+        setStudioToolsMenuOpen(false);
+      }
+      if (
+        stage4ToolsMenuOpen &&
+        stage4ToolsMenuRef.current &&
+        target &&
+        !stage4ToolsMenuRef.current.contains(target)
+      ) {
+        setStage4ToolsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStudioToolsMenuOpen(false);
+        setStage4ToolsMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [studioToolsMenuOpen, stage4ToolsMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return;
+    document.body.classList.add('modal-open');
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.classList.remove('modal-open');
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileSidebarOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2555,8 +2613,10 @@ export default function App() {
           apiClient={api}
           userDisplayName={user.displayName || ''}
           userEmail={user.email || null}
+          userPhotoUrl={user.photoURL || null}
           isGuest={isGuest}
           workspaceAccessToken={workspaceAccessToken}
+          canManageEncyclopedia={canManageEncyclopedia}
           onConnectWorkspace={connectGoogleWorkspace}
           onSignOut={() => void signOut()}
           onSwitchToPersonalStudio={() => {
@@ -2723,10 +2783,10 @@ export default function App() {
                   }
                   className={`hidden sm:inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
                     autoSaveState.status === 'saving'
-                      ? 'border-[#C6D5E6] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F]'
+                      ? 'border-[#C6D5E6] dark:border-[#2E486B] bg-[#EEF3F8] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#7EB3F5]'
                       : autoSaveState.status === 'error'
-                        ? 'border-[#FCD34D] bg-[#FFFBEB] dark:bg-[#1C2532] text-[#92400E]'
-                        : 'border-[#BBF7D0] bg-[#F0FDF4] dark:bg-[#161D27] text-[#15803D]'
+                        ? 'border-[#FCD34D] dark:border-[#6B4F1A] bg-[#FFFBEB] dark:bg-[#2A2010] text-[#92400E] dark:text-[#FCD34D]'
+                        : 'border-[#BBF7D0] dark:border-[#1E4D36] bg-[#F0FDF4] dark:bg-[#112A1E] text-[#15803D] dark:text-[#6EE7B7]'
                   }`}
                 >
                   {autoSaveState.status === 'saving' ? (
@@ -2787,10 +2847,10 @@ export default function App() {
                   isActive
                     ? 'bg-[#1E3A5F] text-white shadow-xs'
                     : done
-                      ? 'bg-[#EEF6F0] dark:bg-[#1C2532] text-[#14532D] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
+                      ? 'bg-[#EEF6F0] dark:bg-[#13291D] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
                       : unlocked
-                        ? 'text-[#1E3A5F] hover:bg-white dark:hover:bg-[#232E3E]'
-                        : 'text-[#A8A29E]'
+                        ? 'text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-white dark:hover:bg-[#232E3E]'
+                        : 'text-[#A8A29E] dark:text-[#64748B]'
                 }`}
               >
                 {done ? (
@@ -2826,16 +2886,17 @@ export default function App() {
             <span className="hidden lg:inline">پلتفرم مشارکتی خودرو</span>
           </button>
 
+          {/* Desktop Quick Studio Tools (xl+); collapsed into "ابزارهای استودیو" menu on tablet/mobile */}
           {canManageEncyclopedia && (
             <button
               type="button"
               data-testid="owner-encyclopedia-admin-button"
               onClick={() => setEncyclopediaAdminOpen(true)}
               title="مدیریت دایرةالمعارف مرجع خودرو (اختصاصی مالک پلتفرم)"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA]/50 bg-[#EEF3F8] dark:bg-[#1C2532] px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] transition-colors hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden xl:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1E3A5F] dark:border-[#4F8FEA]/50 bg-[#EEF3F8] dark:bg-[#1C2532] px-3 py-1.5 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] transition-colors hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookMarked className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden xl:inline">دایرةالمعارف مرجع</span>
+              <span>دایرةالمعارف مرجع</span>
             </button>
           )}
 
@@ -2847,14 +2908,14 @@ export default function App() {
             }}
             aria-label="اتصال به Google Drive و Google Sheets"
             title="ایمپورت از Google Drive / Sheets یا ذخیره خروجی"
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden xl:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               hasWorkspaceAccess
                 ? 'border-[#C7DDD0] dark:border-[#244B34] bg-[#F2F7F4] dark:bg-[#13291D] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E1F0E5] dark:hover:bg-[#173A29]'
                 : 'border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40'
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden lg:inline">Drive / Sheets</span>
+            <span>Drive / Sheets</span>
           </button>
 
           <button
@@ -2862,10 +2923,10 @@ export default function App() {
             onClick={handleOpenChangeLog}
             disabled={!activeProjectId}
             aria-label="تاریخچه تغییرات پروژه"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/60 disabled:opacity-40 transition-colors cursor-pointer"
+            className="hidden xl:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/60 disabled:opacity-40 transition-colors cursor-pointer"
           >
             <History className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-            <span className="hidden lg:inline">تاریخچه تغییرات</span>
+            <span>تاریخچه تغییرات</span>
           </button>
 
           <button
@@ -2873,11 +2934,103 @@ export default function App() {
             data-testid="skill-studio-modal-button"
             onClick={() => setSkillStudioOpen(true)}
             title="استودیو مدیریت و حاکمیت مهارت‌های بصری (HITL Skill Studio)"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-600/35 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-950 dark:text-amber-200 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden xl:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-600/35 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-950 dark:text-amber-200 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-            <span className="hidden lg:inline">مدیریت مهارت‌ها (Skill Studio)</span>
+            <span>مدیریت مهارت‌ها (Skill Studio)</span>
           </button>
+
+          {/* Compact Tablet/Mobile Menu for Secondary Studio Tools (< xl) */}
+          <div ref={studioToolsMenuRef} className="relative xl:hidden">
+            <button
+              type="button"
+              data-testid="studio-tools-menu-button"
+              aria-haspopup="menu"
+              aria-expanded={studioToolsMenuOpen}
+              onClick={() => setStudioToolsMenuOpen((v) => !v)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 sm:px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">ابزارهای استودیو</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                  studioToolsMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {studioToolsMenuOpen && (
+              <div
+                role="menu"
+                aria-label="ابزارهای استودیو"
+                className="absolute left-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] p-1.5 shadow-xl space-y-1"
+              >
+                {buildStudioToolMenuItems({
+                  canManageEncyclopedia,
+                  hasActiveProject: Boolean(activeProjectId),
+                }).map((item) => {
+                  const iconById: Record<StudioToolMenuActionId, React.ReactNode> = {
+                    encyclopedia_admin: (
+                      <BookMarked className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    ),
+                    google_workspace: (
+                      <FolderOpen
+                        className={`h-4 w-4 shrink-0 ${
+                          hasWorkspaceAccess
+                            ? 'text-[#14532D] dark:text-[#6EE7B7]'
+                            : 'text-[#1E3A5F] dark:text-[#7EB3F5]'
+                        }`}
+                      />
+                    ),
+                    change_log: (
+                      <History className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    ),
+                    skill_studio: (
+                      <Sparkles className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                    ),
+                  };
+
+                  const handleSelectStudioTool = () => {
+                    setStudioToolsMenuOpen(false);
+                    if (item.id === 'encyclopedia_admin') {
+                      setEncyclopediaAdminOpen(true);
+                    } else if (item.id === 'google_workspace') {
+                      setGoogleWorkspaceInitialTab(
+                        activeStage === 5 && activeBook ? 'export' : 'import'
+                      );
+                      setGoogleWorkspaceModalOpen(true);
+                    } else if (item.id === 'change_log') {
+                      handleOpenChangeLog();
+                    } else if (item.id === 'skill_studio') {
+                      setSkillStudioOpen(true);
+                    }
+                  };
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      data-testid={`studio-tools-menu-item-${item.id}`}
+                      onClick={handleSelectStudioTool}
+                      className="flex w-full min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#EEF3F8] dark:hover:bg-[#232E3E] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {iconById[item.id]}
+                        <span className="truncate">{item.labelFa}</span>
+                      </span>
+                      {item.id === 'google_workspace' && hasWorkspaceAccess && (
+                        <span className="rounded bg-[#ECFDF5] dark:bg-[#112A1E] px-1.5 py-0.5 text-[10px] font-bold text-[#14532D] dark:text-[#6EE7B7]">
+                          متصل
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -2932,38 +3085,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      {/* Mobile Interactive 5-Stage Status & Navigation Bar */}
-      <div className="flex md:hidden items-center gap-1.5 overflow-x-auto border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-2 py-1.5 text-[11px]">
-        {BOOK_WORKFLOW_STAGES.map((st) => {
-          const done = workflowProgress.completedStages[st.stage];
-          const unlocked = workflowProgress.unlockedStages[st.stage];
-          const isActive = activeStage === st.stage;
-          return (
-            <button
-              key={st.stage}
-              type="button"
-              disabled={!unlocked}
-              aria-current={isActive ? 'step' : undefined}
-              onClick={() => handleNavigateStage(st.stage)}
-              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-bold whitespace-nowrap disabled:opacity-45 cursor-pointer ${
-                isActive
-                  ? 'bg-[#1E3A5F] text-white'
-                  : done
-                    ? 'bg-[#EEF6F0] dark:bg-[#1C2532] text-[#14532D]'
-                    : 'text-[#57534E]'
-              }`}
-            >
-              {done ? (
-                <CheckCircle2 className="h-3 w-3 shrink-0" />
-              ) : !unlocked ? (
-                <Lock className="h-3 w-3 shrink-0 opacity-70" />
-              ) : null}
-              <span>{st.shortTitleFa}</span>
-            </button>
-          );
-        })}
-      </div>
 
       {/* Notifications */}
       {bannerError && (
@@ -3061,15 +3182,27 @@ export default function App() {
 
         {/* Mobile Right Sidebar Drawer */}
         {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="relative z-10 w-[88vw] max-w-[360px] h-full overflow-y-auto bg-[#FCFBF8] dark:bg-[#131922] shadow-xl">
+          <div
+            className="fixed inset-0 z-50 flex lg:hidden bg-black/55 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="پروژه‌ها و فایل‌های ورودی"
+            dir="rtl"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMobileSidebarOpen(false);
+            }}
+          >
+            <div className="relative z-10 w-[88vw] max-w-[360px] h-full flex flex-col overflow-y-auto bg-[#FCFBF8] dark:bg-[#131922] shadow-2xl border-s border-[#D8D2C5] dark:border-[#2B3749] pb-safe">
               <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] px-4 py-3 bg-white dark:bg-[#161D27]">
-                <span className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">پروژه‌ها و فایل‌های ورودی</span>
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#1E3A5F] dark:bg-[#7EB3F5]" />
+                  <span className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">پروژه‌ها و فایل‌های ورودی</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}
                   aria-label="بستن منوی پروژه‌ها"
-                  className="p-1.5 text-[#57534E] dark:text-[#A8B3C5] cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2DDD3] dark:border-[#2B3749] text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#EFEAE0] dark:hover:bg-[#232E3E] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -3146,7 +3279,7 @@ export default function App() {
               />
             </div>
             <div
-              className="flex-1 bg-black/40"
+              className="flex-1"
               onClick={() => setMobileSidebarOpen(false)}
             />
           </div>
@@ -3330,14 +3463,14 @@ export default function App() {
                 }}
               />
             ) : activeBook ? (
-              <div className="flex flex-col h-full">
-                {/* Stage 4 Preview & Optional Single-Step Enrichment Bar */}
+              <div className="flex flex-col h-full min-w-0">
+                {/* Stage 4 Reading-First Header Bar: Calm Navigation + 1 Primary CTA + Compact Tools Menu */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F3F0E8] dark:bg-[#1A2230] px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setMobileChaptersOpen(true)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] xl:hidden cursor-pointer"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#C8C1B4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] xl:hidden cursor-pointer"
                     >
                       <ListTree className="h-3.5 w-3.5" />
                       فصل‌ها ({toPersianDigits(activeBook.chapters.length)})
@@ -3346,15 +3479,15 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setSelectedView({ kind: 'cover' })}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-white dark:bg-[#161D27] px-3 py-1 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
                         فهرست سرفصل‌ها
                       </button>
                     )}
-                    <span className="text-xs font-semibold text-[#44403C]">
+                    <span className="text-xs font-semibold text-[#44403C] dark:text-[#CBD5E1]">
                       {toPersianDigits(activeBook.chapters.length)} فصل · پوشش{' '}
-                      <strong className="text-[#14532D]">
+                      <strong className="text-[#14532D] dark:text-[#6EE7B7]">
                         {toPersianDigits(bundle?.auditReport?.coveragePercent ?? 100)}٪
                       </strong>
                     </span>
@@ -3363,111 +3496,172 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleEnrichFullDocumentWithGoogle}
-                      disabled={enrichingFullGoogle || runningDeepReview}
-                      title="اقدام اختیاری جداگانه: تکمیل فصل‌ها با جستجوی گوگل و لینک منابع"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D7CBE6] dark:border-[#43336B] bg-[#F7F4FA] dark:bg-[#221A33] px-3 py-1.5 text-xs font-bold text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#ECE5F5] dark:hover:bg-[#2D2145] disabled:opacity-50 cursor-pointer"
-                    >
-                      {enrichingFullGoogle ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Globe className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {enrichingFullGoogle ? 'در حال تکمیل کل متن با گوگل...' : 'تکمیل اختیاری با گوگل'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleRunDeepAiReview}
-                      disabled={runningDeepReview || enrichingFullGoogle}
-                      title="اقدام اختیاری جداگانه: بازبینی عمیق سند برای کشف و رفع نقص‌ها بدون حذف محتوا"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#DFE9F4] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer tabular-nums"
-                    >
-                      {runningDeepReview ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Brain className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {runningDeepReview
-                          ? `در حال بازبینی عمیق (${toPersianDigits(deepReviewProgress?.percent ?? 5)}٪)...`
-                          : 'بازبینی عمیق اختیاری'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="stage4-resolve-images-btn"
-                      onClick={handleResolveBookImagesParallel}
-                      disabled={resolvingImagesParallel || runningDeepReview}
-                      title="جستجو و دانلود موازی تصاویر فنی معتبر وب (حداکثر ۴ هم‌زمان، تایم‌اوت ۴ ثانیه و تبدیل خودکار به قالب ۳خطی AI در صورت نبود تصویر)"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#1E3A5F]/40 dark:border-[#7EB3F5]/45 bg-[#F0F7FF] dark:bg-[#152336] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E0EEFF] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer tabular-nums"
-                    >
-                      {resolvingImagesParallel ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <ImageIcon className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {resolvingImagesParallel
-                          ? 'در حال جستجو و درج موازی تصاویر...'
-                          : `جستجو و درج موازی تصاویر وب (وب: ${toPersianDigits(smartImageCounts.resolvedWeb)} | قالب AI: ${toPersianDigits(smartImageCounts.aiPlaceholders)})`}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="stage4-adaptive-visuals-btn"
-                      onClick={handleGenerateAdaptiveVisuals}
-                      disabled={generatingAdaptiveVisuals || runningDeepReview}
-                      title="تحلیل ماهیت متن‌ها، تطبیق خودکار پروژه و رسم نمودارهای داینو با پایتون + ماتریس حرارتی/۳بعدی WinOLS و گرافیک‌های آموزشی"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#0F766E]/40 dark:border-[#2DD4BF]/40 bg-[#F0FDFA] dark:bg-[#10282A] px-3 py-1.5 text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#CCFBF1] dark:hover:bg-[#15383B] disabled:opacity-50 cursor-pointer tabular-nums"
-                    >
-                      {generatingAdaptiveVisuals ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <LineChart className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {generatingAdaptiveVisuals
-                          ? 'در حال رسم نمودار پایتون و گرافیک...'
-                          : `خلاقیت بصری و پایتون (${toPersianDigits(adaptiveVisualCounts.total)} نمایشگر)`}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => setWinolsWorkbenchOpen((prev) => !prev)}
                       aria-expanded={winolsWorkbenchOpen}
                       title="مشاهده جدول تولیدشده تغییرات WinOLS و ماتریس ۲بعدی انتخاب سلول‌ها (RPM × بار)"
-                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold cursor-pointer tabular-nums ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer tabular-nums transition-colors ${
                         winolsWorkbenchOpen
                           ? 'border-[#14532D] bg-[#14532D] text-white'
-                          : 'border-[#14532D]/40 bg-[#ECFDF5] dark:bg-[#112A1E] text-[#14532D] hover:bg-[#DCFCE7] dark:hover:bg-[#173A29]'
+                          : 'border-[#14532D]/35 dark:border-[#244B34] bg-[#ECFDF5] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#DCFCE7] dark:hover:bg-[#173A29]'
                       }`}
                     >
                       <Grid2x2 className="h-3.5 w-3.5" />
                       <span>
-                        میز کار WinOLS ({toPersianDigits(winolsGuideReport.mapsDetected)} نقشه)
+                        میز کار WinOLS ({toPersianDigits(winolsGuideReport.mapsDetected)})
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={handleOpenPrintPreview}
-                      title="نمایش صفحه‌بندی دقیق A4 با حاشیه‌های استاندارد و ذخیره PDF"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C8C1B4] dark:border-[#3B4A61] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
-                    >
-                      <Printer className="h-3.5 w-3.5 text-[#1E3A5F]" />
-                      <span>پیش‌نمایش چاپ A4</span>
-                    </button>
+                    <div ref={stage4ToolsMenuRef} className="relative">
+                      <button
+                        type="button"
+                        data-testid="stage4-tools-menu-button"
+                        aria-haspopup="menu"
+                        aria-expanded={stage4ToolsMenuOpen}
+                        onClick={() => setStage4ToolsMenuOpen((v) => !v)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#C8C1B4] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
+                      >
+                        {(enrichingFullGoogle ||
+                          runningDeepReview ||
+                          resolvingImagesParallel ||
+                          generatingAdaptiveVisuals) ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                        )}
+                        <span>ابزارهای تکمیل و چاپ</span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            stage4ToolsMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {stage4ToolsMenuOpen && (
+                        <div
+                          role="menu"
+                          aria-label="ابزارهای تکمیل و چاپ پیش‌نویس"
+                          className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-[#D6D0C4] dark:border-[#334155] bg-white dark:bg-[#161D27] p-2 shadow-xl space-y-1.5"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setStage4ToolsMenuOpen(false);
+                              handleEnrichFullDocumentWithGoogle();
+                            }}
+                            disabled={enrichingFullGoogle || runningDeepReview}
+                            className="flex w-full min-h-[40px] items-center gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#5B21B6] dark:text-[#C4B5FD] hover:bg-[#F7F4FA] dark:hover:bg-[#221A33] disabled:opacity-50 cursor-pointer"
+                          >
+                            {enrichingFullGoogle ? (
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                            ) : (
+                              <Globe className="h-4 w-4 shrink-0" />
+                            )}
+                            <span>
+                              {enrichingFullGoogle ? 'در حال تکمیل کل متن با گوگل...' : 'تکمیل اختیاری با گوگل'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setStage4ToolsMenuOpen(false);
+                              handleRunDeepAiReview();
+                            }}
+                            disabled={runningDeepReview || enrichingFullGoogle}
+                            className="flex w-full min-h-[40px] items-center gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#172436] disabled:opacity-50 cursor-pointer tabular-nums"
+                          >
+                            {runningDeepReview ? (
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                            ) : (
+                              <Brain className="h-4 w-4 shrink-0" />
+                            )}
+                            <span>
+                              {runningDeepReview
+                                ? `در حال بازبینی عمیق (${toPersianDigits(deepReviewProgress?.percent ?? 5)}٪)...`
+                                : 'بازبینی عمیق اختیاری'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="stage4-resolve-images-btn"
+                            onClick={() => {
+                              setStage4ToolsMenuOpen(false);
+                              handleResolveBookImagesParallel();
+                            }}
+                            disabled={resolvingImagesParallel || runningDeepReview}
+                            className="flex w-full min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F0F7FF] dark:hover:bg-[#152336] disabled:opacity-50 cursor-pointer tabular-nums"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              {resolvingImagesParallel ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                              ) : (
+                                <ImageIcon className="h-4 w-4 shrink-0" />
+                              )}
+                              <span className="truncate">
+                                {resolvingImagesParallel
+                                  ? 'در حال جستجوی موازی تصاویر...'
+                                  : 'جستجو و درج موازی تصاویر وب'}
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded bg-[#EEF3F8] dark:bg-[#1C2532] px-1.5 py-0.5 text-[10px]">
+                              {toPersianDigits(smartImageCounts.resolvedWeb)}/{toPersianDigits(smartImageCounts.aiPlaceholders)}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="stage4-adaptive-visuals-btn"
+                            onClick={() => {
+                              setStage4ToolsMenuOpen(false);
+                              handleGenerateAdaptiveVisuals();
+                            }}
+                            disabled={generatingAdaptiveVisuals || runningDeepReview}
+                            className="flex w-full min-h-[40px] items-center justify-between gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#10282A] disabled:opacity-50 cursor-pointer tabular-nums"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              {generatingAdaptiveVisuals ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                              ) : (
+                                <LineChart className="h-4 w-4 shrink-0" />
+                              )}
+                              <span className="truncate">
+                                {generatingAdaptiveVisuals
+                                  ? 'در حال رسم نمودار پایتون...'
+                                  : 'خلاقیت بصری و پایتون'}
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded bg-[#F0FDFA] dark:bg-[#15383B] px-1.5 py-0.5 text-[10px]">
+                              {toPersianDigits(adaptiveVisualCounts.total)}
+                            </span>
+                          </button>
+
+                          <div className="border-t border-[#EAE5DA] dark:border-[#263142] pt-1">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setStage4ToolsMenuOpen(false);
+                                handleOpenPrintPreview();
+                              }}
+                              className="flex w-full min-h-[40px] items-center gap-2 rounded-lg px-3 py-2 text-right text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
+                            >
+                              <Printer className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                              <span>پیش‌نمایش چاپ استاندارد A4</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => setActiveStage(5)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] cursor-pointer"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer shadow-xs"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>مرحله ۵: تأیید و خروجی نهایی</span>
@@ -3520,7 +3714,7 @@ export default function App() {
                   onRerun={handleRunDeepAiReview}
                 />
 
-                <div className="flex flex-1 min-h-0">
+                <div className="flex flex-1 min-h-0 min-w-0">
                   <div className="hidden xl:block h-full overflow-y-auto">
                     <ChapterSidebar
                       book={activeBook}
@@ -3533,11 +3727,11 @@ export default function App() {
                     <div className="fixed inset-0 z-50 flex xl:hidden">
                       <div className="relative z-10 w-[82vw] max-w-[300px] h-full bg-[#F4F1EA] dark:bg-[#1A2230] shadow-xl flex flex-col">
                         <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#263142] px-4 py-3">
-                          <span className="text-xs font-bold text-[#1E3A5F]">فهرست فصل‌ها</span>
+                          <span className="text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">فهرست فصل‌ها</span>
                           <button
                             type="button"
                             onClick={() => setMobileChaptersOpen(false)}
-                            className="p-1 text-[#57534E]"
+                            className="p-1 text-[#57534E] dark:text-[#A8B3C5]"
                           >
                             <X className="h-4 w-4" />
                           </button>

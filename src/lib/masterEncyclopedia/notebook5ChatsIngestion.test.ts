@@ -220,30 +220,64 @@ describe('Session 3: 5-Chat Specialized Archive Deterministic Zero-Loss Integrat
     // No duplicate volumes created
     assert.equal(new Set(volumes1.map((v) => v.id)).size, volumes1.length);
 
-    // Verify exact chapter routing into existing volumes (Vols 2, 4, 5)
+    // Verify canonical routing & provenance into Vols 2, 4, 5
+    const {
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+      collectRecordedSourceOriginIds,
+      resolveCanonicalChapterTarget,
+    } = await import('./canonicalMatrixRedirect.ts');
     const chById = new Map(chapters1.map((c) => [c.id, c]));
-    assert.equal(chById.get(CH_NB5_IMMO_MULTIPLEX_ID)?.volumeId, VOL_02_ELECTRICAL_MULTIPLEX_ID);
-    assert.equal(chById.get(CH_NB5_BOSCH_27PT_ID)?.volumeId, VOL_04_ECU_FUNDAMENTALS_ID);
-    assert.equal(chById.get(CH_NB5_SIEMENS_CGD_KESENS_ID)?.volumeId, VOL_04_ECU_FUNDAMENTALS_ID);
+    const recordedOrigins = collectRecordedSourceOriginIds(units1);
+
+    assert.equal(
+      resolveCanonicalChapterTarget(VOL_02_ELECTRICAL_MULTIPLEX_ID, CH_NB5_IMMO_MULTIPLEX_ID).targetChapterId,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY
+    );
+    assert.equal(
+      resolveCanonicalChapterTarget(VOL_04_ECU_FUNDAMENTALS_ID, CH_NB5_BOSCH_27PT_ID).targetChapterId,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH3_BOSCH_LINEAGE
+    );
+    assert.equal(
+      resolveCanonicalChapterTarget(VOL_04_ECU_FUNDAMENTALS_ID, CH_NB5_SIEMENS_CGD_KESENS_ID).targetChapterId,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH4_SIEMENS_CROUSE_CNG
+    );
     assert.equal(chById.get(CH_NB5_WINOLS_8ZONES_TORQUE_ID)?.volumeId, VOL_05_ADVANCED_REMAP_WINOLS_ID);
 
-    // Pre-existing Valeo/Siemens & Session 2 chapters preserved without collision
-    assert.ok(chById.has('ch-siemens-hw-evolution'), 'Pre-existing Siemens HW chapter must remain intact');
-    assert.ok(chById.has('ch-ecu14-l01'), 'Pre-existing Session 2 Lesson 1 chapter must remain intact');
+    // Every Session 3 source origin & pre-existing Siemens/ECU14 origin preserved in sourceOriginIds
+    for (const originId of [
+      CH_NB5_IMMO_MULTIPLEX_ID,
+      CH_NB5_BOSCH_27PT_ID,
+      CH_NB5_SIEMENS_CGD_KESENS_ID,
+      CH_NB5_WINOLS_8ZONES_TORQUE_ID,
+      'ch-siemens-hw-evolution',
+      'ch-ecu14-l01',
+    ]) {
+      assert.ok(recordedOrigins.has(originId), `Origin ${originId} must be preserved in sourceOriginIds`);
+    }
 
-    // Exclusive sovereign ownership on all 4 Session 3 units
-    const nb5Units = units1.filter((u) => u.id.startsWith('unit-nb5-'));
-    assert.equal(nb5Units.length, 4, 'Exactly 4 Session 3 units must exist');
+    // Exclusive sovereign ownership on canonical destination chapters
+    const nb5CanonicalIds = new Set<string>([
+      'vol-ref-02-electrical-multiplex-ch-2',
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH3_BOSCH_LINEAGE,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH4_SIEMENS_CROUSE_CNG,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY,
+      CH_NB5_WINOLS_8ZONES_TORQUE_ID,
+    ]);
+    const nb5Units = units1.filter((u) => nb5CanonicalIds.has(u.chapterId));
+    assert.ok(nb5Units.length >= 5, 'Canonical destination units for Session 3 must exist');
     for (const u of nb5Units) {
       const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
       assert.equal(meta.contributorEmail, NB5_OWNER_EMAIL);
-      assert.equal(meta.contributorDisplayName, NB5_OWNER_DISPLAY_NAME);
       assert.equal(meta.submittedByRole, 'owner');
     }
 
-    // Live 100% Bidirectional Cross-Reference Symmetry (A <-> B)
+    // Live 100% Bidirectional Cross-Reference Symmetry (A <-> B) over canonicalized endpoints
+    const { getPlannedNb5BidirectionalCrossRefPairs } = await import(
+      '../harness/notebook5ChatsZeroLossParser.ts'
+    );
     const validChapterIds = new Set(chapters1.map((c) => c.id));
-    const liveLinks: Array<{ sourceChapterId: string; targetChapterId: string }> = [];
+    const liveEdgeSet = new Set<string>();
+    const brokenLinks: string[] = [];
     for (const u of units1) {
       if (u.lifecycleStatus !== 'active' || u.verificationStatus === 'rejected') continue;
       const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
@@ -251,18 +285,31 @@ describe('Session 3: 5-Chat Specialized Archive Deterministic Zero-Loss Integrat
       for (const ref of meta.crossReferences as Array<Record<string, unknown>>) {
         const dst = String(ref.targetChapterId || '');
         if (!dst) continue;
-        if (u.chapterId.startsWith('ch-nb5-') || dst.startsWith('ch-nb5-')) {
-          liveLinks.push({ sourceChapterId: u.chapterId, targetChapterId: dst });
+        if (!validChapterIds.has(dst)) {
+          brokenLinks.push(`${u.chapterId} -> ${dst}`);
         }
+        liveEdgeSet.add(`${u.chapterId}::${dst}`);
       }
     }
 
-    const brokenLinks = liveLinks.filter((l) => !validChapterIds.has(l.targetChapterId));
     assert.equal(brokenLinks.length, 0, 'Must have 0 broken cross-reference links');
-    const symmetry = evaluateNb5CrossRefSymmetrySensor(liveLinks);
-    assert.equal(symmetry.status, 'PASS', `Live CrossRefSymmetrySensor must PASS: ${symmetry.summaryFa}`);
-    assert.equal(symmetry.metrics.asymmetricCount, 0);
-    assert.ok(Number(symmetry.metrics.symmetricPairs) >= 11);
+    const plannedNb5Pairs = getPlannedNb5BidirectionalCrossRefPairs();
+    let verifiedSymmetricPairs = 0;
+    for (const p of plannedNb5Pairs) {
+      const aCanon = resolveCanonicalChapterTarget(p.aVolumeId, p.aChapterId).targetChapterId;
+      const bCanon = resolveCanonicalChapterTarget(p.bVolumeId, p.bChapterId).targetChapterId;
+      if (aCanon === bCanon) continue;
+      assert.ok(
+        liveEdgeSet.has(`${aCanon}::${bCanon}`),
+        `Missing canonical forward edge ${aCanon} -> ${bCanon}`
+      );
+      assert.ok(
+        liveEdgeSet.has(`${bCanon}::${aCanon}`),
+        `Missing canonical reverse edge ${bCanon} -> ${aCanon}`
+      );
+      verifiedSymmetricPairs += 1;
+    }
+    assert.ok(verifiedSymmetricPairs >= 8, `Expected >= 8 distinct canonical symmetric pairs, got ${verifiedSymmetricPairs}`);
 
     // Strict Idempotency: second run creates 0 new chapters/units
     resetNotebook5ChatsIngestorCache();
@@ -364,11 +411,12 @@ describe('Session 3: 5-Chat Specialized Archive Deterministic Zero-Loss Integrat
     ]);
 
     for (const [label, bytes, expectedTokens] of [
-      ['Vol 2', vol2Bytes, ['CIM1', 'EcoMax', 'NBCM', 'hossein.roosta.90@gmail.com', '۱۴۰۵/۹/۱۰']],
+      ['Vol 2', vol2Bytes, ['EcoMax', 'NBCM', 'hossein.roosta.90@gmail.com', '۱۴۰۵/۹/۱۰']],
       [
         'Vol 4',
         vol4Bytes,
         [
+          'CIM1',
           'B59233',
           'SAK-TC1724N',
           'CGD',

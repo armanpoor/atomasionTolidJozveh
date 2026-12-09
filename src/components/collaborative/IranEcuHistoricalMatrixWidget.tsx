@@ -28,7 +28,7 @@ import {
 
 export interface IranEcuHistoricalMatrixWidgetProps {
   apiClient: ApiClient;
-  contextMode: 'overview' | 'vol4_ecu' | 'vol6_tcu_ev';
+  contextMode: 'overview' | 'vol4_ecu' | 'vol6_tcu_ev' | 'vol8_ev';
   onJumpToEntry: (volumeId: string, chapterId: string, anchorId?: string | null) => void;
   defaultExpanded?: boolean;
 }
@@ -73,14 +73,18 @@ export const IranEcuHistoricalMatrixWidget: React.FC<IranEcuHistoricalMatrixWidg
   const [expanded, setExpanded] = useState<boolean>(defaultExpanded);
 
   // Contextual scope preset: smart default based on volume context, with 1-click switch to 'all'
-  const defaultScope: 'all' | 'vol4_ecu' | 'vol6_tcu_ev' =
+  const defaultScope: 'all' | 'vol4_ecu' | 'vol6_tcu_ev' | 'vol8_ev' =
     contextMode === 'vol4_ecu'
       ? 'vol4_ecu'
       : contextMode === 'vol6_tcu_ev'
         ? 'vol6_tcu_ev'
-        : 'all';
+        : contextMode === 'vol8_ev'
+          ? 'vol8_ev'
+          : 'all';
 
-  const [scopePreset, setScopePreset] = useState<'all' | 'vol4_ecu' | 'vol6_tcu_ev'>(defaultScope);
+  const [scopePreset, setScopePreset] = useState<'all' | 'vol4_ecu' | 'vol6_tcu_ev' | 'vol8_ev'>(
+    defaultScope
+  );
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<IranEcuMatrixCategory | 'all'>('all');
   const [era, setEra] = useState<IranEcuHistoricalEra | 'all'>('all');
@@ -164,10 +168,12 @@ export const IranEcuHistoricalMatrixWidget: React.FC<IranEcuHistoricalMatrixWidg
 
   const contextSubtitleFa =
     scopePreset === 'vol4_ecu'
-      ? 'فیلتر هوشمند جلد ۴: ECUهای بنزینی و دوگانه‌سوز CNG (درس ۱ تا ۱۱)'
+      ? 'فیلتر هوشمند جلد ۴: ECUهای بنزینی و دوگانه‌سوز CNG (ادغام‌یافته در فصول تبارشناسی ۱ تا ۵)'
       : scopePreset === 'vol6_tcu_ev'
-        ? 'فیلتر هوشمند جلد ۶: TCU گیربکس‌های AT/CVT/DCT و کنترلرهای هیبرید/برقی (درس ۱۲ تا ۱۴)'
-        : 'نمای جامع کل ۸۱ پلتفرم استخراج‌شده از ۱۴ جدول مرجع (۱۳۷۱ تا ۱۴۰۵)';
+        ? 'فیلتر هوشمند جلد ۶: TCU گیربکس‌های اتوماتیک AT / CVT و DCT (دروس ۱۲ و ۱۳)'
+        : scopePreset === 'vol8_ev'
+          ? 'فیلتر هوشمند جلد ۸: کنترلرهای هیبرید، پلاگین‌هیبرید و برقی HCU / VCU / BMS (درس ۱۴)'
+          : 'نمای جامع کل ۸۱ پلتفرم استخراج‌شده از ۱۴ جدول مرجع (۱۳۷۱ تا ۱۴۰۵)';
 
   return (
     <section
@@ -184,7 +190,11 @@ export const IranEcuHistoricalMatrixWidget: React.FC<IranEcuHistoricalMatrixWidg
               نقشه تاریخی و سخت‌افزاری ECU / TCU / EV بازار ایران (۱۳۷۱ تا ۱۴۰۵)
             </h3>
             <span className="text-[11px] font-semibold text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-              · نمایش {filteredEntries.length} از {entries.length} ردیف
+              {loading
+                ? '· در حال بارگذاری...'
+                : entries.length > 0
+                  ? `· نمایش ${filteredEntries.length.toLocaleString('fa-IR')} از ${entries.length.toLocaleString('fa-IR')} ردیف`
+                  : ''}
             </span>
           </div>
           <p className="mt-0.5 text-[11.5px] text-[#6B645B] dark:text-[#8E9BB0]">
@@ -240,7 +250,21 @@ export const IranEcuHistoricalMatrixWidget: React.FC<IranEcuHistoricalMatrixWidg
                   : 'text-[#4A453F] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-white'
               }`}
             >
-              TCU و هیبرید/EV
+              TCU گیربکس‌ها
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScopePreset('vol8_ev');
+                setCategory('all');
+              }}
+              className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                scopePreset === 'vol8_ev' && category === 'all'
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-[#4A453F] dark:text-[#A8B3C5] hover:text-[#1A1816] dark:hover:text-white'
+              }`}
+            >
+              هیبرید / EV
             </button>
           </div>
 

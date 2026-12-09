@@ -758,7 +758,8 @@ export function evaluateCrossRefSymmetrySensor(params: {
 /**
  * Canonical routing map for the 14 lessons:
  *  - Lessons 1..11 -> vol-ref-04-ecu-fundamentals (`ch-ecu14-l01` .. `ch-ecu14-l11`)
- *  - Lessons 12..14 -> vol-ref-06-transmission-chassis-ev (`ch-ecu14-l12` .. `ch-ecu14-l14`)
+ *  - Lessons 12..13 -> vol-ref-06-transmission-chassis-ev (`ch-ecu14-l12` .. `ch-ecu14-l13`)
+ *  - Lesson 14 (HEV/EV) -> vol-ref-08-hybrid-ev (`ch-ecu14-l14`)
  */
 export function resolveLessonTargetRoute(lessonNumber: number): {
   volumeId: string;
@@ -768,6 +769,12 @@ export function resolveLessonTargetRoute(lessonNumber: number): {
   if (lessonNumber >= 1 && lessonNumber <= 11) {
     return {
       volumeId: 'vol-ref-04-ecu-fundamentals',
+      chapterId: `ch-ecu14-l${pad}`,
+    };
+  }
+  if (lessonNumber === 14) {
+    return {
+      volumeId: 'vol-ref-08-hybrid-ev',
       chapterId: `ch-ecu14-l${pad}`,
     };
   }
@@ -935,26 +942,26 @@ export function getPlannedEcu14BidirectionalCrossRefPairs(): Array<{
       bLabelFa: 'جلد ۱۰ · مدیریت گشتاور و محدودکننده‌های Torque در کالیبراسیون WinOLS',
       bToARelationFa: 'تفکیک دقیق خودروهای DCT خشک و تر بازار ایران، سقف گشتاور ایمن و پروتکل‌های رید/رایت TCU.',
     },
-    // Lesson 14 (HCU/VCU/BMS) ⇄ Vol 6 Ch 2 (HV safety)
+    // Lesson 14 (HCU/VCU/BMS) ⇄ Vol 8 Ch 1 (HV safety)
     {
-      aVolumeId: 'vol-ref-06-transmission-chassis-ev',
+      aVolumeId: 'vol-ref-08-hybrid-ev',
       aChapterId: 'ch-ecu14-l14',
-      aLabelFa: 'جلد ۶ · درس ۱۴: کنترلرهای هیبرید، پلاگین‌هیبرید و برقی (HCU / VCU / BMS)',
+      aLabelFa: 'جلد ۸ · درس ۱۴: کنترلرهای هیبرید، پلاگین‌هیبرید و برقی (HCU / VCU / BMS)',
       aToBRelationFa: 'پروتکل‌های ایمنی ولتاژ بالا (HV)، تست عایق ۵۰۰ اهم بر ولت، Service Plug و معماری BMS/اینورتر.',
-      bVolumeId: 'vol-ref-06-transmission-chassis-ev',
-      bChapterId: 'vol-ref-06-transmission-chassis-ev-ch-2',
-      bLabelFa: 'جلد ۶ · فصل ۲: ایمنی ولتاژ بالا (HV 500Ω/V)، ایزولاسیون و معماری BMS / اینورتر',
+      bVolumeId: 'vol-ref-08-hybrid-ev',
+      bChapterId: 'vol-ref-08-hybrid-ev-ch-1',
+      bLabelFa: 'جلد ۸ · فصل ۱: ایمنی ولتاژ بالا (HV 500Ω/V)، ایزولاسیون و معماری BMS / اینورتر',
       bToARelationFa: 'مرجع کامل پلتفرم‌های هیبرید، PHEV و EV بازار ایران (HCU/VCU/BMS/MCU)، پروتکل‌های CAN-FD/DoIP و خط قرمزهای ایمنی.',
     },
     // Lesson 14 (HCU/VCU/BMS) ⇄ Vol 2 Ch 2 (CAN / CAN-FD / DoIP Networks)
     {
-      aVolumeId: 'vol-ref-06-transmission-chassis-ev',
+      aVolumeId: 'vol-ref-08-hybrid-ev',
       aChapterId: 'ch-ecu14-l14',
-      aLabelFa: 'جلد ۶ · درس ۱۴: کنترلرهای هیبرید، پلاگین‌هیبرید و برقی (HCU / VCU / BMS)',
+      aLabelFa: 'جلد ۸ · درس ۱۴: کنترلرهای هیبرید، پلاگین‌هیبرید و برقی (HCU / VCU / BMS)',
       aToBRelationFa: 'معماری شبکه‌های مالتی‌پلکس، باس CAN/CAN-FD، دروازه امنیتی SGW و پروتکل DoIP در پلتفرم‌های مدرن.',
       bVolumeId: 'vol-ref-02-electrical-multiplex',
       bChapterId: 'vol-ref-02-electrical-multiplex-ch-2',
-      bLabelFa: 'جلد ۲ · فصل ۲: شبکه CAN-BUS (۶۰/۱۲۰ اهم)، مالتی‌پلکس و دروازه‌های ارتباطی',
+      bLabelFa: 'جلد ۲ · فصل ۲: لایه K-Line/P2P و شبکه‌های CAN-BUS / DoIP / مالتی‌پلکس',
       bToARelationFa: 'کاربرد عملی CAN-FD، DoIP، SGW و امنیت رمزنگاری‌شده در ارتباط با واحدهای HCU/VCU/BMS خودروهای هیبرید و برقی.',
     },
     // Lesson 1 (Protocols/Network Safety) ⇄ Vol 2 Ch 3 (K-Line vs P2P)

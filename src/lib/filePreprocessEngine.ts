@@ -29,6 +29,7 @@ import { normalizePersianAutomotiveTranscript } from './masterEncyclopedia/smart
 export type PreprocessScopeClassification =
   | 'pure_automotive'
   | 'mixed_hybrid_pruned'
+  | 'general_scientific_technical'
   | 'rejected_non_automotive';
 
 export interface PrunedNonAutomotiveSegment {
@@ -206,6 +207,7 @@ export function preprocessIncomingSourceFile(input: {
   fileName: string;
   format?: SourceFileFormat | string;
   rawText: string;
+  acceptGeneralScientific?: boolean;
 }): FilePreprocessReport {
   const format = (input.format || 'md').toLowerCase();
   const originalText = input.rawText || '';
@@ -313,13 +315,49 @@ export function preprocessIncomingSourceFile(input: {
     if (!outputDtc.has(d)) zeroTechnicalLossVerified = false;
   }
 
-  // If no automotive signals exist anywhere in the kept blocks or filename, reject the entire file
+  // If no automotive signals exist anywhere in the kept blocks or filename:
+  // - If `acceptGeneralScientific` is true -> accept cleanly as `general_scientific_technical` with 0 loss!
+  // - Otherwise -> reject for strictly automotive Master Encyclopedia ingestion
   const anyAutoInKept =
     automotiveBlockHits > 0 ||
     AUTOMOTIVE_BLOCK_SIGNAL_RX.test(cleanedText) ||
     AUTOMOTIVE_BLOCK_SIGNAL_RX.test(input.fileName);
 
   if (!anyAutoInKept || keptBlocks.length === 0) {
+    if (input.acceptGeneralScientific && formatCleanedText.trim().length > 0) {
+      const estAfter = estimateTokenCount(formatCleanedText);
+      const saved = Math.max(0, estimatedTokensBefore - estAfter);
+      const pct = estimatedTokensBefore > 0 ? Math.min(99, Math.round((saved / estimatedTokensBefore) * 100)) : 0;
+      return {
+        fileName: input.fileName,
+        format,
+        classification: 'general_scientific_technical',
+        formatPipelineStepsFa: [
+          ...stepsFa,
+          'پذیرش کامل علمی و فنی با تشخیص خودکار حوزه (بدون فیلتر محدودکننده)',
+        ],
+        cleanedText: formatCleanedText,
+        originalCharCount,
+        cleanedCharCount: formatCleanedText.length,
+        keptSegmentsCount: rawBlocks.length,
+        prunedSegmentsCount: 0,
+        keptAutomotiveSegmentsCount: 0,
+        prunedOffTopicSegmentsCount: 0,
+        formatNoiseCleanedCount: stepsFa.length,
+        prunedOffTopicPreviews: [],
+        prunedSegments: [],
+        estimatedTokensBefore,
+        estimatedTokensAfter: estAfter,
+        estimatedTokensSaved: saved,
+        tokenSavingsPercent: pct,
+        retainedHexCount: countHexTokens(formatCleanedText).size,
+        retainedDtcCount: countDtcTokens(formatCleanedText).size,
+        zeroTechnicalLossVerified: true,
+        phoneticCorrectionsCount: phoneticCount,
+        summaryFa: `فایل علمی/فنی «${input.fileName}» با حفظ ۱۰۰٪ محتوا (${toPersianDigits(rawBlocks.length)} بلوک) آماده استخراج ۵ مرحله‌ای شد.`,
+      };
+    }
+
     const fallbackPruned: PrunedNonAutomotiveSegment[] =
       prunedSegments.length > 0
         ? prunedSegments

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Database,
   HardDrive,
   KeyRound,
@@ -48,6 +50,7 @@ export const OwnerControlPanel: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showTokenDetails, setShowTokenDetails] = useState(false);
 
   const loadSettings = async () => {
     setLoading(true);
@@ -227,49 +230,70 @@ export const OwnerControlPanel: React.FC<Props> = ({
         </div>
       </section>
 
-      {/* 2. AI Token Usage Report (Zero-Token-Waste Proof) */}
-      <section className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6">
-        <h3 className="mb-4 text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-          گزارش شفاف مصرف توکن هوش مصنوعی و صرفه‌جویی اسکریپت‌محور
-        </h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">توکن خروجی شخصی</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
-              {settings.tokenLedger.personalOutputTokens}
+      {/* 2. AI Token Usage Report (Zero-Token-Waste Proof, Collapsible Summary) */}
+      <section className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+              گزارش شفاف مصرف توکن هوش مصنوعی و صرفه‌جویی اسکریپت‌محور
+            </h3>
+            <p className="mt-0.5 text-xs text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
+              توکن خروجی شخصی: <strong className="text-[#1F6B43] dark:text-[#6EE7B7]">{settings.tokenLedger.personalOutputTokens}</strong>
+              {' · '}تکرار/رد صفر-توکن: <strong className="text-[#1E3A5F] dark:text-[#7EB3F5]">{settings.tokenLedger.zeroTokenDuplicateSaves + settings.tokenLedger.zeroTokenGatekeeperRejects}</strong>
+              {' · '}کل تماس‌های AI: <strong>{settings.tokenLedger.totalAiCalls}</strong>
             </p>
           </div>
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">درخواست شخصی مسدودشده</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
-              {settings.tokenLedger.zeroTokenBlockedPersonalCalls}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">تکراری صفر-توکن (SHA-256)</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
-              {settings.tokenLedger.zeroTokenDuplicateSaves}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">رد غیرخودرویی صفر-توکن</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
-              {settings.tokenLedger.zeroTokenGatekeeperRejects}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">توکن تبدیل صوت (STT)</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2] tabular-nums">
-              {settings.tokenLedger.audioTranscribeTokens}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-            <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">کل تماس‌های AI</p>
-            <p className="mt-1 text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2] tabular-nums">
-              {settings.tokenLedger.totalAiCalls}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowTokenDetails((v) => !v)}
+            aria-expanded={showTokenDetails}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EFECE4] dark:hover:bg-[#1F2937] cursor-pointer"
+          >
+            <span>{showTokenDetails ? 'بستن جزئیات' : 'جزئیات ۶ شاخص'}</span>
+            {showTokenDetails ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
         </div>
+
+        {showTokenDetails && (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">توکن خروجی شخصی</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
+                {settings.tokenLedger.personalOutputTokens}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">درخواست شخصی مسدودشده</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
+                {settings.tokenLedger.zeroTokenBlockedPersonalCalls}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">تکراری صفر-توکن (SHA-256)</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
+                {settings.tokenLedger.zeroTokenDuplicateSaves}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">رد غیرخودرویی صفر-توکن</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
+                {settings.tokenLedger.zeroTokenGatekeeperRejects}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">توکن تبدیل صوت (STT)</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2] tabular-nums">
+                {settings.tokenLedger.audioTranscribeTokens}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
+              <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">کل تماس‌های AI</p>
+              <p className="mt-1 text-xl font-extrabold text-[#1A1816] dark:text-[#E8ECF2] tabular-nums">
+                {settings.tokenLedger.totalAiCalls}
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 3. Team Access Control Matrix */}

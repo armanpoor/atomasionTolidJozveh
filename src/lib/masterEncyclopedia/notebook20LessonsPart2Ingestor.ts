@@ -29,6 +29,10 @@ import {
   runNotebook20LessonsPart2Parser,
 } from '../harness/notebook20LessonsPart2Parser.ts';
 import {
+  rewriteCrossReferencesToCanonical,
+} from './canonicalMatrixRedirect.ts';
+import {
+  VOL_04_ECU_FUNDAMENTALS_ID,
   VOL_05_ADVANCED_REMAP_ID,
   VOL_09_DYNO_TOOLS_ID,
   VOL_10_REMAP_WINOLS_ID,
@@ -42,6 +46,21 @@ import {
   SESSION5B_SOURCE_FILE_RELATIVE,
   type Session5BDiffScorecard,
 } from './notebook20LessonsPart2Shared.ts';
+
+function inferDomainForVolumeId(volId: string): string {
+  switch (volId) {
+    case VOL_04_ECU_FUNDAMENTALS_ID:
+      return 'ecu_cybersecurity';
+    case VOL_05_ADVANCED_REMAP_ID:
+      return 'remap_foundations';
+    case VOL_09_DYNO_TOOLS_ID:
+      return 'test_tools_dyno';
+    case VOL_10_REMAP_WINOLS_ID:
+      return 'remap_tuning';
+    default:
+      return 'remap_foundations';
+  }
+}
 
 let inFlightSession5BIngest: Promise<{
   chaptersCreated: number;
@@ -116,7 +135,7 @@ export async function ensureNotebook20LessonsPart2Ingested(): Promise<{
         listA.push({
           targetChapterId: pair.bChapterId,
           targetVolumeId: pair.bVolumeId,
-          targetDomain: 'remap_winols',
+          targetDomain: inferDomainForVolumeId(pair.bVolumeId),
           targetTitleFa: pair.bTitleFa,
           descriptionFa: pair.descriptionFa,
         });
@@ -128,7 +147,7 @@ export async function ensureNotebook20LessonsPart2Ingested(): Promise<{
         listB.push({
           targetChapterId: pair.aChapterId,
           targetVolumeId: pair.aVolumeId,
-          targetDomain: 'remap_winols',
+          targetDomain: inferDomainForVolumeId(pair.aVolumeId),
           targetTitleFa: pair.aTitleFa,
           descriptionFa: pair.descriptionFa,
         });
@@ -153,12 +172,13 @@ export async function ensureNotebook20LessonsPart2Ingested(): Promise<{
         chaptersCreated += 1;
       }
 
-      const combinedOwnRefs = [...(forwardRefsByChapterId.get(ch.chapterId) || [])];
+      const rawCombinedRefs = [...(forwardRefsByChapterId.get(ch.chapterId) || [])];
       for (const br of backwardRefsByChapterId.get(ch.chapterId) || []) {
-        if (!combinedOwnRefs.some((r) => r.targetChapterId === br.targetChapterId)) {
-          combinedOwnRefs.push(br);
+        if (!rawCombinedRefs.some((r) => r.targetChapterId === br.targetChapterId)) {
+          rawCombinedRefs.push(br);
         }
       }
+      const combinedOwnRefs = rewriteCrossReferencesToCanonical(rawCombinedRefs, ch.chapterId);
 
       const metadataPayload: Record<string, unknown> = {
         contributorEmail: SESSION5B_OWNER_EMAIL,
@@ -261,7 +281,10 @@ export async function ensureNotebook20LessonsPart2Ingested(): Promise<{
           await updateMasterKnowledgeUnit(primaryUnit.id, {
             technicalMetadataJson: {
               ...meta,
-              crossReferences: combinedRefs,
+              crossReferences: rewriteCrossReferencesToCanonical(
+                combinedRefs as Array<{ targetChapterId: string; targetVolumeId: string }>,
+                targetChapterId
+              ),
             },
           });
         }

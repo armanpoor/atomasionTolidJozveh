@@ -32,6 +32,7 @@ import {
 } from './src/server/masterIngestWorker.ts';
 import { runEncyclopediaIsolated } from './src/lib/masterEncyclopedia/featureFlag.ts';
 import { createCollaborationRouter } from './src/server/collaborationRoutes.ts';
+import { createVolumePipelineRouter } from './src/server/volumePipelineRoutes.ts';
 import { requirePersonalOutputEnabled } from './src/middleware/personalOutputGuard.ts';
 import { checkGuestUploadRateLimit } from './src/lib/masterEncyclopedia/automotiveGatekeeper.ts';
 
@@ -195,6 +196,7 @@ async function startServer() {
   app.use('/api/auth', createAuthCapabilitiesRouter());
   app.use('/api/automotive', createAutomotiveGatekeeperRouter());
   app.use('/api/admin/encyclopedia', createMasterEncyclopediaAdminRouter());
+  app.use('/api/collab/volume-pipeline', createVolumePipelineRouter());
   app.use('/api/collab', createCollaborationRouter());
   app.use('/api/projects', createProjectRouter());
 
@@ -415,18 +417,14 @@ async function startServer() {
       async () => {
         registerMasterEncyclopediaWorkerProcessor();
         startMasterIngestWorker(15000);
-        const { ensureStarterRichContentIngested } = await import(
-          './src/lib/masterEncyclopedia/starterVolumesRichIngestor.ts'
+        const { ensureAllOfficialEncyclopediaIngested } = await import(
+          './src/lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts'
         );
-        await ensureStarterRichContentIngested();
-        const { ensureOfficialDynoEncyclopediaIngested } = await import(
-          './src/lib/masterEncyclopedia/dynoEncyclopediaIngestor.ts'
+        await ensureAllOfficialEncyclopediaIngested();
+        const { ensureInitialVol1Prepared } = await import(
+          './src/server/volumePipelineRoutes.ts'
         );
-        await ensureOfficialDynoEncyclopediaIngested();
-        const { ensureRemapAndProgrammersEncyclopediaIngested } = await import(
-          './src/lib/masterEncyclopedia/remapAndProgrammersIngestor.ts'
-        );
-        await ensureRemapAndProgrammersEncyclopediaIngested();
+        await ensureInitialVol1Prepared();
         return true;
       },
       false

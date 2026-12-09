@@ -75,10 +75,10 @@ describe('Encyclopedia Deep Structure Audit, Polished Per-Volume Word (.docx) & 
     ]);
 
     const audit = auditAllEncyclopediaVolumesStructure({ volumes, chapters, units });
-    assert.equal(audit.totalVolumes, 8);
-    assert.deepEqual(audit.missingVolumeNumbers, [7, 8]);
+    assert.equal(audit.totalVolumes, 10);
+    assert.deepEqual(audit.missingVolumeNumbers, []);
     assert.ok(audit.populatedChapters >= 75);
-    assert.equal(audit.outlineOnlyChapters, 0, 'Every seeded chapter across all 8 volumes must be populated');
+    assert.equal(audit.outlineOnlyChapters, 0, 'Every seeded chapter across all 10 volumes must be populated');
     assert.ok(audit.totalImages >= 22); // Vol 1,2,3,5,6 diagrams (6) + Vol 4 PCB photos (6) + Vol 9/10 dyno/WinOLS + 10 Valeo J34 PNGs
     assert.ok(audit.totalVisualPayloads >= 1);
 
@@ -260,7 +260,7 @@ describe('Encyclopedia Deep Structure Audit, Polished Per-Volume Word (.docx) & 
       const auditJson = (await auditRes.json()) as {
         audit: { totalVolumes: number; volumes: Array<{ id: string; docxFileName: string }> };
       };
-      assert.equal(auditJson.audit.totalVolumes, 8);
+      assert.equal(auditJson.audit.totalVolumes, 10);
       assert.ok(auditJson.audit.volumes.every((v) => v.docxFileName.endsWith('.docx')));
 
       const docxRes = await fetch(

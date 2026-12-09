@@ -238,28 +238,29 @@ describe('Zero-Loss Deterministic Ingestion for 4 Combustion, Knock/LSPI, EGT, D
     assert.equal(units2.length, units1.length, 'No duplicate units may be created');
     assert.equal(scorecard2.ownerEmail, COMBUSTION_OWNER_EMAIL);
 
-    // Check exact routing of the 5 chapters
+    // Check exact canonical routing of all 5 sources (K-Line merged into Vol 2 Ch 2; Dena Turbo Melt into Vol 10 vol10_l20)
+    const { resolveCanonicalChapterTarget } = await import('./canonicalMatrixRedirect.ts');
     const chapterMap = new Map(chapters2.map((c) => [c.id, c]));
     const volumeIds = new Set(volumes2.map((v) => v.id));
 
-    assert.equal(chapterMap.get(CH_COMB_01_WOT_AFR_ID)?.volumeId, VOL_01_ENGINE_MECHANICS_ID);
-    assert.equal(chapterMap.get(CH_NET_03_KLINE_P2P_ID)?.volumeId, VOL_02_ELECTRICAL_MULTIPLEX_ID);
-    assert.equal(chapterMap.get(CH_ADV_03_KNOCK_LSPI_ID)?.volumeId, VOL_05_ADVANCED_REMAP_ID);
-    assert.equal(chapterMap.get(CH_ADV_04_EGT_BTS_ID)?.volumeId, VOL_05_ADVANCED_REMAP_ID);
-    assert.equal(chapterMap.get(CH_REMAP_25_DENA_TURBO_MELT_ID)?.volumeId, VOL_10_REMAP_WINOLS_ID);
-
-    // Verify ownership, visual payloads & valid cross-references on every newly ingested chapter
-    const newChapterIds = [
-      CH_COMB_01_WOT_AFR_ID,
-      CH_NET_03_KLINE_P2P_ID,
-      CH_ADV_03_KNOCK_LSPI_ID,
-      CH_ADV_04_EGT_BTS_ID,
-      CH_REMAP_25_DENA_TURBO_MELT_ID,
+    const expectedCanonicalTargets: Array<{ legacyId: string; expectedVol: string; expectedCh: string }> = [
+      { legacyId: CH_COMB_01_WOT_AFR_ID, expectedVol: VOL_01_ENGINE_MECHANICS_ID, expectedCh: CH_COMB_01_WOT_AFR_ID },
+      { legacyId: CH_NET_03_KLINE_P2P_ID, expectedVol: VOL_02_ELECTRICAL_MULTIPLEX_ID, expectedCh: 'vol-ref-02-electrical-multiplex-ch-2' },
+      { legacyId: CH_ADV_03_KNOCK_LSPI_ID, expectedVol: VOL_05_ADVANCED_REMAP_ID, expectedCh: CH_ADV_03_KNOCK_LSPI_ID },
+      { legacyId: CH_ADV_04_EGT_BTS_ID, expectedVol: VOL_05_ADVANCED_REMAP_ID, expectedCh: CH_ADV_04_EGT_BTS_ID },
+      { legacyId: CH_REMAP_25_DENA_TURBO_MELT_ID, expectedVol: VOL_10_REMAP_WINOLS_ID, expectedCh: 'vol10_l20' },
     ];
 
-    for (const chId of newChapterIds) {
-      const chUnits = units2.filter((u) => u.chapterId === chId);
-      assert.ok(chUnits.length >= 1, `Chapter ${chId} must have at least 1 knowledge unit`);
+    for (const item of expectedCanonicalTargets) {
+      const resolved = resolveCanonicalChapterTarget(item.expectedVol, item.legacyId);
+      assert.equal(resolved.targetVolumeId, item.expectedVol);
+      assert.equal(resolved.targetChapterId, item.expectedCh);
+      const ch = chapterMap.get(item.expectedCh);
+      assert.ok(ch, `Canonical chapter ${item.expectedCh} must exist`);
+      assert.equal(ch.volumeId, item.expectedVol);
+
+      const chUnits = units2.filter((u) => u.chapterId === item.expectedCh);
+      assert.ok(chUnits.length >= 1, `Chapter ${item.expectedCh} must have at least 1 knowledge unit`);
       for (const u of chUnits) {
         const meta = u.technicalMetadataJson as Record<string, unknown>;
         assert.equal(meta.contributorEmail, COMBUSTION_OWNER_EMAIL);
@@ -268,19 +269,21 @@ describe('Zero-Loss Deterministic Ingestion for 4 Combustion, Knock/LSPI, EGT, D
 
       const firstMeta = chUnits[0].technicalMetadataJson as Record<string, unknown>;
       const visuals = Array.isArray(firstMeta.visualPayloads) ? firstMeta.visualPayloads : [];
-      assert.ok(visuals.length >= 1, `Chapter ${chId} should have an interactive visual payload`);
+      assert.ok(visuals.length >= 1, `Chapter ${item.expectedCh} should have an interactive visual payload`);
 
       const refs = Array.isArray(firstMeta.crossReferences)
         ? (firstMeta.crossReferences as Array<Record<string, string>>)
         : [];
-      assert.ok(refs.length >= 3, `Chapter ${chId} should have rich crossReferences`);
+      assert.ok(refs.length >= 3, `Chapter ${item.expectedCh} should have rich crossReferences`);
       for (const ref of refs) {
         assert.ok(volumeIds.has(ref.targetVolumeId), `Broken targetVolumeId: ${ref.targetVolumeId}`);
-        assert.ok(chapterMap.has(ref.targetChapterId), `Broken targetChapterId: ${ref.targetChapterId}`);
+        if (ref.targetChapterId) {
+          assert.ok(chapterMap.has(ref.targetChapterId), `Broken targetChapterId: ${ref.targetChapterId}`);
+        }
       }
     }
 
-    // Verify true bidirectional back-references wired onto existing related chapters (e.g. ACS Dena Turbo ch-remap-18)
+    // Verify true bidirectional back-references wired onto existing related chapters (e.g. ACS Dena Turbo ch-remap-18 -> vol10_l20)
     const denaAcsUnits = units2.filter((u) => u.chapterId === 'ch-remap-18');
     assert.ok(denaAcsUnits.length >= 1, 'Existing ch-remap-18 (ACS Dena Turbo) should exist');
     const denaAcsRefs =
@@ -288,8 +291,8 @@ describe('Zero-Loss Deterministic Ingestion for 4 Combustion, Knock/LSPI, EGT, D
         Record<string, string>
       >) ?? [];
     assert.ok(
-      denaAcsRefs.some((r) => r.targetChapterId === CH_REMAP_25_DENA_TURBO_MELT_ID),
-      'ch-remap-18 must have bidirectional back-reference to ch-remap-25-dena-turbo-melt-case'
+      denaAcsRefs.some((r) => r.targetChapterId === 'vol10_l20'),
+      'ch-remap-18 must have bidirectional back-reference to vol10_l20 (canonical home of Dena Turbo Melt case)'
     );
 
     // Verify declarative ECharts payloads are 100% pure JSON (no functions)

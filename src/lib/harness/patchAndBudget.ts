@@ -89,7 +89,10 @@ export function buildSurgicalPatchPlan(params: {
       issue.kind === 'invalid_block_structure' ||
       issue.kind === 'empty_blocks_output' ||
       issue.kind === 'missing_safety_warning' ||
-      issue.kind === 'excessive_gap_bailout'
+      issue.kind === 'excessive_gap_bailout' ||
+      issue.kind === 'invented_hex_or_pin' ||
+      issue.kind === 'causal_conditional_drift' ||
+      issue.kind === 'chatty_tone_detected'
     ) {
       requiresFullSectionRewrite = true;
     }

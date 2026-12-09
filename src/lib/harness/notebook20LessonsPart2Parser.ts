@@ -29,6 +29,7 @@ import {
   CH_S5A_TORQUE_KNOCK_PLUGS_ID,
   VOL_01_ENGINE_MECHANICS_ID,
   VOL_03_DIAGNOSTICS_DTC_ID,
+  VOL_04_ECU_FUNDAMENTALS_ID,
   VOL_05_ADVANCED_REMAP_ID,
   VOL_09_DYNO_TOOLS_ID,
   VOL_10_REMAP_WINOLS_ID,
@@ -118,19 +119,19 @@ const HALF2_LESSON_ROUTING: Record<number, { volumeId: string; chapterId: string
 
 /**
  * 12 Bidirectional Symmetric Cross-Reference Pairs (24 directed links A ⇄ B)
- * connecting Session 5B's 6 new chapters across Volumes 5, 9, 10 to existing chapters across Vols 1, 3, 5, 9, 10.
+ * connecting Session 5B's 6 new chapters across Volumes 5, 9, 10 to existing chapters across Vols 1, 4, 5, 9, 10.
  */
 export function getPlannedSession5BBidirectionalCrossRefPairs(): Session5BCrossRefPair[] {
   return [
-    // 1. TNM Kit & ME7.4.4 7-Zones (Vol 10) <-> Vol 10 ch-prog-l01
+    // 1. TNM Kit & ME7.4.4 7-Zones (Vol 10) <-> Vol 4 ch-prog-l01
     {
       aChapterId: CH_S5B_TNM_KIT_ME744_7ZONES_ID,
       aVolumeId: VOL_10_REMAP_WINOLS_ID,
       aTitleFa: 'معماری TNM 5000/7000، مدیریت فایل ORI/MOD و جداول ۷ گانه Bosch ME7.4.4 (دروس ۱۱ و ۱۲)',
       bChapterId: 'ch-prog-l01',
-      bVolumeId: VOL_10_REMAP_WINOLS_ID,
+      bVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
       bTitleFa: 'مبانی سخت‌افزار پروگرامرها و ساختار حافظه‌های ECU',
-      descriptionFa: 'اتصال پورت‌های TNM 5000/7000، دکمه Bitmap/Swap Bytes و روش‌های دانلود به معماری پروگرامرها در جلد ۱۰',
+      descriptionFa: 'اتصال پورت‌های TNM 5000/7000، دکمه Bitmap/Swap Bytes و روش‌های دانلود به معماری پروگرامرها در جلد ۴',
     },
     // 2. TNM Kit & ME7.4.4 7-Zones (Vol 10) <-> Vol 10 ch-remap-11 (Bosch ME7.4.4)
     {
@@ -172,14 +173,14 @@ export function getPlannedSession5BBidirectionalCrossRefPairs(): Session5BCrossR
       bTitleFa: 'کتابچه جامع ریمپ کارگاهی، کدهای کالیبراسیون وینولز و مهندسی معکوس شبکه',
       descriptionFa: 'پیوند ایسیوهای بوش چینی (M7 BYD S6، تک‌سوکت برلیانس/هایما/جک، تله آدرس آریو مقابل برلیانس، تیگو ۷ و ME7.8.8) با ماتریس وینولز',
     },
-    // 6. Manual Map Extraction & Axis/Factor (Vol 5) <-> Vol 10 ch-remap-05
+    // 6. Manual Map Extraction & Axis/Factor (Vol 5) <-> Vol 5 ch-remap-05
     {
       aChapterId: CH_S5B_MANUAL_MAP_AXIS_FACTOR_ID,
       aVolumeId: VOL_05_ADVANCED_REMAP_ID,
       aTitleFa: 'استخراج دستی جداول ۲بعدی بدون DAMOS، محوریابی، Factor/Offset و مقایسه دامپ (دروس ۱۴ و ۱۵)',
       bChapterId: 'ch-remap-05',
-      bVolumeId: VOL_10_REMAP_WINOLS_ID,
-      bTitleFa: 'مجلد ۱ کالیبراسیون · فصل ۵: مبانی کالیبراسیون: محور، فکتور و واحد',
+      bVolumeId: VOL_05_ADVANCED_REMAP_ID,
+      bTitleFa: 'مبانی کالیبراسیون: محور، فکتور و واحد',
       descriptionFa: 'ترکیب الگوریتم ۵ مرحله‌ای M/W/K/Ctrl+T، محوریابی Free Editable، Signed، فاکتور 0.75 بوش و ضرایب ایران',
     },
     // 7. Manual Map Extraction & Axis/Factor (Vol 5) <-> Vol 10 ch-remap-24-siemens-iran-matrix
@@ -222,24 +223,24 @@ export function getPlannedSession5BBidirectionalCrossRefPairs(): Session5BCrossR
       bTitleFa: 'تحلیل گراف Knock Retard و فرکانس ناک در انطباق با دندانه‌های منحنی گشتاور',
       descriptionFa: 'تکمیل تحلیل گراف ناک جلد ۹ با پایش تفکیک سیلندر ناک‌دتکتور Plex V2/V3 و ترموکوپل EGT درپوش‌دار توربو',
     },
-    // 11. Post-Remap Crisis & Relearn (Vol 10) <-> Vol 10 ch-prog-l03 (OBD/Bench/Boot/JTAG)
+    // 11. Post-Remap Crisis & Relearn (Vol 10) <-> Vol 4 ch-prog-l03 (OBD/Bench/Boot/JTAG)
     {
       aChapterId: CH_S5B_POST_REMAP_CRISIS_ID,
       aVolumeId: VOL_10_REMAP_WINOLS_ID,
       aTitleFa: 'مدیریت بحران پس از ریمپ: ریکاوری بریک (Boot/JTAG)، Immo-Off، Idle 2×2، ریلرن مالتی‌پلکس و اطلس شمع (دروس ۱۹ و ۲۰)',
       bChapterId: 'ch-prog-l03',
-      bVolumeId: VOL_10_REMAP_WINOLS_ID,
+      bVolumeId: VOL_04_ECU_FUNDAMENTALS_ID,
       bTitleFa: 'روش‌های پنج‌گانه دسترسی پروگرامرها: OBD / Bench / Boot / GPT / JTAG',
       descriptionFa: 'اتصال سناریوی دوم خاموشی چراغ چک و ریکاوری Internal Mask ROM به پروتکل‌های Bench/Boot/JTAG پروگرامرها',
     },
-    // 12. Post-Remap Crisis & Relearn (Vol 10) <-> Vol 3 ch-s5a-static-checklist-mux-immo (5A)
+    // 12. Post-Remap Crisis & Relearn (Vol 10) <-> Vol 5 ch-s5a-static-checklist-mux-immo (5A)
     {
       aChapterId: CH_S5B_POST_REMAP_CRISIS_ID,
       aVolumeId: VOL_10_REMAP_WINOLS_ID,
       aTitleFa: 'مدیریت بحران پس از ریمپ: ریکاوری بریک (Boot/JTAG)، Immo-Off، Idle 2×2، ریلرن مالتی‌پلکس و اطلس شمع (دروس ۱۹ و ۲۰)',
       bChapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID,
-      bVolumeId: VOL_03_DIAGNOSTICS_DTC_ID,
-      bTitleFa: 'منوی ۱۰گانه خدمات ریمپ، چک‌لیست ۱۱گانه سلامت، عیب‌یابی ۷ نود مالتی‌پلکس و ایموبلایزر (درس ۸)',
+      bVolumeId: VOL_05_ADVANCED_REMAP_ID,
+      bTitleFa: 'منوی ۱۰گانه خدمات ریمپ و چک‌لیست ۱۱گانه سلامت پیش از ریمپ (درس ۸)',
       descriptionFa: 'بستن حلقه ایمنی پیش‌ازریمپ (درس ۸) به پروتکل پاک‌سازی نودهای BCN/FN/CBM/ICN، تشخیص چشمی CRUISE و قانون ۳ دقیقه ME7.4.4',
     },
   ];

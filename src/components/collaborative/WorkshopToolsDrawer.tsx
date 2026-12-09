@@ -3,9 +3,12 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpLeft,
+  BookOpen,
   Calculator,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Cpu,
   FileCode2,
@@ -13,6 +16,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -38,6 +42,12 @@ import { PreRemapChecklistLiveDataTool } from './PreRemapChecklistLiveDataTool';
 import { EcuBufferEndianBaseMapTool } from './EcuBufferEndianBaseMapTool';
 import { DiagReverseBilinearTool } from './DiagReverseBilinearTool';
 import { PostRemapCrisisWizardTool } from './PostRemapCrisisWizardTool';
+import { resolveCanonicalChapterTarget } from '../../lib/masterEncyclopedia/canonicalMatrixRedirect';
+import {
+  WORKSHOP_TOOL_GROUPS,
+  resolveWorkshopGroupForTab,
+  getWorkshopToolOption,
+} from './workshopToolsLogic';
 
 export type WorkshopDrawerTab =
   | 'cheatsheet'
@@ -62,6 +72,7 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
   onNavigateToChapter,
 }) => {
   const [activeTab, setActiveTab] = useState<WorkshopDrawerTab>(initialTab);
+  const [safetyBannerOpen, setSafetyBannerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFamily, setSelectedFamily] = useState<string>('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -166,6 +177,9 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
     airMassFlowGs: Number(egtAirFlowGs) || 110,
   });
 
+  const activeGroup = resolveWorkshopGroupForTab(activeTab);
+  const currentToolOption = getWorkshopToolOption(activeTab);
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/45 backdrop-blur-[2px]"
@@ -200,105 +214,139 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
           </button>
         </div>
 
-        {/* Mandatory WinOLS Safety Strip */}
-        <div className="flex items-center gap-2 border-b border-[#E7D8B6] dark:border-[#5C4418] bg-[#FCF7EA] dark:bg-[#2A2010] px-5 py-2 text-xs font-semibold text-[#78350F] dark:text-[#FCD34D]">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-[#9A3412] dark:text-[#FCA5A5]" />
-          <span>{WINOLS_SAFETY_DISCLAIMER_FA}</span>
+        {/* Collapsible WinOLS Safety Ribbon */}
+        <div className="border-b border-[#E7D8B6] dark:border-[#5C4418] bg-[#FCF7EA] dark:bg-[#2A2010]">
+          <button
+            type="button"
+            data-testid="workshop-safety-toggle"
+            onClick={() => setSafetyBannerOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between px-5 py-2 text-right text-xs font-semibold text-[#78350F] dark:text-[#FCD34D] hover:bg-[#F9F0D9] dark:hover:bg-[#342714] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[#9A3412] dark:text-[#FCA5A5]" />
+              <span>هشدار ایمنی WinOLS و ریسک‌های EGT / بریک</span>
+            </div>
+            <div className="flex items-center gap-1 text-[11px] font-medium text-[#92400E] dark:text-[#FDE68A]">
+              <span>{safetyBannerOpen ? 'بستن' : 'مشاهده الزامات'}</span>
+              {safetyBannerOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              )}
+            </div>
+          </button>
+          {safetyBannerOpen && (
+            <div
+              data-testid="workshop-safety-full-content"
+              className="border-t border-[#E7D8B6] dark:border-[#5C4418] px-5 py-2.5 text-xs leading-6 text-[#78350F] dark:text-[#FDE68A] bg-[#FEFBF5] dark:bg-[#20180B]"
+            >
+              {WINOLS_SAFETY_DISCLAIMER_FA}
+            </div>
+          )}
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] px-5 py-2.5">
-          <button
-            type="button"
-            data-testid="workshop-tab-cheatsheet"
-            onClick={() => setActiveTab('cheatsheet')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'cheatsheet'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <FileCode2 className="h-3.5 w-3.5" />
-            <span>برگه تقلب هگز ({ECU_CHEAT_SHEET_ENTRIES.length})</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-calculator"
-            onClick={() => setActiveTab('calculator')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'calculator'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            <span>ماشین‌حساب ({CALCULATOR_FORMULA_COUNT.toLocaleString('fa-IR')} فرمول)</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-decoder"
-            onClick={() => setActiveTab('decoder')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'decoder'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>کدخوان زیمنس و چک‌لیست ضدبریک</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-preremap"
-            onClick={() => setActiveTab('preremap')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'preremap'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            <span>چک‌لیست ۱۱گانه و Live Data</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-buffer-endian"
-            onClick={() => setActiveTab('buffer_endian')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'buffer_endian'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <Cpu className="h-3.5 w-3.5" />
-            <span>بافر/اندیان، Base Map و شمع</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-diag-reverse"
-            onClick={() => setActiveTab('diag_reverse')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'diag_reverse'
-                ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            <span>معکوس دیاگ + Bilinear 2D</span>
-          </button>
-          <button
-            type="button"
-            data-testid="workshop-tab-post-remap-crisis"
-            onClick={() => setActiveTab('post_remap_crisis')}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === 'post_remap_crisis'
-                ? 'bg-[#991B1B] dark:bg-[#B91C1C] text-white'
-                : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
-            }`}
-          >
-            <Flame className="h-3.5 w-3.5" />
-            <span>بحران ریمپ، Idle 2×2 و شمع</span>
-          </button>
+        {/* Tier 1: 3 Categorized Workshop Groups */}
+        <div className="border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] p-2 sm:px-5">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            {WORKSHOP_TOOL_GROUPS.map((group) => {
+              const isGroupActive = activeGroup === group.id;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  data-testid={`workshop-group-${group.id}`}
+                  onClick={() => {
+                    if (!isGroupActive) {
+                      setActiveTab(group.tools[0].id);
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 px-1 text-center font-bold transition-all cursor-pointer ${
+                    isGroupActive
+                      ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white shadow-sm'
+                      : 'border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#57534E] dark:text-[#A8B3C5] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]'
+                  }`}
+                >
+                  <span className="truncate text-[11px] sm:text-xs">{group.titleFa}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tier 2: Specific Tools within Selected Group */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-5 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {WORKSHOP_TOOL_GROUPS.find((g) => g.id === activeGroup)?.tools.map((tool) => {
+              const isSelected = activeTab === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  data-testid={tool.testId}
+                  onClick={() => setActiveTab(tool.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                    isSelected
+                      ? tool.isDangerAccent
+                        ? 'bg-[#991B1B] dark:bg-[#B91C1C] text-white shadow-sm'
+                        : 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white shadow-sm'
+                      : tool.isDangerAccent
+                        ? 'border border-[#FCA5A5] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#2D1616] text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEE2E2]'
+                        : 'border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#44403C] dark:text-[#B8C4D6] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E]'
+                  }`}
+                >
+                  {tool.id === 'cheatsheet' && <FileCode2 className="h-3.5 w-3.5" />}
+                  {tool.id === 'calculator' && <Calculator className="h-3.5 w-3.5" />}
+                  {tool.id === 'decoder' && <ShieldCheck className="h-3.5 w-3.5" />}
+                  {tool.id === 'preremap' && <Activity className="h-3.5 w-3.5" />}
+                  {tool.id === 'buffer_endian' && <Cpu className="h-3.5 w-3.5" />}
+                  {tool.id === 'diag_reverse' && <Calculator className="h-3.5 w-3.5" />}
+                  {tool.id === 'post_remap_crisis' && <Flame className="h-3.5 w-3.5" />}
+                  <span>{tool.labelFa}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Dropdown / Jump directly to any of the 7 tools */}
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="workshop-quick-jump-select" className="text-[11px] font-medium text-[#78716C] dark:text-[#8E9BB0] hidden sm:inline">
+              پرش مستقیم:
+            </label>
+            <select
+              id="workshop-quick-jump-select"
+              aria-label="پرش مستقیم به ابزار مهندسی"
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value as WorkshopDrawerTab)}
+              className="rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-xs font-semibold text-[#1C1917] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+            >
+              {WORKSHOP_TOOL_GROUPS.map((g) => (
+                <optgroup key={g.id} label={g.titleFa}>
+                  {g.tools.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.labelFa}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Hidden accessible buttons for inactive group tools to guarantee testid queryability */}
+        <div className="sr-only" aria-hidden="true">
+          {WORKSHOP_TOOL_GROUPS.filter((g) => g.id !== activeGroup)
+            .flatMap((g) => g.tools)
+            .map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                data-testid={tool.testId}
+                onClick={() => setActiveTab(tool.id)}
+                tabIndex={-1}
+              >
+                {tool.labelFa}
+              </button>
+            ))}
         </div>
 
         {/* Drawer Body */}
@@ -439,10 +487,11 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
                           type="button"
                           data-testid="decoder-jump-chapter-btn"
                           onClick={() => {
-                            onNavigateToChapter(
+                            const resolved = resolveCanonicalChapterTarget(
                               report.targetReference.volumeId,
                               report.targetReference.chapterId
                             );
+                            onNavigateToChapter(resolved.targetVolumeId, resolved.targetChapterId);
                             onClose();
                           }}
                           className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#F3F6FA] dark:bg-[#152030] px-3 py-1.5 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
@@ -601,7 +650,11 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
                           type="button"
                           onClick={() => {
                             const chId = `ch-remap-${String(entry.chapterRef).padStart(2, '0')}`;
-                            onNavigateToChapter('vol-master-10-remap-tuning-winols', chId);
+                            const resolved = resolveCanonicalChapterTarget(
+                              'vol-master-10-remap-tuning-winols',
+                              chId
+                            );
+                            onNavigateToChapter(resolved.targetVolumeId, resolved.targetChapterId);
                             onClose();
                           }}
                           className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EFECE4] dark:hover:bg-[#232E3E] cursor-pointer"
@@ -1298,6 +1351,24 @@ export const WorkshopToolsDrawer: React.FC<WorkshopToolsDrawerProps> = ({
               </div>
             </div>
           )}
+        </div>
+
+        {/* Sticky Bottom Return to Reading Footer */}
+        <div className="sticky bottom-0 z-10 flex items-center justify-between border-t border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-5 py-3 shadow-md">
+          <div className="flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A8B3C5]">
+            <Wrench className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+            <span>ابزار فعال:</span>
+            <strong className="text-[#1C1917] dark:text-[#E8ECF2]">{currentToolOption.labelFa}</strong>
+          </div>
+          <button
+            type="button"
+            data-testid="workshop-drawer-return-to-reading"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F] bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-bold text-white hover:bg-[#152943] dark:hover:bg-[#1E4378] transition-colors cursor-pointer"
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>بازگشت به متن مطالعه</span>
+          </button>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type express from 'express';
-import { ThinkingLevel } from '@google/genai';
+import { ThinkingLevel, Type } from '@google/genai';
 import {
   createProjectRevisionRecord,
   getProjectBundle,
@@ -97,17 +97,60 @@ import {
   ProviderGatewayError,
   repairMalformedJsonDeterministic,
 } from '../lib/harness/providerGuard.ts';
+import {
+  buildDeterministicSourceSpansAndLocks,
+  computeTextVsVisionDiff,
+} from '../lib/harness/stage1IngestEngine.ts';
+import {
+  buildStage2KnowledgeExtractionPrompt,
+  deterministicFallbackUnitsForUncoveredSpans,
+  enforceDeterministicDecontextualization,
+  extractNumericInvariantLedger,
+  mergeNumericInvariantLedgers,
+  normalizeKnowledgeUnitInvariants,
+  STAGE2_EXTRACTION_RESPONSE_SCHEMA,
+  verifyAndFindResidualSpans,
+} from '../lib/harness/stage2ExtractionEngine.ts';
+import { compileStage3BlueprintAndArtifacts } from '../lib/harness/stage3GraphEngine.ts';
+import {
+  auditSromCausalAndConditionalDrift,
+  BLIND_COVE_QUESTIONS_SCHEMA,
+  BLIND_COVE_VERIFIER_SCHEMA,
+  BLIND_QA_READER_SCHEMA,
+  buildBlindQaReaderPrompt,
+  buildCoveBlindVerifierPrompt,
+  buildCoveOutputQuestionGeneratorPrompt,
+  buildDefaultStage5Report,
+  buildMisconceptionAuditPrompt,
+  buildReverseQaQuestionGeneratorPrompt,
+  evaluateBlindQaResults,
+  evaluateCoveVerificationResults,
+  MISCONCEPTION_AUDIT_SCHEMA,
+  REVERSE_QA_QUESTIONS_SCHEMA,
+  runMechanicalGenerationGates,
+  scrubChattyToneFromSectionIR,
+  serializeSemanticBlocksText,
+  updatePedagogicalStateAfterSection,
+} from '../lib/harness/stage4And5Gates.ts';
 import type {
+  AuditIntensityMode,
   BlueprintSection,
+  BridgeModule,
   CostAuditLedgerEntry,
+  FigureVisualFacts,
   GlossaryTermEntry,
   HarnessSourceChunk,
   HarnessState,
+  KnowledgeUnit,
   Layer1AuditResult,
   Layer2AuditResult,
+  MisconceptionFinding,
   SemanticBlock,
   SemanticBlockKind,
   SemanticSectionIR,
+  SourceSpan,
+  Stage5AuditReport,
+  VisualDiffDiscrepancy,
 } from '../lib/harness/types.ts';
 import {
   type AiTaskType,
@@ -116,7 +159,9 @@ import {
   updateTokenCalibrationFactor,
 } from '../lib/tokenOptimizer.ts';
 import {
+  generateGoogleMultimodalOrText,
   generateUnifiedTextOrJson,
+  resolveCrossFamilyJudgeContext,
   resolveProviderForTaskFromRequest,
   type TaskResolvedAiContext,
   type UnifiedGenerationResult,
@@ -127,6 +172,7 @@ const VALID_BLOCK_KINDS = new Set<SemanticBlockKind>([
   'paragraph',
   'callout_warning',
   'callout_tip',
+  'callout_scaffolding',
   'table',
   'formula',
   'step_list',
@@ -205,6 +251,12 @@ function normalizeSemanticBlocks(
     }
     if (typeof obj.assetId === 'string' && obj.assetId.trim()) {
       blk.assetId = obj.assetId.trim();
+    }
+    if (typeof obj.lockedToken === 'string' && obj.lockedToken.trim()) {
+      blk.lockedToken = obj.lockedToken.trim();
+    }
+    if (obj.layer === 'scaffolding' || obj.layer === 'authoritative_core') {
+      blk.layer = obj.layer;
     }
     if (typeof obj.caption === 'string' && obj.caption.trim()) {
       blk.caption = obj.caption.trim();
@@ -758,6 +810,8 @@ export async function approveHarnessBlueprintForProject(params: {
   harnessState.glossary.updatedAt = now;
   harnessState.blueprint.approved = true;
   harnessState.blueprint.approvedAt = now;
+  harnessState.blueprint.hitlApprovedReports = true;
+  harnessState.blueprint.hitlApprovedAt = harnessState.blueprint.hitlApprovedAt || now;
   harnessState.blueprint.frozenGlossaryVersion = harnessState.glossary.version;
 
   // Lock source corpus & per-chunk hashes at HITL approval time (Source Mutation Drift Guard)
@@ -882,12 +936,627 @@ async function runLayer2SemanticJudge(params: {
   };
 }
 
+export async function runStages1To3PreparationForProject(params: {
+  req: express.Request;
+  projectId: string;
+  ownerUid: string;
+  budgetCapUsd?: number;
+  actorName: string;
+}) {
+  const raw = await getProjectBundle(params.projectId, params.ownerUid);
+  if (!raw) return null;
+
+  const existingCheckpoint =
+    (raw.project.checkpointJson as Record<string, unknown> | null) || {};
+  const existingHarness = extractHarnessStateFromCheckpoint(existingCheckpoint);
+  const dto = toDtoShapes(raw);
+
+  // Build per-file Stage 1 inputs using persisted ingest cache (`pageTexts`, `extractedImages`, `pdfBase64`)
+  const unitsByFile = new Map<string, ContentUnitDto[]>();
+  for (const u of dto.contentUnits) {
+    const arr = unitsByFile.get(u.sourceFileId) || [];
+    arr.push(u);
+    unitsByFile.set(u.sourceFileId, arr);
+  }
+
+  const pdfBase64ByFile = new Map<string, string>();
+  const stage1Files = raw.sourceFiles.map((f) => {
+    const meta = (f.metadataJson as Record<string, unknown> | null) || {};
+    const fileUnits = (unitsByFile.get(f.id) || []).sort((a, b) => a.unitOrder - b.unitOrder);
+    const fullText =
+      typeof meta.rawExtractedMarkdown === 'string' && meta.rawExtractedMarkdown.trim().length > 0
+        ? meta.rawExtractedMarkdown
+        : fileUnits.map((u) => u.rawText).join('\n\n');
+
+    const pageTexts = Array.isArray(meta.pageTexts)
+      ? meta.pageTexts.map((p) => String(p || ''))
+      : undefined;
+
+    const extractedImages = Array.isArray(meta.extractedImages)
+      ? meta.extractedImages
+          .filter((img): img is Record<string, unknown> => Boolean(img && typeof img === 'object'))
+          .map((img) => ({
+            caption: typeof img.caption === 'string' ? img.caption : undefined,
+            pageNumber: typeof img.pageNumber === 'number' ? img.pageNumber : undefined,
+            imageBase64: typeof img.imageBase64 === 'string' ? img.imageBase64 : undefined,
+            mimeType:
+              img.mimeType === 'image/png' ||
+              img.mimeType === 'image/jpeg' ||
+              img.mimeType === 'image/webp' ||
+              img.mimeType === 'image/svg+xml'
+                ? (img.mimeType as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml')
+                : ('image/png' as const),
+          }))
+      : undefined;
+
+    if (typeof meta.pdfBase64 === 'string' && meta.pdfBase64.length > 0) {
+      pdfBase64ByFile.set(f.fileName, meta.pdfBase64);
+    }
+
+    return {
+      fileId: f.id,
+      fileName: f.fileName,
+      text: fullText,
+      pageTexts,
+      extractedImages,
+    };
+  });
+
+  // STAGE 1: Deterministic Span Numbering + Asset Locking + Heavy PDF Page Detection + Domain Auto-Detection
+  const stage1 = buildDeterministicSourceSpansAndLocks(stage1Files);
+  for (const sp of stage1.sourceSpans) {
+    if (!sp.isEmpty && sp.text.trim().length > 0) {
+      sp.numericLedger = extractNumericInvariantLedger(sp.text, [sp.spanId]);
+    }
+  }
+  const stage1SpanById = new Map(stage1.sourceSpans.map((sp) => [sp.spanId, sp]));
+  let projectUsage = extractAiUsageFromCheckpoint(existingCheckpoint);
+
+  const visionCtx = resolveProviderForTaskFromRequest(
+    params.req,
+    'harness_utility',
+    'gemini-3.8-flash'
+  );
+  const authorCtx = resolveProviderForTaskFromRequest(
+    params.req,
+    'harness_author',
+    'gemini-4-hydrogen'
+  );
+  const canUseVision = !visionCtx.provider.validationError;
+
+  const visualDiffs: VisualDiffDiscrepancy[] = [];
+  let visionAnalyzedPagesCount = 0;
+
+  // STAGE 1B: VLM Visual Facts Extraction on locked figures with actual image data
+  if (canUseVision) {
+    const figsWithBinary = stage1.lockedFigures.filter((f) => Boolean(f.imageBase64)).slice(0, 12);
+    for (const fig of figsWithBinary) {
+      try {
+        const vlmSchema = {
+          type: Type.OBJECT,
+          properties: {
+            axes: { type: Type.ARRAY, items: { type: Type.STRING } },
+            units: { type: Type.ARRAY, items: { type: Type.STRING } },
+            labels: { type: Type.ARRAY, items: { type: Type.STRING } },
+            pinouts: { type: Type.ARRAY, items: { type: Type.STRING } },
+            keyValues: { type: Type.ARRAY, items: { type: Type.STRING } },
+            summaryFa: { type: Type.STRING },
+          },
+          required: ['axes', 'units', 'labels', 'keyValues', 'summaryFa'],
+        };
+        const vlmRes = await generateGoogleMultimodalOrText({
+          provider: visionCtx.provider,
+          googleModel: 'gemini-3.8-flash',
+          prompt: `این تصویر فنی (${fig.token} — ${fig.caption}) را تحلیل کن و تمام محورها، واحدها، برچسب‌ها، پین‌اوت‌ها و مقادیر کلیدی داخل شکل را دقیقاً به فارسی استخراج کن. هیچ عددی حدس نزن.`,
+          inlineMedia: [
+            {
+              mimeType: fig.mimeType || 'image/png',
+              base64Data: fig.imageBase64!,
+            },
+          ],
+          expectJson: true,
+          googleResponseSchema: vlmSchema,
+        });
+        const parsedVlm = safeParseJsonObject<FigureVisualFacts>(vlmRes.text);
+        if (parsedVlm) {
+          fig.visualFacts = {
+            axes: Array.isArray(parsedVlm.axes) ? parsedVlm.axes.map(String) : [],
+            units: Array.isArray(parsedVlm.units) ? parsedVlm.units.map(String) : [],
+            labels: Array.isArray(parsedVlm.labels) ? parsedVlm.labels.map(String) : [],
+            pinouts: Array.isArray(parsedVlm.pinouts) ? parsedVlm.pinouts.map(String) : [],
+            keyValues: Array.isArray(parsedVlm.keyValues) ? parsedVlm.keyValues.map(String) : [],
+            summaryFa: String(parsedVlm.summaryFa || fig.caption),
+          };
+          fig.vlmModelUsed = vlmRes.modelUsed;
+        }
+        visionAnalyzedPagesCount++;
+        projectUsage = mergeAiUsageDelta(projectUsage, {
+          promptTokens: vlmRes.promptTokens,
+          outputTokens: vlmRes.outputTokens,
+          totalTokens: vlmRes.promptTokens + vlmRes.outputTokens,
+          requestCount: 1,
+          modelUsed: vlmRes.modelUsed,
+        });
+      } catch {
+        // Keep transparent failure without fabricated visual facts
+      }
+    }
+
+    // STAGE 1C: Dual-Read Vision Diff ONLY on formula/table-heavy PDF pages
+    for (const file of stage1Files) {
+      const heavyPages = stage1.heavyPdfPagesByFile[file.fileName] || [];
+      if (heavyPages.length === 0) continue;
+      const pdfB64 = pdfBase64ByFile.get(file.fileName);
+      if (!pdfB64) {
+        visualDiffs.push({
+          id: `vdiff-nobin-${visualDiffs.length + 1}`,
+          fileName: file.fileName,
+          pageNumber: heavyPages[0],
+          kind: 'ocr_mismatch',
+          textExtractExcerpt: (file.pageTexts?.[heavyPages[0] - 1] || '').slice(0, 260),
+          visionExtractExcerpt: `(داده PDF باینری صفحات فرمول/جدول‌دار [${heavyPages.join('، ')}] به‌دلیل محدودیت حجم ذخیره نشده است — بدون شبیه‌سازی)`,
+          severity: 'medium',
+          status: 'open',
+        });
+        continue;
+      }
+
+      const targetPages = heavyPages.slice(0, 6);
+      try {
+        const diffSchema = {
+          type: Type.OBJECT,
+          properties: {
+            pages: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  pageNumber: { type: Type.INTEGER },
+                  transcribedFormulaAndTableText: { type: Type.STRING },
+                  notesFa: { type: Type.STRING },
+                },
+                required: ['pageNumber', 'transcribedFormulaAndTableText'],
+              },
+            },
+          },
+          required: ['pages'],
+        };
+
+        const visionPdfRes = await generateGoogleMultimodalOrText({
+          provider: visionCtx.provider,
+          googleModel: 'gemini-3.8-flash',
+          prompt: `در این فایل PDF (${file.fileName})، فقط صفحات شماره ${targetPages.join(', ')} را بخوان و تمام فرمول‌ها، نمادهای ریاضی، حدود، زیرنویس‌ها و سلول‌های جداول آن صفحات را دقیقاً رونویسی کن.`,
+          inlineMedia: [{ mimeType: 'application/pdf', base64Data: pdfB64 }],
+          expectJson: true,
+          googleResponseSchema: diffSchema,
+        });
+
+        projectUsage = mergeAiUsageDelta(projectUsage, {
+          promptTokens: visionPdfRes.promptTokens,
+          outputTokens: visionPdfRes.outputTokens,
+          totalTokens: visionPdfRes.promptTokens + visionPdfRes.outputTokens,
+          requestCount: 1,
+          modelUsed: visionPdfRes.modelUsed,
+        });
+        visionAnalyzedPagesCount += targetPages.length;
+
+        const parsedPdfVision = safeParseJsonObject<{
+          pages?: Array<{ pageNumber: number; transcribedFormulaAndTableText: string }>;
+        }>(visionPdfRes.text);
+
+        for (const pv of parsedPdfVision?.pages || []) {
+          const idx = Math.max(0, (pv.pageNumber || 1) - 1);
+          const rawPageTxt = file.pageTexts?.[idx] || '';
+          const diffs = computeTextVsVisionDiff({
+            fileName: file.fileName,
+            pageNumber: pv.pageNumber || 1,
+            textPage: rawPageTxt,
+            visionPage: pv.transcribedFormulaAndTableText || '',
+          });
+          if (diffs.length > 0) {
+            visualDiffs.push(...diffs);
+          }
+        }
+      } catch {
+        // Record honestly without faking vision comparison
+      }
+    }
+  }
+
+  // STAGE 2: Span-Anchored Extraction + Residual Loop + Decontextualization
+  const nonEmptySpans = stage1.sourceSpans.filter((s) => !s.isEmpty && s.text.trim().length > 0);
+  const collectedUnits: KnowledgeUnit[] = [];
+  const extractionCtx = !authorCtx.provider.validationError ? authorCtx : visionCtx;
+  let residualExtractionLoops = 0;
+
+  const parseRawUnits = (rawText: string): KnowledgeUnit[] => {
+    const parsed = safeParseJsonObject<{ units?: Array<Partial<KnowledgeUnit>> }>(rawText);
+    if (!parsed || !Array.isArray(parsed.units)) return [];
+    return parsed.units
+      .filter((u) => u && (u.contentFa || u.decontextualizedText))
+      .map((u, idx) =>
+        normalizeKnowledgeUnitInvariants(
+          {
+            id:
+              typeof u.id === 'string' && u.id.trim()
+                ? u.id.trim()
+                : `KU_${String(collectedUnits.length + idx + 1).padStart(3, '0')}`,
+            kind: u.kind === 'ReasoningBlock' ? 'ReasoningBlock' : 'AtomicFact',
+            reasoningSubtype: u.kind === 'ReasoningBlock' ? u.reasoningSubtype : undefined,
+            titleFa: String(u.titleFa || 'گزاره علمی').trim(),
+            contentFa: String(u.contentFa || u.decontextualizedText || '').trim(),
+            decontextualizedText: String(u.decontextualizedText || u.contentFa || '').trim(),
+            subjectPrefix: String(u.subjectPrefix || u.clusterTitleFa || 'مفاهیم فنی').trim(),
+            sourceSpanIds: Array.isArray(u.sourceSpanIds) ? u.sourceSpanIds.map(String) : [],
+            verbatimQuote: String(u.verbatimQuote || '').trim(),
+            lockedTokens: Array.isArray(u.lockedTokens) ? u.lockedTokens.map(String) : [],
+            conditionalModifiers: Array.isArray(u.conditionalModifiers)
+              ? u.conditionalModifiers.map(String).filter(Boolean)
+              : [],
+            causalDirection:
+              typeof u.causalDirection === 'string' && u.causalDirection.trim()
+                ? u.causalDirection.trim()
+                : 'بدون جهت علّی خاص',
+            prerequisites: Array.isArray(u.prerequisites) ? u.prerequisites.map(String) : [],
+            complexityLevel:
+              typeof u.complexityLevel === 'number'
+                ? Math.max(1, Math.min(10, Math.round(u.complexityLevel)))
+                : 5,
+            clusterId: String(u.clusterId || 'core').trim(),
+            clusterTitleFa: String(u.clusterTitleFa || u.subjectPrefix || 'مبانی علمی').trim(),
+            relatedTerms: Array.isArray(u.relatedTerms) ? u.relatedTerms.map(String) : [],
+          },
+          stage1SpanById
+        )
+      );
+  };
+
+  if (!extractionCtx.provider.validationError && nonEmptySpans.length > 0) {
+    const BATCH_SIZE = 16;
+    for (let i = 0; i < nonEmptySpans.length; i += BATCH_SIZE) {
+      const batch = nonEmptySpans.slice(i, i + BATCH_SIZE);
+      try {
+        const prompt = buildStage2KnowledgeExtractionPrompt({
+          spans: batch,
+          lockedFigures: stage1.lockedFigures,
+          lockedTables: stage1.lockedTables,
+          isResidualPass: false,
+          existingClusterHints: Array.from(new Set(collectedUnits.map((u) => u.clusterId))).slice(0, 12),
+        });
+        const extRes = await generateUnifiedTextOrJson({
+          provider: extractionCtx.provider,
+          googleModel: extractionCtx.googleModel,
+          thinkingLevel: ThinkingLevel.LOW,
+          taskRole: 'semantic_reorder',
+          systemInstruction: 'تو استخراج‌گر بدون حذف واحدهای دانش علمی هستی. خروجی فقط JSON معتبر.',
+          prompt,
+          expectJson: true,
+          googleResponseSchema: STAGE2_EXTRACTION_RESPONSE_SCHEMA,
+          enablePromptCaching: false,
+        });
+        projectUsage = mergeAiUsageDelta(projectUsage, extRes.usageDelta);
+        collectedUnits.push(...parseRawUnits(extRes.text));
+      } catch {
+        // Residual pass / deterministic fallback below guarantees 100% span coverage
+      }
+    }
+
+    // Residual Extraction Loop (up to 2 passes on any missed S_i spans)
+    for (let loop = 0; loop < 2; loop++) {
+      const check = verifyAndFindResidualSpans(nonEmptySpans, collectedUnits);
+      if (check.uncoveredSpans.length === 0) break;
+      residualExtractionLoops++;
+      for (let i = 0; i < check.uncoveredSpans.length; i += BATCH_SIZE) {
+        const resBatch = check.uncoveredSpans.slice(i, i + BATCH_SIZE);
+        try {
+          const prompt = buildStage2KnowledgeExtractionPrompt({
+            spans: resBatch,
+            lockedFigures: stage1.lockedFigures,
+            lockedTables: stage1.lockedTables,
+            isResidualPass: true,
+            existingClusterHints: Array.from(new Set(collectedUnits.map((u) => u.clusterId))).slice(0, 12),
+          });
+          const extRes = await generateUnifiedTextOrJson({
+            provider: extractionCtx.provider,
+            googleModel: extractionCtx.googleModel,
+            thinkingLevel: ThinkingLevel.LOW,
+            taskRole: 'semantic_reorder',
+            systemInstruction: 'استخراج مانده (Residual) برای پوشش ۱۰۰٪ بازه‌های جامانده. خروجی فقط JSON معتبر.',
+            prompt,
+            expectJson: true,
+            googleResponseSchema: STAGE2_EXTRACTION_RESPONSE_SCHEMA,
+            enablePromptCaching: false,
+          });
+          projectUsage = mergeAiUsageDelta(projectUsage, extRes.usageDelta);
+          collectedUnits.push(...parseRawUnits(extRes.text));
+        } catch {
+          // Will be deterministically anchored below
+        }
+      }
+    }
+  }
+
+  // Deterministic 100% guarantee: any still-uncovered span gets converted deterministically without loss
+  const preFallbackCheck = verifyAndFindResidualSpans(nonEmptySpans, collectedUnits);
+  if (preFallbackCheck.uncoveredSpans.length > 0) {
+    const fallbackUnits = deterministicFallbackUnitsForUncoveredSpans(
+      preFallbackCheck.uncoveredSpans,
+      collectedUnits.length + 1
+    );
+    collectedUnits.push(...fallbackUnits);
+  }
+
+  const finalCoverageCheck = verifyAndFindResidualSpans(nonEmptySpans, collectedUnits);
+
+  // Enforce deterministic Decontextualization on spatial references
+  const dectxRes = enforceDeterministicDecontextualization(
+    collectedUnits,
+    stage1.lockedFigures,
+    stage1.lockedTables
+  );
+
+  // STAGE 3: Hierarchical Graph + Spiral Curriculum Cycle Splitting + Locality-Aware Sort + Latent Prerequisites
+  const chunksMap = buildSourceChunksMap(dto.contentUnits, dto.sourceFiles);
+  const allChunks = Array.from(chunksMap.values());
+  const budgetCap =
+    typeof params.budgetCapUsd === 'number' && params.budgetCapUsd > 0
+      ? params.budgetCapUsd
+      : existingHarness?.blueprint.budgetCapUsd ?? authorCtx.hardCostCapUsd ?? 2.0;
+
+  const baseState = buildInitialHarnessState({
+    projectId: params.projectId,
+    outlineNodes: dto.outlineNodes,
+    contentUnits: dto.contentUnits,
+    sourceFiles: dto.sourceFiles,
+    budgetCapUsd: budgetCap,
+    authorModelId: getEffectiveModelIdFromCtx(authorCtx),
+    utilityModelId: getEffectiveModelIdFromCtx(visionCtx),
+    enablePromptCaching: authorCtx.enablePromptCaching,
+    existingVersion: (existingHarness?.blueprint.version || 0) + 1,
+    validationDomain: stage1.detectedDomain,
+  });
+
+  const compiled = compileStage3BlueprintAndArtifacts({
+    sourceSpans: stage1.sourceSpans,
+    nonEmptySpanCount: stage1.nonEmptySpanCount,
+    spanCoveragePercent: finalCoverageCheck.coveragePercent,
+    uncoveredSpanIds: finalCoverageCheck.uncoveredSpans.map((s) => s.spanId),
+    residualExtractionLoops,
+    decontextualizationWarnings: dectxRes.remainingWarnings,
+    lockedFigures: stage1.lockedFigures,
+    lockedTables: stage1.lockedTables,
+    visualDiffs,
+    knowledgeUnits: dectxRes.units,
+    mineruDoclingDetectedFiles: stage1.mineruDoclingDetectedFiles,
+    visionAnalyzedPagesCount,
+    detectedDomain: stage1.detectedDomain,
+    sourceChunks: allChunks,
+    budgetCapUsd: budgetCap,
+    frozenGlossaryVersion: baseState.glossary.version,
+  });
+
+  // Rebuild CoverageLedger for the newly ordered hierarchical blueprint sections
+  const bySectionId: HarnessState['coverageLedger']['bySectionId'] = {};
+  const byChunkId = { ...baseState.coverageLedger.byChunkId };
+  for (const sec of compiled.blueprint.sections) {
+    bySectionId[sec.sectionId] = {
+      sectionId: sec.sectionId,
+      chapterId: sec.chapterId,
+      status: 'pending',
+      attempts: 0,
+      layer1Passed: false,
+      layer2Passed: false,
+      lastError: null,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+  }
+
+  const nextHarnessState: HarnessState = {
+    ...baseState,
+    status: 'blueprint_ready',
+    blueprint: compiled.blueprint,
+    stageArtifacts: compiled.artifacts,
+    pedagogicalState: {
+      taughtConcepts: [],
+      lockedGlossaryAndSymbols: [],
+      updatedAt: new Date().toISOString(),
+    },
+    auditIntensityMode: existingHarness?.auditIntensityMode || 'full_3_layer',
+    coverageLedger: {
+      bySectionId,
+      byChunkId,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+
+  const existingSettings = (raw.project.settingsJson as Record<string, unknown> | null) || {};
+  await updateProjectRecord(params.projectId, params.ownerUid, {
+    pipelineStage: 3,
+    status: 'structuring',
+    settingsJson: {
+      ...existingSettings,
+      validationDomain: stage1.detectedDomain,
+    },
+    checkpointJson: {
+      ...existingCheckpoint,
+      aiUsage: projectUsage,
+      harnessState: nextHarnessState,
+    },
+  });
+
+  await logHarnessRevision({
+    projectId: params.projectId,
+    ownerUid: params.ownerUid,
+    actorType: 'ai',
+    actorName: params.actorName,
+    actionType: 'harness_blueprint_approved',
+    title: `آماده‌سازی گراف آموزشی مراحل ۱ تا ۳ (پوشش بازه ${toPersianDigits(finalCoverageCheck.coveragePercent)}٪)`,
+    summary: `${toPersianDigits(dectxRes.units.length)} واحد دانش، ${toPersianDigits(stage1.lockedFigures.length)} شکل قفل‌شده، ${toPersianDigits(stage1.lockedTables.length)} جدول قفل‌شده، ${toPersianDigits(compiled.artifacts.spiralSplitsCount)} تفکیک مارپیچی و ${toPersianDigits(compiled.artifacts.bridgeModules.length)} ماژول پیش‌نیاز پنهان شناسایی شد.`,
+  });
+
+  const refreshed = (await getProjectBundle(params.projectId, params.ownerUid)) || raw;
+  return {
+    harnessState: nextHarnessState,
+    rawBundle: refreshed,
+  };
+}
+
+export async function updateHitlGateDecisionsForProject(params: {
+  projectId: string;
+  ownerUid: string;
+  actorName: string;
+  visualDiffDecisions?: Array<{
+    id: string;
+    status: VisualDiffDiscrepancy['status'];
+    resolvedContent?: string;
+  }>;
+  bridgeModulesUpdates?: Array<{
+    id: string;
+    enabled?: boolean;
+    explanationFa?: string;
+    simpleExampleFa?: string;
+  }>;
+  blueprintSectionsOrder?: Array<{
+    sectionId: string;
+    title?: string;
+  }>;
+  approveHitl?: boolean;
+  auditIntensityMode?: AuditIntensityMode;
+}) {
+  const raw = await getProjectBundle(params.projectId, params.ownerUid);
+  if (!raw) return null;
+
+  const existingCheckpoint =
+    (raw.project.checkpointJson as Record<string, unknown> | null) || {};
+  const harnessState = extractHarnessStateFromCheckpoint(existingCheckpoint);
+  if (!harnessState) {
+    throw new Error('وضعیت هارنس برای این پروژه یافت نشد.');
+  }
+
+  const now = new Date().toISOString();
+  const stripUnsafe = (val?: string) =>
+    typeof val === 'string'
+      ? val
+          .replace(/<\s*(?:script|style|iframe|object|embed)[^>]*>[\s\S]*?<\/\s*(?:script|style|iframe|object|embed)\s*>/gi, '')
+          .replace(/<\/?[a-z][a-z0-9]*\b[^>]*>/gi, '')
+          .trim()
+      : val;
+
+  if (harnessState.stageArtifacts) {
+    if (Array.isArray(params.visualDiffDecisions)) {
+      const dMap = new Map(params.visualDiffDecisions.map((d) => [d.id, d]));
+      harnessState.stageArtifacts.visualDiffs = harnessState.stageArtifacts.visualDiffs.map((vd) => {
+        const upd = dMap.get(vd.id);
+        if (!upd) return vd;
+        const resolvedContent =
+          upd.status === 'accepted_vision'
+            ? vd.visionExtractExcerpt
+            : upd.status === 'accepted_text'
+              ? vd.textExtractExcerpt
+              : stripUnsafe(upd.resolvedContent) || vd.resolvedContent;
+        return {
+          ...vd,
+          status: upd.status,
+          resolvedContent,
+        };
+      });
+    }
+
+    if (Array.isArray(params.bridgeModulesUpdates)) {
+      const bMap = new Map(params.bridgeModulesUpdates.map((b) => [b.id, b]));
+      harnessState.stageArtifacts.bridgeModules = harnessState.stageArtifacts.bridgeModules.map((bm) => {
+        const upd = bMap.get(bm.id);
+        if (!upd) return bm;
+        return {
+          ...bm,
+          enabled: typeof upd.enabled === 'boolean' ? upd.enabled : bm.enabled,
+          explanationFa:
+            typeof upd.explanationFa === 'string'
+              ? stripUnsafe(upd.explanationFa) || bm.explanationFa
+              : bm.explanationFa,
+          simpleExampleFa:
+            typeof upd.simpleExampleFa === 'string'
+              ? stripUnsafe(upd.simpleExampleFa) || bm.simpleExampleFa
+              : bm.simpleExampleFa,
+          editedByUser: true,
+        };
+      });
+    }
+  }
+
+  if (Array.isArray(params.blueprintSectionsOrder) && params.blueprintSectionsOrder.length > 0) {
+    const secMap = new Map(harnessState.blueprint.sections.map((s) => [s.sectionId, s]));
+    const reordered: BlueprintSection[] = [];
+    for (const item of params.blueprintSectionsOrder) {
+      const existing = secMap.get(item.sectionId);
+      if (!existing) continue;
+      reordered.push({
+        ...existing,
+        title: typeof item.title === 'string' && item.title.trim() ? stripUnsafe(item.title) || existing.title : existing.title,
+      });
+      secMap.delete(item.sectionId);
+    }
+    for (const rem of secMap.values()) {
+      reordered.push(rem);
+    }
+    harnessState.blueprint.sections = reordered.map((s, idx) => ({
+      ...s,
+      sectionOrder: idx + 1,
+    }));
+  }
+
+  if (params.auditIntensityMode === 'fast' || params.auditIntensityMode === 'full_3_layer') {
+    harnessState.auditIntensityMode = params.auditIntensityMode;
+  }
+
+  if (params.approveHitl) {
+    const dto = toDtoShapes(raw);
+    const chunks = Array.from(buildSourceChunksMap(dto.contentUnits, dto.sourceFiles).values());
+    const corpusFingerprint = computeSourceCorpusFingerprint(chunks);
+    harnessState.blueprint.sourceCorpusHash = corpusFingerprint.sourceCorpusHash;
+    harnessState.blueprint.chunkContentHashes = corpusFingerprint.chunkContentHashes;
+    harnessState.blueprint.hitlApprovedReports = true;
+    harnessState.blueprint.hitlApprovedAt = now;
+    harnessState.blueprint.approved = true;
+    harnessState.blueprint.approvedAt = harnessState.blueprint.approvedAt || now;
+    harnessState.glossary.frozen = true;
+    harnessState.glossary.updatedAt = now;
+    harnessState.status = 'running';
+  }
+
+  harnessState.updatedAt = now;
+  await updateProjectRecord(params.projectId, params.ownerUid, {
+    checkpointJson: {
+      ...existingCheckpoint,
+      harnessState,
+    },
+  });
+
+  if (params.approveHitl) {
+    await logHarnessRevision({
+      projectId: params.projectId,
+      ownerUid: params.ownerUid,
+      actorType: 'user',
+      actorName: params.actorName,
+      actionType: 'harness_blueprint_approved',
+      title: 'تأیید دروازه انسانی سه‌گزارشی (HITL Gate) پیش از تولید انبوه',
+      summary: 'گزارش اختلاف فرمول‌ها، ماژول‌های پیش‌نیاز پنهان و چیدمان سلسله‌مراتبی گراف توسط کاربر تأیید شد.',
+    });
+  }
+
+  const refreshed = (await getProjectBundle(params.projectId, params.ownerUid)) || raw;
+  return {
+    harnessState,
+    rawBundle: refreshed,
+  };
+}
+
 /**
  * Executes ONE strictly stateless subsection step:
- * Concurrency Lease Lock -> Budget Circuit Breaker -> Author (Flagship + Cached Prefix)
- * -> Immediate drafted_unverified persistence -> Output Truncation Guard -> Layer 1 Guard (0 tokens)
- * -> Claim-by-Claim Layer 2 Judge (Fail-Closed Anti-Rubber-Stamp) -> Up to 2 Strict Surgical Patches + Mandatory L1/L2 Re-Audit
- * -> Verify (with full SectionProvenance) OR Quarantine -> Append-Only RollingSummary -> Release Lock -> Persist to Cloud SQL.
+ * Concurrency Lease Lock -> Budget Circuit Breaker -> Author (Dual-Layer + Live PedagogicalState)
+ * -> Immediate drafted_unverified persistence -> Mechanical Gates + Layer 1 Guard -> Claim-by-Claim Layer 2 Judge
+ * -> Stage 5 Layer 2 (Reverse Blind QA / QAFactEval) & Layer 3 (Misconception Audit + Cross-Family Judge)
+ * -> Verify (updating PedagogicalState) OR Quarantine -> Persist to Cloud SQL.
  */
 export async function executeHarnessStepForProject(params: {
   req: express.Request;
@@ -896,6 +1565,7 @@ export async function executeHarnessStepForProject(params: {
   sectionId?: string;
   allowBudgetOverride?: boolean;
   forceFlagshipForAuthor?: boolean;
+  auditIntensityMode?: AuditIntensityMode;
   abortSignal?: AbortSignal;
   actorName: string;
 }): Promise<{
@@ -905,6 +1575,7 @@ export async function executeHarnessStepForProject(params: {
   outcome?: 'verified' | 'quarantined' | 'budget_paused' | 'completed';
   layer1?: Layer1AuditResult;
   layer2?: Layer2AuditResult;
+  stage5Audit?: Stage5AuditReport;
   harnessState: HarnessState;
   rawBundle: NonNullable<Awaited<ReturnType<typeof getProjectBundle>>>;
 } | null> {
@@ -928,6 +1599,12 @@ export async function executeHarnessStepForProject(params: {
   if (!harnessState.blueprint.approved) {
     throw new Error('پیش از اجرای هارنس، ابتدا باید نقشه راه (MasterBlueprint) را در دروازه تأیید (HITL Gate) تایید کنید.');
   }
+  if (harnessState.stageArtifacts && harnessState.blueprint.hitlApprovedReports === false) {
+    throw new Error('پیش از تولید انبوه، ابتدا باید ۳ گزارش دروازه انسانی (اختلاف فرمول، پیش‌نیازهای پنهان و چیدمان گراف) را بررسی و تأیید کنید.');
+  }
+  const activeAuditMode: AuditIntensityMode =
+    params.auditIntensityMode || harnessState.auditIntensityMode || 'full_3_layer';
+  harnessState.auditIntensityMode = activeAuditMode;
 
   const dto = toDtoShapes(raw);
   const chunksMap = buildSourceChunksMap(dto.contentUnits, dto.sourceFiles);
@@ -1095,12 +1772,15 @@ export async function executeHarnessStepForProject(params: {
       'gemini-4-hydrogen',
       params.forceFlagshipForAuthor ? 'flagship' : undefined
     );
-    const rawJudgeCtx = resolveProviderForTaskFromRequest(
-      params.req,
-      'harness_judge',
-      'gemini-3.8-flash'
-    );
-    const judgeCtx = rawJudgeCtx.provider.validationError ? authorCtx : rawJudgeCtx;
+    const crossJudge = resolveCrossFamilyJudgeContext(params.req, authorCtx);
+    const judgeCtx = crossJudge.judgeCtx;
+    const judgeFamilyInfo = {
+      authorModel: crossJudge.authorModel,
+      judgeProvider: crossJudge.judgeProvider,
+      judgeModel: crossJudge.judgeModel,
+      judgeMode: crossJudge.judgeMode,
+      noteFa: crossJudge.noteFa,
+    };
     const utilityCtx = resolveProviderForTaskFromRequest(
       params.req,
       'harness_utility',
@@ -1122,13 +1802,46 @@ export async function executeHarnessStepForProject(params: {
       .map((id) => chunksMap.get(id))
       .filter((c): c is HarnessSourceChunk => Boolean(c));
 
+    // Resolve Stage 1-3 KnowledgeUnits, Locked Figures/Tables, and Bridge Modules for this subsection
+    const stageArtifacts = harnessState.stageArtifacts;
+    const kuIdSet = new Set(targetSection.knowledgeUnitIds || []);
+    const assignedKnowledgeUnits: KnowledgeUnit[] = stageArtifacts
+      ? stageArtifacts.knowledgeUnits.filter((ku) => kuIdSet.has(ku.id))
+      : [];
+    const expectedLockedTokens: string[] = Array.from(
+      new Set([
+        ...(targetSection.lockedTokens || []),
+        ...assignedKnowledgeUnits.flatMap((u) => u.lockedTokens || []),
+      ])
+    );
+    const tokenSet = new Set(expectedLockedTokens);
+    const sectionLockedFigures = stageArtifacts
+      ? stageArtifacts.lockedFigures.filter((f) => tokenSet.has(f.token))
+      : [];
+    const sectionLockedTables = stageArtifacts
+      ? stageArtifacts.lockedTables.filter((t) => tokenSet.has(t.token))
+      : [];
+    const bridgeIdSet = new Set(targetSection.bridgeModuleIds || []);
+    const sectionBridgeModules: BridgeModule[] = stageArtifacts
+      ? stageArtifacts.bridgeModules.filter((b) => b.enabled && bridgeIdSet.has(b.id))
+      : [];
+    const spanIdSet = new Set(assignedKnowledgeUnits.flatMap((u) => u.sourceSpanIds || []));
+    const sectionSourceSpans: SourceSpan[] = stageArtifacts
+      ? stageArtifacts.sourceSpans.filter((sp) => spanIdSet.has(sp.spanId))
+      : [];
+    const sectionNumericLedger = mergeNumericInvariantLedgers([
+      targetSection.numericLedger,
+      ...assignedKnowledgeUnits.map((u) => u.numericLedger),
+      ...sectionSourceSpans.map((sp) => sp.numericLedger || extractNumericInvariantLedger(sp.text, [sp.spanId])),
+      ...sourceChunks.map((c) => extractNumericInvariantLedger(c.text)),
+    ]);
+
     const remainingSectionsCount = harnessState.blueprint.sections.filter((s) => {
       const st = harnessState!.coverageLedger.bySectionId[s.sectionId]?.status || 'pending';
       return st === 'pending' || st === 'drafted' || st === 'drafted_unverified';
     }).length;
 
-    // 1. STATELESS AUTHOR CALL (Immutable Cached Prefix + Isolated Dynamic Suffix + Strict Schema on Google & Custom)
-    // Deterministic masking of hex/DTC/scale tokens to guarantee zero numeric drift in LLM generation
+    // 1. STATELESS AUTHOR CALL (Immutable Cached Prefix + Primacy/Recency Bookending + NumericLedger + S_i Spans)
     const { maskedChunks: authorMaskedChunks, tokenMap: authorTokenMap } =
       maskSourceChunks(sourceChunks);
 
@@ -1138,6 +1851,13 @@ export async function executeHarnessStepForProject(params: {
       sourceChunks: authorMaskedChunks,
       rollingSummary: harnessState.rollingSummary,
       validationDomain: activeValidationDomain,
+      pedagogicalState: harnessState.pedagogicalState,
+      knowledgeUnits: assignedKnowledgeUnits,
+      numericLedger: sectionNumericLedger,
+      sourceSpans: sectionSourceSpans,
+      lockedFigures: sectionLockedFigures,
+      lockedTables: sectionLockedTables,
+      bridgeModules: sectionBridgeModules,
     });
 
     const prefixPolicy = evaluatePrefixCachePolicy({
@@ -1186,7 +1906,12 @@ export async function executeHarnessStepForProject(params: {
     const parsedAuthor = safeParseJsonObject<{
       sectionId?: string;
       title?: string;
+      scaffoldingBlocks?: unknown;
+      authoritativeCoreBlocks?: unknown;
       blocks?: unknown;
+      coveredKnowledgeUnitIds?: unknown[];
+      newTaughtConcepts?: Array<{ concept?: string; summaryFa?: string }>;
+      newLockedSymbols?: Array<{ symbolOrTerm?: string; canonicalDefinitionFa?: string; unit?: string }>;
       newGlossaryTerms?: Array<{ term?: string; canonicalForm?: string; unit?: string; notes?: string }>;
     }>(authorRes.text);
 
@@ -1208,6 +1933,47 @@ export async function executeHarnessStepForProject(params: {
       sectionId: targetSection.sectionId,
     });
 
+    // Normalize Dual-Layer scaffolding + authoritative core + flat blocks without ID collisions
+    const rawScaffolding = normalizeSemanticBlocks(
+      parsedAuthor?.scaffoldingBlocks,
+      targetSection.sourceChunkIds
+    ).map((b, i) => ({
+      ...b,
+      id: b.id.startsWith('scaf-') ? b.id : `scaf-${i + 1}`,
+      layer: 'scaffolding' as const,
+    }));
+
+    const rawCore = normalizeSemanticBlocks(
+      parsedAuthor?.authoritativeCoreBlocks,
+      targetSection.sourceChunkIds
+    ).map((b, i) => ({
+      ...b,
+      id: b.id.startsWith('core-') ? b.id : `core-${i + 1}`,
+      layer: 'authoritative_core' as const,
+    }));
+
+    const rawFlat = normalizeSemanticBlocks(parsedAuthor?.blocks, targetSection.sourceChunkIds);
+    const mergedById = new Map<string, SemanticBlock>();
+    for (const b of rawScaffolding) mergedById.set(b.id, b);
+    for (const b of rawCore) mergedById.set(b.id, b);
+    if (mergedById.size === 0) {
+      for (const b of rawFlat) mergedById.set(b.id, b);
+    }
+
+    const syncDualLayersFromBlocks = (ir: SemanticSectionIR): SemanticSectionIR => {
+      const scaf = ir.blocks.filter(
+        (b) => b.layer === 'scaffolding' || b.kind === 'callout_scaffolding'
+      );
+      const core = ir.blocks.filter(
+        (b) => b.layer !== 'scaffolding' && b.kind !== 'callout_scaffolding'
+      );
+      return {
+        ...ir,
+        scaffoldingBlocks: scaf.length > 0 ? scaf : ir.scaffoldingBlocks,
+        authoritativeCoreBlocks: core.length > 0 ? core : ir.authoritativeCoreBlocks,
+      };
+    };
+
     let currentIR: SemanticSectionIR = {
       sectionId: targetSection.sectionId,
       chapterId: targetSection.chapterId,
@@ -1216,11 +1982,31 @@ export async function executeHarnessStepForProject(params: {
       generatedAt: new Date().toISOString(),
       modelUsed: authorRes.modelUsed,
       tierUsed: resolvedTier,
-      blocks: normalizeSemanticBlocks(parsedAuthor?.blocks, targetSection.sourceChunkIds),
+      scaffoldingBlocks: rawScaffolding.length > 0 ? rawScaffolding : undefined,
+      authoritativeCoreBlocks: rawCore.length > 0 ? rawCore : undefined,
+      blocks: Array.from(mergedById.values()),
+      coveredKnowledgeUnitIds: Array.isArray(parsedAuthor?.coveredKnowledgeUnitIds)
+        ? parsedAuthor.coveredKnowledgeUnitIds.map(String).filter(Boolean)
+        : undefined,
+      newTaughtConcepts: Array.isArray(parsedAuthor?.newTaughtConcepts)
+        ? parsedAuthor.newTaughtConcepts
+            .filter((c) => c?.concept)
+            .map((c) => ({ concept: String(c.concept).trim(), summaryFa: String(c.summaryFa || '').trim() }))
+        : undefined,
+      newLockedSymbols: Array.isArray(parsedAuthor?.newLockedSymbols)
+        ? parsedAuthor.newLockedSymbols
+            .filter((s) => s?.symbolOrTerm)
+            .map((s) => ({
+              symbolOrTerm: String(s.symbolOrTerm).trim(),
+              canonicalDefinitionFa: String(s.canonicalDefinitionFa || '').trim(),
+              unit: s.unit ? String(s.unit).trim() : undefined,
+            }))
+        : undefined,
       provenance: buildSectionProvenance({
         prefixHash: prefixPolicy.prefixHash,
         authorModelUsed: authorRes.modelUsed,
         judgeModelUsed: null,
+        judgeFamilyInfo,
         patchAttempts: 0,
         finishReason: lastFinishReason,
         outputTruncated: outputTruncatedEval.truncated,
@@ -1236,7 +2022,13 @@ export async function executeHarnessStepForProject(params: {
         (tok) => authorTokenMap.get(tok) || tok
       );
       currentIR = unmaskSemanticSectionIR(currentIR, authorTokenMap);
+      currentIR = syncDualLayersFromBlocks(currentIR);
     }
+
+    // Deterministic post-processing scrubber strips chatty/Telegram remnants BEFORE Stage 4 gates
+    const initialScrub = scrubChattyToneFromSectionIR(currentIR);
+    let totalChattyScrubbed = initialScrub.scrubbedCount;
+    currentIR = syncDualLayersFromBlocks(initialScrub.sectionIR);
 
     // Package C: Immediately persist `drafted_unverified` BEFORE Judge/Patch so pause/abort never wastes draft!
     const draftTs = new Date().toISOString();
@@ -1264,7 +2056,7 @@ export async function executeHarnessStepForProject(params: {
 
     assertNotAborted(params.abortSignal, 'layer1_and_judge');
 
-    // 2. LAYER 1 DETERMINISTIC GUARD (0 TOKENS) + OUTPUT TRUNCATION + FAIL-CLOSED LAYER 2 JUDGE + STRICT SURGICAL PATCH (MAX 2)
+    // 2. LAYER 1 DETERMINISTIC GUARD + STAGE 4 MECHANICAL GATES + STAGE 5 AUDITS
     const MAX_PATCH_ATTEMPTS = 2;
     let attempts = 0;
     let reAuditedAfterLastPatch = true;
@@ -1287,6 +2079,9 @@ export async function executeHarnessStepForProject(params: {
       validationDomain: activeValidationDomain,
     };
 
+    const rawSourceCombinedText = sourceChunks.map((c) => c.text).join('\n');
+    const sourceTotalWords = sourceChunks.reduce((s, c) => s + c.wordCount, 0);
+
     const runLayer1WithTruncation = (
       ir: SemanticSectionIR,
       truncEval: typeof outputTruncatedEval,
@@ -1298,10 +2093,20 @@ export async function executeHarnessStepForProject(params: {
         harnessState!.glossary,
         layer1Options
       );
-      const extraIssues = [...baseAudit.issues];
-      let passed = baseAudit.passed;
+      const mechanicalRes = runMechanicalGenerationGates({
+        sectionIR: ir,
+        finishReason: truncEval.rawFinishReason,
+        sourceText: rawSourceCombinedText,
+        sourceWordCount: sourceTotalWords,
+        expectedLockedTokens,
+        assignedKnowledgeUnits,
+        sourceLedger: sectionNumericLedger,
+      });
 
-      if (truncEval.truncated && truncEval.issue) {
+      const extraIssues = [...baseAudit.issues, ...mechanicalRes.issues];
+      let passed = baseAudit.passed && mechanicalRes.issues.every((i) => i.severity !== 'error');
+
+      if (truncEval.truncated && truncEval.issue && !extraIssues.some((i) => i.kind === 'output_truncated')) {
         extraIssues.unshift(truncEval.issue);
         passed = false;
       }
@@ -1331,6 +2136,7 @@ export async function executeHarnessStepForProject(params: {
         ...baseAudit,
         passed,
         issues: extraIssues,
+        mechanicalRes,
       };
     };
 
@@ -1534,18 +2340,23 @@ export async function executeHarnessStepForProject(params: {
             : 'balanced'
         ) as SemanticSectionIR['tierUsed'],
       };
-      currentIR = plan.requiresFullSectionRewrite
-        ? replaceFullSectionBlocksAtomic({
-            originalIR: currentIR,
-            rewrittenBlocks: patchedBlocks,
-            meta: patchMeta,
-          })
-        : applySurgicalPatchBlocksStrict({
-            originalIR: currentIR,
-            patchedBlocks,
-            targetFaultyBlockIds: plan.faultyBlocks.map((b) => b.id),
-            meta: patchMeta,
-          }).mergedIR;
+      currentIR = syncDualLayersFromBlocks(
+        plan.requiresFullSectionRewrite
+          ? replaceFullSectionBlocksAtomic({
+              originalIR: currentIR,
+              rewrittenBlocks: patchedBlocks,
+              meta: patchMeta,
+            })
+          : applySurgicalPatchBlocksStrict({
+              originalIR: currentIR,
+              patchedBlocks,
+              targetFaultyBlockIds: plan.faultyBlocks.map((b) => b.id),
+              meta: patchMeta,
+            }).mergedIR
+      );
+      const patchScrub = scrubChattyToneFromSectionIR(currentIR);
+      totalChattyScrubbed += patchScrub.scrubbedCount;
+      currentIR = syncDualLayersFromBlocks(patchScrub.sectionIR);
       harnessState.sectionsIR[targetSection.sectionId] = currentIR;
 
       // Bug #4: If author truncated previously and patch didn't verify all chunks, keep truncated signal until L1 proves 100% chunk coverage
@@ -1619,18 +2430,540 @@ export async function executeHarnessStepForProject(params: {
       }
     }
 
+    // STAGE 5 LAYER 2 & 3 (Reverse Blind QA, Misconception Audit, SROM Causal/Conditional Drift, Blind CoVe)
+    let reverseQaReport: NonNullable<Stage5AuditReport['reverseQa']> = {
+      executed: false,
+      questionsCount: 0,
+      blindAnsweredCorrectlyCount: 0,
+      insufficientOrWrongCount: 0,
+      scorePercent: 100,
+      passed: true,
+      items: [],
+    };
+    let misconceptionReport: NonNullable<Stage5AuditReport['misconceptionAudit']> = {
+      executed: false,
+      hasContradictions: false,
+      passed: true,
+      findings: [],
+    };
+    let sromDriftReport = auditSromCausalAndConditionalDrift({
+      sectionIR: currentIR,
+      assignedKnowledgeUnits,
+    });
+    let blindCoveReport: NonNullable<Stage5AuditReport['blindCoveAudit']> = {
+      executed: false,
+      questionsCount: 0,
+      verifiedCount: 0,
+      failedCount: 0,
+      items: [],
+      passed: true,
+    };
+
+    if (
+      activeAuditMode === 'full_3_layer' &&
+      l1Audit.passed &&
+      l2Audit.passed &&
+      !judgeCtx.provider.validationError
+    ) {
+      try {
+        // 5A: Reverse Blind QA (Question Generator from source -> Blind Reader on rewritten text ONLY)
+        const qGenPrompt = buildReverseQaQuestionGeneratorPrompt({
+          sectionTitle: targetSection.title,
+          sourceChunksText: rawSourceCombinedText,
+          knowledgeUnits: assignedKnowledgeUnits,
+        });
+        const qGenRes = await invokeTrackedHarnessSubcall({
+          harnessState,
+          sectionId: targetSection.sectionId,
+          ledgerRole: 'harness_utility',
+          taskRole: 'harness_utility',
+          ctx: !utilityCtx.provider.validationError ? utilityCtx : judgeCtx,
+          thinkingLevel: ThinkingLevel.MINIMAL,
+          systemInstruction: 'طراح آزمون QAFactEval بدون حذف جزئیات. فقط JSON.',
+          prompt: qGenPrompt,
+          expectJson: true,
+          googleResponseSchema: REVERSE_QA_QUESTIONS_SCHEMA,
+          enablePromptCaching: false,
+          allowBudgetOverride: params.allowBudgetOverride,
+          abortSignal: params.abortSignal,
+        });
+        projectUsage = mergeAiUsageDelta(projectUsage, qGenRes.usageDelta);
+        const parsedQs = safeParseJsonObject<{
+          questions?: Array<{ id: string; targetFactId?: string; questionFa: string; expectedAnswerFa: string }>;
+        }>(qGenRes.text);
+        const questionsList = Array.isArray(parsedQs?.questions) ? parsedQs.questions.slice(0, 6) : [];
+
+        const getUniqueSerializedText = (ir: SemanticSectionIR): string => {
+          const uniqueMap = new Map<string, SemanticBlock>();
+          for (const b of [
+            ...(ir.scaffoldingBlocks || []),
+            ...(ir.authoritativeCoreBlocks || []),
+            ...(ir.blocks || []),
+          ]) {
+            if (!uniqueMap.has(b.id)) uniqueMap.set(b.id, b);
+          }
+          return serializeSemanticBlocksText(Array.from(uniqueMap.values()));
+        };
+
+        if (questionsList.length > 0) {
+          const blindPrompt = buildBlindQaReaderPrompt({
+            rewrittenDualLayerTextOnly: getUniqueSerializedText(currentIR),
+            questions: questionsList.map((q) => ({ id: q.id, questionFa: q.questionFa })),
+          });
+          const blindRes = await invokeTrackedHarnessSubcall({
+            harnessState,
+            sectionId: targetSection.sectionId,
+            ledgerRole: 'harness_judge',
+            taskRole: 'harness_judge',
+            ctx: judgeCtx,
+            thinkingLevel: ThinkingLevel.LOW,
+            systemInstruction: 'خواننده نابینا نسبت به منبع اصلی (Blind QA Reader). فقط JSON.',
+            prompt: blindPrompt,
+            expectJson: true,
+            googleResponseSchema: BLIND_QA_READER_SCHEMA,
+            enablePromptCaching: false,
+            allowBudgetOverride: params.allowBudgetOverride,
+            abortSignal: params.abortSignal,
+          });
+          projectUsage = mergeAiUsageDelta(projectUsage, blindRes.usageDelta);
+          const parsedAns = safeParseJsonObject<{
+            answers?: Array<{ id: string; blindReaderAnswerFa: string; isAnswerableFromTextAlone: boolean }>;
+          }>(blindRes.text);
+
+          const qaEval = evaluateBlindQaResults({
+            generatedQuestions: questionsList,
+            blindAnswers: Array.isArray(parsedAns?.answers) ? parsedAns.answers : [],
+          });
+          reverseQaReport = {
+            executed: true,
+            questionsCount: qaEval.questionsCount,
+            blindAnsweredCorrectlyCount: qaEval.blindAnsweredCorrectlyCount,
+            insufficientOrWrongCount: qaEval.insufficientOrWrongCount,
+            scorePercent: qaEval.scorePercent,
+            passed: qaEval.passed,
+            items: qaEval.items,
+          };
+        }
+
+        // 5B: Misconception Audit (Scaffolding vs Authoritative Core)
+        const scafText = serializeSemanticBlocksText(currentIR.scaffoldingBlocks || []);
+        const coreText = serializeSemanticBlocksText(
+          currentIR.authoritativeCoreBlocks || currentIR.blocks || []
+        );
+        if (scafText.trim().length > 10 && coreText.trim().length > 10) {
+          const miscPrompt = buildMisconceptionAuditPrompt({
+            scaffoldingText: scafText,
+            authoritativeCoreText: coreText,
+          });
+          const miscRes = await invokeTrackedHarnessSubcall({
+            harnessState,
+            sectionId: targetSection.sectionId,
+            ledgerRole: 'harness_judge',
+            taskRole: 'harness_judge',
+            ctx: judgeCtx,
+            thinkingLevel: ThinkingLevel.LOW,
+            systemInstruction: 'ممیز مقابله با کج‌فهمی علمی میان لایه پیش‌نیاز و متن مرجع. فقط JSON.',
+            prompt: miscPrompt,
+            expectJson: true,
+            googleResponseSchema: MISCONCEPTION_AUDIT_SCHEMA,
+            enablePromptCaching: false,
+            allowBudgetOverride: params.allowBudgetOverride,
+            abortSignal: params.abortSignal,
+          });
+          projectUsage = mergeAiUsageDelta(projectUsage, miscRes.usageDelta);
+          const parsedMisc = safeParseJsonObject<{
+            hasContradictions?: boolean;
+            findings?: MisconceptionFinding[];
+          }>(miscRes.text);
+          const findings = Array.isArray(parsedMisc?.findings) ? parsedMisc.findings : [];
+          const hasBlockingError = findings.some((f) => f.severity === 'error');
+          misconceptionReport = {
+            executed: true,
+            hasContradictions: hasBlockingError || Boolean(parsedMisc?.hasContradictions),
+            passed: !hasBlockingError,
+            findings,
+          };
+        }
+
+        // 5B2: Blind Chain-of-Verification (CoVe): output claims -> verification questions -> Blind judge vs S_i spans ONLY (zero author justification)
+        let coveQuestions: Array<{ id: string; outputClaimFa: string; questionFa: string }> = [];
+        const rewrittenForCove = getUniqueSerializedText(currentIR);
+        if (rewrittenForCove.trim().length > 20) {
+          const coveQPrompt = buildCoveOutputQuestionGeneratorPrompt({
+            sectionTitle: targetSection.title,
+            rewrittenTextOnly: rewrittenForCove,
+          });
+          const coveQRes = await invokeTrackedHarnessSubcall({
+            harnessState,
+            sectionId: targetSection.sectionId,
+            ledgerRole: 'harness_utility',
+            taskRole: 'harness_utility',
+            ctx: !utilityCtx.provider.validationError ? utilityCtx : judgeCtx,
+            thinkingLevel: ThinkingLevel.MINIMAL,
+            systemInstruction: 'طراح پرسش راستی‌آزمایی کور (CoVe Question Generator). فقط JSON.',
+            prompt: coveQPrompt,
+            expectJson: true,
+            googleResponseSchema: BLIND_COVE_QUESTIONS_SCHEMA,
+            enablePromptCaching: false,
+            allowBudgetOverride: params.allowBudgetOverride,
+            abortSignal: params.abortSignal,
+          });
+          projectUsage = mergeAiUsageDelta(projectUsage, coveQRes.usageDelta);
+          const parsedCoveQs = safeParseJsonObject<{
+            questions?: Array<{ id: string; outputClaimFa: string; questionFa: string }>;
+          }>(coveQRes.text);
+          coveQuestions = Array.isArray(parsedCoveQs?.questions)
+            ? parsedCoveQs.questions.slice(0, 6)
+            : [];
+
+          if (coveQuestions.length > 0) {
+            const coveVerifyPrompt = buildCoveBlindVerifierPrompt({
+              sourceSpans: sectionSourceSpans,
+              sourceChunksText: rawSourceCombinedText,
+              questions: coveQuestions,
+            });
+            const coveVerifyRes = await invokeTrackedHarnessSubcall({
+              harnessState,
+              sectionId: targetSection.sectionId,
+              ledgerRole: 'harness_judge',
+              taskRole: 'harness_judge',
+              ctx: judgeCtx,
+              thinkingLevel: ThinkingLevel.LOW,
+              systemInstruction: 'داور مستقل زنجیره راستی‌آزمایی کور (بدون دسترسی به متن توجیه نویسنده). فقط JSON.',
+              prompt: coveVerifyPrompt,
+              expectJson: true,
+              googleResponseSchema: BLIND_COVE_VERIFIER_SCHEMA,
+              enablePromptCaching: false,
+              allowBudgetOverride: params.allowBudgetOverride,
+              abortSignal: params.abortSignal,
+            });
+            projectUsage = mergeAiUsageDelta(projectUsage, coveVerifyRes.usageDelta);
+            const parsedVerif = safeParseJsonObject<{
+              verifications?: Array<{
+                id: string;
+                supportedBySource: boolean;
+                contradictsSource: boolean;
+                sourceSpanRef?: string;
+                noteFa?: string;
+              }>;
+            }>(coveVerifyRes.text);
+            const coveEval = evaluateCoveVerificationResults({
+              questions: coveQuestions,
+              verifications: Array.isArray(parsedVerif?.verifications)
+                ? parsedVerif.verifications
+                : [],
+            });
+            blindCoveReport = {
+              executed: true,
+              questionsCount: coveEval.questionsCount,
+              verifiedCount: coveEval.verifiedCount,
+              failedCount: coveEval.failedCount,
+              items: coveEval.items,
+              passed: coveEval.passed,
+            };
+          }
+        }
+
+        // 5C: Automatic Surgical Patch Self-Healing if Stage 5 QA, Misconception, SROM Drift, or Blind CoVe failed
+        if (
+          (!reverseQaReport.passed ||
+            !misconceptionReport.passed ||
+            !sromDriftReport.passed ||
+            !blindCoveReport.passed) &&
+          !params.abortSignal?.aborted
+        ) {
+          const s5Issues = [
+            ...reverseQaReport.items
+              .filter((it) => !it.matched)
+              .map((it, idx) => ({
+                id: `s5-qa-${idx + 1}`,
+                category: 'omission' as const,
+                severity: 'error' as const,
+                messageFa: `نقص اثبات‌شده در ممیزی معکوس (QAFactEval Blind Reader): سؤال «${it.questionFa}» -> پاسخ مرجع: «${it.expectedAnswerFa}» (${it.gapNoteFa || 'حذف خاموش'})`,
+                suggestedFixFa: `این نکته دقیق را در متن اصلی یا لایه پیش‌نیاز به‌صراحت و بدون ابهام اضافه کن: ${it.expectedAnswerFa}`,
+              })),
+            ...misconceptionReport.findings
+              .filter((f) => f.severity === 'error')
+              .map((f, idx) => ({
+                id: `s5-misc-${idx + 1}`,
+                category: 'clarity' as const,
+                severity: 'error' as const,
+                messageFa: `کج‌فهمی/تناقض میان لایه ساده و متن مرجع: ${f.explanationFa} (لایه ساده: ${f.scaffoldingExcerptFa})`,
+                suggestedFixFa: f.suggestedFixFa || 'لایه پیش‌نیاز را با متن علمی مرجع هم‌تراز و دقیق کن.',
+              })),
+            ...sromDriftReport.findings
+              .filter((f) => f.severity === 'error')
+              .map((f, idx) => ({
+                id: `s5-srom-${idx + 1}`,
+                category: 'hallucination' as const,
+                severity: 'error' as const,
+                messageFa: `انحراف علّی/شرطی SROM (${f.driftType}): ${f.explanationFa}`,
+                suggestedFixFa: `تمامی قیدهای شرطی (${f.expectedModifiers.join('، ')}) و جهت دقیق (${f.expectedCausalDirection}) را بدون تعمیم گمراه‌کننده اصلاح کن.`,
+              })),
+            ...blindCoveReport.items
+              .filter((it) => !it.supportedBySource || it.contradictsSource)
+              .map((it, idx) => ({
+                id: `s5-cove-${idx + 1}`,
+                category: 'hallucination' as const,
+                severity: 'error' as const,
+                messageFa: `ردشده در Blind CoVe: ادعای «${it.outputClaimFa}» مقابل بازه‌های منبع S_i تأیید نشد (${it.noteFa || ''}).`,
+                suggestedFixFa: 'ادعای غیرمستند یا متناقض را دقیقاً مطابق متن بازه‌های منبع اصلاح یا حذف کن.',
+              })),
+          ];
+
+          if (s5Issues.length > 0) {
+            const effectivePatchCtx = patchCtx.provider.validationError ? authorCtx : patchCtx;
+            const { maskedChunks: s5MaskedChunks, tokenMap: s5TokenMap } = maskSourceChunks(sourceChunks);
+            const s5PatchPrompt = buildSurgicalPatchPrompt({
+              glossary: harnessState.glossary,
+              section: targetSection,
+              faultyBlocks: currentIR.blocks,
+              layer1Issues: [],
+              layer2Issues: s5Issues,
+              minimalSourceChunks: s5MaskedChunks,
+              validationDomain: activeValidationDomain,
+            });
+            const s5PatchRes = await invokeTrackedHarnessSubcall({
+              harnessState,
+              sectionId: targetSection.sectionId,
+              ledgerRole: 'harness_patch_2',
+              taskRole: 'harness_patch',
+              ctx: effectivePatchCtx,
+              thinkingLevel: ThinkingLevel.LOW,
+              systemInstruction: s5PatchPrompt.immutableCachedPrefix,
+              prompt: s5PatchPrompt.dynamicSuffix,
+              expectJson: true,
+              googleResponseSchema: SURGICAL_PATCH_RESPONSE_SCHEMA,
+              jsonSchema: SURGICAL_PATCH_JSON_SCHEMA,
+              enablePromptCaching: false,
+              allowBudgetOverride: params.allowBudgetOverride,
+              abortSignal: params.abortSignal,
+            });
+            projectUsage = mergeAiUsageDelta(projectUsage, s5PatchRes.usageDelta);
+            attempts += 1;
+
+            const parsedS5Patch = safeParseJsonObject<{ patchedBlocks?: unknown; blocks?: unknown }>(
+              s5PatchRes.text
+            );
+            let s5PatchedBlocks = normalizeSemanticBlocks(
+              parsedS5Patch?.patchedBlocks || parsedS5Patch?.blocks,
+              targetSection.sourceChunkIds
+            );
+            if (s5TokenMap.size > 0) {
+              s5PatchedBlocks = s5PatchedBlocks.map((b) => unmaskSemanticBlock(b, s5TokenMap));
+            }
+            if (s5PatchedBlocks.length > 0) {
+              currentIR = syncDualLayersFromBlocks(
+                replaceFullSectionBlocksAtomic({
+                  originalIR: currentIR,
+                  rewrittenBlocks: s5PatchedBlocks,
+                  meta: { modelUsed: s5PatchRes.modelUsed, tierUsed: currentIR.tierUsed },
+                })
+              );
+              const s5Scrub = scrubChattyToneFromSectionIR(currentIR);
+              totalChattyScrubbed += s5Scrub.scrubbedCount;
+              currentIR = syncDualLayersFromBlocks(s5Scrub.sectionIR);
+              harnessState.sectionsIR[targetSection.sectionId] = currentIR;
+              l1Audit = runLayer1WithTruncation(currentIR, outputTruncatedEval, []);
+              sromDriftReport = auditSromCausalAndConditionalDrift({
+                sectionIR: currentIR,
+                assignedKnowledgeUnits,
+              });
+
+              // Re-run Blind QA & Misconception check & Blind CoVe once after Stage 5 patch
+              if (!reverseQaReport.passed && questionsList.length > 0) {
+                const reBlindPrompt = buildBlindQaReaderPrompt({
+                  rewrittenDualLayerTextOnly: getUniqueSerializedText(currentIR),
+                  questions: questionsList.map((q) => ({ id: q.id, questionFa: q.questionFa })),
+                });
+                const reBlindRes = await invokeTrackedHarnessSubcall({
+                  harnessState,
+                  sectionId: targetSection.sectionId,
+                  ledgerRole: 'harness_judge',
+                  taskRole: 'harness_judge',
+                  ctx: judgeCtx,
+                  thinkingLevel: ThinkingLevel.LOW,
+                  systemInstruction: 'خواننده نابینا نسبت به منبع اصلی (Blind QA Reader). فقط JSON.',
+                  prompt: reBlindPrompt,
+                  expectJson: true,
+                  googleResponseSchema: BLIND_QA_READER_SCHEMA,
+                  enablePromptCaching: false,
+                  allowBudgetOverride: params.allowBudgetOverride,
+                  abortSignal: params.abortSignal,
+                });
+                projectUsage = mergeAiUsageDelta(projectUsage, reBlindRes.usageDelta);
+                const parsedReAns = safeParseJsonObject<{
+                  answers?: Array<{ id: string; blindReaderAnswerFa: string; isAnswerableFromTextAlone: boolean }>;
+                }>(reBlindRes.text);
+                const reQaEval = evaluateBlindQaResults({
+                  generatedQuestions: questionsList,
+                  blindAnswers: Array.isArray(parsedReAns?.answers) ? parsedReAns.answers : [],
+                });
+                reverseQaReport = {
+                  executed: true,
+                  questionsCount: reQaEval.questionsCount,
+                  blindAnsweredCorrectlyCount: reQaEval.blindAnsweredCorrectlyCount,
+                  insufficientOrWrongCount: reQaEval.insufficientOrWrongCount,
+                  scorePercent: reQaEval.scorePercent,
+                  passed: reQaEval.passed,
+                  items: reQaEval.items,
+                };
+              }
+
+              if (!misconceptionReport.passed) {
+                const reScaf = serializeSemanticBlocksText(currentIR.scaffoldingBlocks || []);
+                const reCore = serializeSemanticBlocksText(
+                  currentIR.authoritativeCoreBlocks || currentIR.blocks || []
+                );
+                if (reScaf.trim().length > 10 && reCore.trim().length > 10) {
+                  const reMiscPrompt = buildMisconceptionAuditPrompt({
+                    scaffoldingText: reScaf,
+                    authoritativeCoreText: reCore,
+                  });
+                  const reMiscRes = await invokeTrackedHarnessSubcall({
+                    harnessState,
+                    sectionId: targetSection.sectionId,
+                    ledgerRole: 'harness_judge',
+                    taskRole: 'harness_judge',
+                    ctx: judgeCtx,
+                    thinkingLevel: ThinkingLevel.LOW,
+                    systemInstruction: 'ممیز مقابله با کج‌فهمی علمی میان لایه پیش‌نیاز و متن مرجع. فقط JSON.',
+                    prompt: reMiscPrompt,
+                    expectJson: true,
+                    googleResponseSchema: MISCONCEPTION_AUDIT_SCHEMA,
+                    enablePromptCaching: false,
+                    allowBudgetOverride: params.allowBudgetOverride,
+                    abortSignal: params.abortSignal,
+                  });
+                  projectUsage = mergeAiUsageDelta(projectUsage, reMiscRes.usageDelta);
+                  const parsedReMisc = safeParseJsonObject<{
+                    hasContradictions?: boolean;
+                    findings?: MisconceptionFinding[];
+                  }>(reMiscRes.text);
+                  const reFindings = Array.isArray(parsedReMisc?.findings) ? parsedReMisc.findings : [];
+                  const reHasBlockingError = reFindings.some((f) => f.severity === 'error');
+                  misconceptionReport = {
+                    executed: true,
+                    hasContradictions: reHasBlockingError || Boolean(parsedReMisc?.hasContradictions),
+                    passed: !reHasBlockingError,
+                    findings: reFindings,
+                  };
+                }
+              }
+
+              if (!blindCoveReport.passed) {
+                const reCoveText = getUniqueSerializedText(currentIR);
+                const reCoveQRes = await invokeTrackedHarnessSubcall({
+                  harnessState,
+                  sectionId: targetSection.sectionId,
+                  ledgerRole: 'harness_utility',
+                  taskRole: 'harness_utility',
+                  ctx: !utilityCtx.provider.validationError ? utilityCtx : judgeCtx,
+                  thinkingLevel: ThinkingLevel.MINIMAL,
+                  systemInstruction: 'طراح پرسش راستی‌آزمایی کور (CoVe Question Generator). فقط JSON.',
+                  prompt: buildCoveOutputQuestionGeneratorPrompt({
+                    sectionTitle: targetSection.title,
+                    rewrittenTextOnly: reCoveText,
+                  }),
+                  expectJson: true,
+                  googleResponseSchema: BLIND_COVE_QUESTIONS_SCHEMA,
+                  enablePromptCaching: false,
+                  allowBudgetOverride: params.allowBudgetOverride,
+                  abortSignal: params.abortSignal,
+                });
+                projectUsage = mergeAiUsageDelta(projectUsage, reCoveQRes.usageDelta);
+                const parsedReCoveQs = safeParseJsonObject<{
+                  questions?: Array<{ id: string; outputClaimFa: string; questionFa: string }>;
+                }>(reCoveQRes.text);
+                const reCoveQs = Array.isArray(parsedReCoveQs?.questions)
+                  ? parsedReCoveQs.questions.slice(0, 6)
+                  : [];
+                if (reCoveQs.length > 0) {
+                  const reVerifyRes = await invokeTrackedHarnessSubcall({
+                    harnessState,
+                    sectionId: targetSection.sectionId,
+                    ledgerRole: 'harness_judge',
+                    taskRole: 'harness_judge',
+                    ctx: judgeCtx,
+                    thinkingLevel: ThinkingLevel.LOW,
+                    systemInstruction: 'داور مستقل زنجیره راستی‌آزمایی کور (بدون دسترسی به متن توجیه نویسنده). فقط JSON.',
+                    prompt: buildCoveBlindVerifierPrompt({
+                      sourceSpans: sectionSourceSpans,
+                      sourceChunksText: rawSourceCombinedText,
+                      questions: reCoveQs,
+                    }),
+                    expectJson: true,
+                    googleResponseSchema: BLIND_COVE_VERIFIER_SCHEMA,
+                    enablePromptCaching: false,
+                    allowBudgetOverride: params.allowBudgetOverride,
+                    abortSignal: params.abortSignal,
+                  });
+                  projectUsage = mergeAiUsageDelta(projectUsage, reVerifyRes.usageDelta);
+                  const parsedReVerif = safeParseJsonObject<{
+                    verifications?: Array<{
+                      id: string;
+                      supportedBySource: boolean;
+                      contradictsSource: boolean;
+                      sourceSpanRef?: string;
+                      noteFa?: string;
+                    }>;
+                  }>(reVerifyRes.text);
+                  const reCoveEval = evaluateCoveVerificationResults({
+                    questions: reCoveQs,
+                    verifications: Array.isArray(parsedReVerif?.verifications)
+                      ? parsedReVerif.verifications
+                      : [],
+                  });
+                  blindCoveReport = {
+                    executed: true,
+                    questionsCount: reCoveEval.questionsCount,
+                    verifiedCount: reCoveEval.verifiedCount,
+                    failedCount: reCoveEval.failedCount,
+                    items: reCoveEval.items,
+                    passed: reCoveEval.passed,
+                  };
+                }
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (err instanceof HarnessBudgetPausedSignal) {
+          return await persistBudgetPause(err.message);
+        }
+        if (err instanceof HarnessRunAbortedError) {
+          throw err;
+        }
+      }
+    }
+
+    const stage5Audit = buildDefaultStage5Report({
+      auditIntensityMode: activeAuditMode,
+      mechanicalResult: l1Audit.mechanicalRes,
+      layer1Passed: l1Audit.passed,
+      chattyToneScrubbedCount: totalChattyScrubbed,
+      reverseQa: reverseQaReport,
+      misconceptionAudit: misconceptionReport,
+      sromDriftAudit: sromDriftReport,
+      blindCoveAudit: blindCoveReport,
+      judgeFamilyInfo,
+    });
+
     const finishTs = new Date().toISOString();
-    // Attach full SectionProvenance on SemanticSectionIR before verification/quarantine persistence
+    // Attach full SectionProvenance & Stage5AuditReport on SemanticSectionIR
     currentIR = {
       ...currentIR,
+      stage5Audit,
       provenance: buildSectionProvenance({
         prefixHash: prefixPolicy.prefixHash,
         authorModelUsed: authorRes.modelUsed,
         judgeModelUsed: judgeModelActuallyUsed,
+        judgeFamilyInfo,
         patchAttempts: attempts,
         finishReason: lastFinishReason,
         outputTruncated: outputTruncatedEval.truncated,
         lowEffortJudgeFlagged: Boolean(l2Audit.lowEffortJudgeAudit),
+        stage5Summary: stage5Audit,
         sourceChunks,
         auditedAt: finishTs,
       }),
@@ -1640,6 +2973,7 @@ export async function executeHarnessStepForProject(params: {
     const verifyGate = canMarkSectionVerified({
       layer1Passed: l1Audit.passed,
       layer2Passed: l2Audit.passed,
+      stage5Passed: stage5Audit.overallPassed,
       outputTruncated: outputTruncatedEval.truncated,
       patchAttempts: attempts,
       reAuditedAfterLastPatch,
@@ -1664,6 +2998,12 @@ export async function executeHarnessStepForProject(params: {
           harnessState.coverageLedger.byChunkId[cid].updatedAt = finishTs;
         }
       }
+
+      // Update incremental PedagogicalState with newly taught concepts & locked symbols
+      harnessState.pedagogicalState = updatePedagogicalStateAfterSection(
+        harnessState.pedagogicalState,
+        currentIR
+      );
 
       // Remove any previous unresolved quarantine record for this section
       harnessState.quarantineQueue = harnessState.quarantineQueue.filter(
@@ -1914,6 +3254,7 @@ export async function executeHarnessStepForProject(params: {
       outcome,
       layer1: l1Audit,
       layer2: l2Audit,
+      stage5Audit,
       harnessState,
       rawBundle: refreshed,
     };
@@ -2268,6 +3609,7 @@ export type HarnessStepApiResponse = {
   outcome?: 'verified' | 'quarantined' | 'budget_paused' | 'completed';
   layer1?: Layer1AuditResult;
   layer2?: Layer2AuditResult;
+  stage5Audit?: Stage5AuditReport;
   harnessState: HarnessState;
   bundle: ProjectBundleDto;
 };

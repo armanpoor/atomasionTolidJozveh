@@ -1,18 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   CheckCircle2,
   Loader2,
   Plus,
+  Search,
+  SlidersHorizontal,
   Target,
   Trash2,
   Trophy,
+  X,
 } from 'lucide-react';
 import type { ApiClient } from '../../lib/apiClient';
 import type {
   KnowledgeWishlistItem,
   LeaderboardEntry,
 } from '../../lib/collaboration/platformTypes';
+import {
+  countWishlistActiveFilters,
+  filterWishlistItems,
+  type WishlistStatusFilter,
+} from './secondaryPanelsLogic';
 
 interface Props {
   apiClient: ApiClient;
@@ -43,6 +51,32 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
   const [newFormat, setNewFormat] = useState('kp');
   const [newBonus, setNewBonus] = useState(70);
   const [savingWish, setSavingWish] = useState(false);
+
+  // Wishlist Filters
+  const [wishQuery, setWishQuery] = useState('');
+  const [wishStatusFilter, setWishStatusFilter] = useState<WishlistStatusFilter>('all');
+  const [wishFormatFilter, setWishFormatFilter] = useState('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeFiltersCount = useMemo(
+    () =>
+      countWishlistActiveFilters({
+        statusFilter: wishStatusFilter,
+        formatFilter: wishFormatFilter,
+        query: wishQuery,
+      }),
+    [wishStatusFilter, wishFormatFilter, wishQuery]
+  );
+
+  const filteredWishlist = useMemo(
+    () =>
+      filterWishlistItems(wishlist, {
+        statusFilter: wishStatusFilter,
+        formatFilter: wishFormatFilter,
+        query: wishQuery,
+      }),
+    [wishlist, wishStatusFilter, wishFormatFilter, wishQuery]
+  );
 
   const loadAll = async () => {
     setLoading(true);
@@ -295,8 +329,90 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
           </form>
         )}
 
+        {/* Wishlist Search & Mobile-Collapsible Filters */}
+        {wishlist.length > 0 && (
+          <div className="mb-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute right-3 top-2.5 h-3.5 w-3.5 text-[#8C8375] dark:text-[#8E9BB0]" />
+                <input
+                  type="text"
+                  value={wishQuery}
+                  onChange={(e) => setWishQuery(e.target.value)}
+                  placeholder="جستجو در نیازها (ECU، خودرو، فرمت)..."
+                  aria-label="جستجو در لیست نیازهای دیتابیس"
+                  className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-1.5 pl-3 pr-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                data-testid="wishlist-mobile-filters-toggle"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                aria-expanded={mobileFiltersOpen}
+                className={`inline-flex sm:hidden min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  mobileFiltersOpen || activeFiltersCount > 0
+                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                    : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1]'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>فیلترها</span>
+                {activeFiltersCount > 0 && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] px-1 text-[10px] font-bold text-white tabular-nums">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div
+              className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2`}
+            >
+              <select
+                value={wishStatusFilter}
+                onChange={(e) => setWishStatusFilter(e.target.value as WishlistStatusFilter)}
+                aria-label="فیلتر وضعیت نیاز"
+                className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
+              >
+                <option value="all">همه وضعیت‌ها ({wishlist.length})</option>
+                <option value="open">فقط نیازهای باز</option>
+                <option value="fulfilled">تکمیل‌شده</option>
+              </select>
+
+              <select
+                value={wishFormatFilter}
+                onChange={(e) => setWishFormatFilter(e.target.value)}
+                aria-label="فیلتر فرمت مطلوب"
+                className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
+              >
+                <option value="all">همه فرمت‌ها</option>
+                <option value="ols">.ols</option>
+                <option value="kp">.kp</option>
+                <option value="pdf">PDF</option>
+                <option value="audio">صوتی</option>
+              </select>
+
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWishStatusFilter('all');
+                    setWishFormatFilter('all');
+                    setWishQuery('');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A3412] dark:text-[#FCA5A5] hover:underline cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                  <span>پاک کردن فیلترها</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {wishlist.map((item) => {
+          {filteredWishlist.map((item) => {
             const isOpen = item.status === 'open';
             return (
               <div
@@ -386,7 +502,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
             هنوز امتیازی در جدول ثبت نشده است. با اولین مشارکت علمی، نام شما در صدر جدول ثبت می‌شود.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto mobile-responsive-table-container touch-pan-x">
             <table className="w-full text-right text-xs">
               <thead className="border-b border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#5A544C] dark:text-[#A8B3C5]">
                 <tr>
@@ -399,7 +515,7 @@ export const CommunityLeaderboardWishlistPanel: React.FC<Props> = ({
                   <th className="px-4 py-3 font-semibold">مجموع امتیاز</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1ECE1]">
+              <tbody className="divide-y divide-[#F1ECE1] dark:divide-[#222D3D]">
                 {leaderboard.map((row) => (
                   <tr key={row.uploaderKey} className="hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]">
                     <td className="px-4 py-3 font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">

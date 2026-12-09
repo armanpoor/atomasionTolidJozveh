@@ -85,6 +85,23 @@ const SemanticBlockPreview: React.FC<{ block: SemanticBlock }> = ({ block }) => 
       </div>
     );
   }
+  if (block.kind === 'callout_scaffolding') {
+    return (
+      <div className="rounded-lg border border-[#BFDBFE] dark:border-[#2A3F5C] bg-[#EFF6FF] dark:bg-[#172436] px-3 py-2 text-[11.5px] space-y-1">
+        <div className="font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+          {block.title || '[پیش‌نیاز و زبان ساده] مبانی شهودی از صفر'}
+        </div>
+        {block.text && <p className="text-[#292524] dark:text-[#DCE3EE] leading-6">{block.text}</p>}
+        {Array.isArray(block.items) && block.items.length > 0 && (
+          <ul className="list-disc pr-4 space-y-0.5 text-[#292524] dark:text-[#DCE3EE]">
+            {block.items.map((it, i) => (
+              <li key={i}>{it}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   if (block.kind === 'callout_tip') {
     return (
       <div className="rounded-lg border border-[#CBE0D1] bg-[#F4FAF6] dark:bg-[#112A1E] px-3 py-2 text-[11.5px] space-y-1">

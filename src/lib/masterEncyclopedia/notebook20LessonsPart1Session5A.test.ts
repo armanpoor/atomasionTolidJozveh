@@ -241,8 +241,8 @@ describe('Session 5A: 20-Lesson Book Part 1 (Lessons 1–10) Deterministic Integ
     await ensureAllOfficialEncyclopediaIngested();
 
     const volumes = await listMasterVolumes();
-    // Strictly ZERO new volumes created beyond the official 8-volume encyclopedia
-    assert.equal(volumes.length, 8, `Expected 8 official volumes, got ${volumes.length}`);
+    // Strictly ZERO new volumes created beyond the official 10-volume encyclopedia
+    assert.equal(volumes.length, 10, `Expected 10 official volumes, got ${volumes.length}`);
 
     const allChapters = await listMasterChapters();
     const allUnits = await listMasterKnowledgeUnits();
@@ -253,24 +253,54 @@ describe('Session 5A: 20-Lesson Book Part 1 (Lessons 1–10) Deterministic Integ
       unitsByChapterId.set(u.chapterId, list);
     }
 
-    // Verify all 7 canonical Session 5A chapters exist in their exact target volumes
-    const expectedRoutes: Record<string, string> = {
-      [CH_S5A_PHILOSOPHY_STAGES_ID]: VOL_10_REMAP_WINOLS_ID,
-      [CH_S5A_ECU_BINARY_HEX_ENDIAN_ID]: VOL_10_REMAP_WINOLS_ID,
-      [CH_S5A_TORQUE_KNOCK_PLUGS_ID]: VOL_01_ENGINE_MECHANICS_ID,
-      [CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID]: VOL_04_ECU_FUNDAMENTALS_ID,
-      [CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID]: VOL_03_DIAGNOSTICS_DTC_ID,
-      [CH_S5A_DYNAMIC_LIVE_DATA_IRAN_ID]: VOL_03_DIAGNOSTICS_DTC_ID,
-      [CH_S5A_MECHANICAL_FUEL_BASEMAP_ID]: VOL_03_DIAGNOSTICS_DTC_ID,
+    // Verify all 7 Session 5A chapters/sources exist in their canonical 10-volume matrix homes
+    const {
+      collectRecordedSourceOriginIds,
+      resolveCanonicalChapterTarget,
+    } = await import('./canonicalMatrixRedirect.ts');
+    const VOL_05_REMAP_FOUNDATIONS_ID = 'vol-ref-05-advanced-remap-winols';
+    const recordedOrigins = collectRecordedSourceOriginIds(allUnits);
+
+    const expectedRoutes: Record<string, { volumeId: string; chapterId: string }> = {
+      [CH_S5A_PHILOSOPHY_STAGES_ID]: {
+        volumeId: VOL_05_REMAP_FOUNDATIONS_ID,
+        chapterId: CH_S5A_PHILOSOPHY_STAGES_ID,
+      },
+      [CH_S5A_ECU_BINARY_HEX_ENDIAN_ID]: {
+        volumeId: VOL_05_REMAP_FOUNDATIONS_ID,
+        chapterId: CH_S5A_ECU_BINARY_HEX_ENDIAN_ID,
+      },
+      [CH_S5A_TORQUE_KNOCK_PLUGS_ID]: {
+        volumeId: VOL_01_ENGINE_MECHANICS_ID,
+        chapterId: CH_S5A_TORQUE_KNOCK_PLUGS_ID,
+      },
+      [CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID]: {
+        volumeId: VOL_04_ECU_FUNDAMENTALS_ID,
+        chapterId: CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID,
+      },
+      [CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID]: {
+        volumeId: VOL_05_REMAP_FOUNDATIONS_ID,
+        chapterId: CH_S5A_STATIC_CHECKLIST_MUX_IMMO_ID,
+      },
+      [CH_S5A_DYNAMIC_LIVE_DATA_IRAN_ID]: {
+        volumeId: VOL_03_DIAGNOSTICS_DTC_ID,
+        chapterId: CH_S5A_DYNAMIC_LIVE_DATA_IRAN_ID,
+      },
+      [CH_S5A_MECHANICAL_FUEL_BASEMAP_ID]: {
+        volumeId: VOL_01_ENGINE_MECHANICS_ID,
+        chapterId: 'vol-ref-01-engine-mechanics-ch-1',
+      },
     };
 
     for (const chId of SESSION5A_CHAPTER_IDS) {
-      const ch = allChapters.find((c) => c.id === chId);
-      assert.ok(ch, `Missing ingested Session 5A chapter: ${chId}`);
-      assert.equal(ch.volumeId, expectedRoutes[chId]);
+      const expected = expectedRoutes[chId];
+      assert.ok(recordedOrigins.has(chId), `Origin ${chId} must be preserved in sourceOriginIds`);
+      const ch = allChapters.find((c) => c.id === expected.chapterId);
+      assert.ok(ch, `Missing canonical destination chapter ${expected.chapterId} for ${chId}`);
+      assert.equal(ch.volumeId, expected.volumeId);
 
-      const chUnits = unitsByChapterId.get(chId) || [];
-      assert.ok(chUnits.length >= 1, `No units found in Session 5A chapter ${chId}`);
+      const chUnits = unitsByChapterId.get(expected.chapterId) || [];
+      assert.ok(chUnits.length >= 1, `No units found in canonical chapter ${expected.chapterId}`);
       for (const u of chUnits) {
         const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
         assert.equal(meta.contributorEmail, SESSION5A_OWNER_EMAIL);
@@ -278,31 +308,35 @@ describe('Session 5A: 20-Lesson Book Part 1 (Lessons 1–10) Deterministic Integ
       }
     }
 
-    // Verify 100% symmetric bidirectional cross-references (A -> B AND B -> A) in persisted units
+    // Verify 100% symmetric bidirectional cross-references (A -> B AND B -> A) across canonical endpoints
     const plannedPairs = getPlannedSession5ABidirectionalCrossRefPairs();
     assert.equal(plannedPairs.length, 14);
     for (const pair of plannedPairs) {
-      const aUnits = unitsByChapterId.get(pair.aChapterId) || [];
-      const bUnits = unitsByChapterId.get(pair.bChapterId) || [];
-      assert.ok(aUnits.length > 0, `Chapter A ${pair.aChapterId} has no units`);
-      assert.ok(bUnits.length > 0, `Chapter B ${pair.bChapterId} has no units`);
+      const aCanon = resolveCanonicalChapterTarget(pair.aVolumeId, pair.aChapterId).targetChapterId;
+      const bCanon = resolveCanonicalChapterTarget(pair.bVolumeId, pair.bChapterId).targetChapterId;
+      if (aCanon === bCanon) continue;
+
+      const aUnits = unitsByChapterId.get(aCanon) || [];
+      const bUnits = unitsByChapterId.get(bCanon) || [];
+      assert.ok(aUnits.length > 0, `Canonical Chapter A ${aCanon} has no units`);
+      assert.ok(bUnits.length > 0, `Canonical Chapter B ${bCanon} has no units`);
 
       const aLinksToB = aUnits.some((u) => {
         const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
         const refs = Array.isArray(meta.crossReferences)
           ? (meta.crossReferences as Array<{ targetChapterId?: string }>)
           : [];
-        return refs.some((ref) => ref.targetChapterId === pair.bChapterId);
+        return refs.some((ref) => ref.targetChapterId === bCanon);
       });
       const bLinksToA = bUnits.some((u) => {
         const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
         const refs = Array.isArray(meta.crossReferences)
           ? (meta.crossReferences as Array<{ targetChapterId?: string }>)
           : [];
-        return refs.some((ref) => ref.targetChapterId === pair.aChapterId);
+        return refs.some((ref) => ref.targetChapterId === aCanon);
       });
-      assert.equal(aLinksToB, true, `Missing forward cross-ref ${pair.aChapterId} -> ${pair.bChapterId}`);
-      assert.equal(bLinksToA, true, `Missing reverse cross-ref ${pair.bChapterId} -> ${pair.aChapterId}`);
+      assert.equal(aLinksToB, true, `Missing canonical forward cross-ref ${aCanon} -> ${bCanon}`);
+      assert.equal(bLinksToA, true, `Missing canonical reverse cross-ref ${bCanon} -> ${aCanon}`);
     }
 
     // Idempotency: reset memo and run Session 5A ingestor a second time -> 0 new chapters, 0 new units

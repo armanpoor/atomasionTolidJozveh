@@ -58,7 +58,14 @@ import {
   type WebGroundingSource,
   type WorkflowMode,
 } from '../lib/bookTypes.ts';
-import { detectFileFormat, exportBookToMarkdown, parseAnySourceFile, toPersianDigits } from '../lib/formatParsers.ts';
+import {
+  collectExtractedImagesFromParsedBook,
+  detectFileFormat,
+  exportBookToMarkdown,
+  extractPdfPagesText,
+  parseAnySourceFile,
+  toPersianDigits,
+} from '../lib/formatParsers.ts';
 import {
   type FilePreprocessReport,
   preprocessIncomingSourceFile,
@@ -154,7 +161,9 @@ import {
   initHarnessBlueprintForProject,
   resolveHarnessQuarantineItem,
   retryQuarantinedSectionForProject,
+  runStages1To3PreparationForProject,
   syncHarnessToBookSnapshot,
+  updateHitlGateDecisionsForProject,
 } from './harnessOrchestrator.ts';
 import { extractHarnessStateFromCheckpoint } from '../lib/harness/harnessStore.ts';
 import {
@@ -162,6 +171,12 @@ import {
   HarnessStepConflictError,
 } from '../lib/harness/orchestrationGuard.ts';
 import { resolveProviderCapabilityProfile } from '../lib/harness/providerGuard.ts';
+import {
+  detectDomainFromCorpus,
+  detectHeavyFormulaOrTablePdfPages,
+  detectMinerUOrDoclingMarkdown,
+} from '../lib/harness/stage1IngestEngine.ts';
+import type { AuditIntensityMode, VisualDiffDiscrepancy } from '../lib/harness/types.ts';
 
 export function createGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1698,7 +1713,7 @@ export function createProjectRouter(): Router {
         return;
       }
 
-      // Pre-parse incoming files, apply format-specific preprocessing + hybrid mixed-scope pruning, and Layer 0 Automotive Gatekeeper
+      // Pre-parse incoming files, apply format-specific preprocessing while accepting ALL scientific/technical domains
       const preparedFiles: Array<{
         raw: (typeof incoming)[number];
         format: SourceFileFormat;
@@ -1707,6 +1722,10 @@ export function createProjectRouter(): Router {
         parsed: ParsedBook;
         combinedExtractedText: string;
         preprocessReport: FilePreprocessReport;
+        pageTexts: string[];
+        heavyPdfPages: number[];
+        mineruDoclingDetected: boolean;
+        extractedImages: ReturnType<typeof collectExtractedImagesFromParsedBook>;
       }> = [];
 
       for (const f of incoming) {
@@ -1726,16 +1745,25 @@ export function createProjectRouter(): Router {
           initialText = exportBookToMarkdown(parsed);
         }
 
+        const mineruDoclingDetected = detectMinerUOrDoclingMarkdown(initialText, f.name);
+        const pageTexts =
+          format === 'pdf' && buffer ? await extractPdfPagesText(new Uint8Array(buffer)) : [];
+        const heavyPdfPages =
+          pageTexts.length > 0 ? detectHeavyFormulaOrTablePdfPages(pageTexts) : [];
+        const extractedImages = collectExtractedImagesFromParsedBook(parsed).slice(0, 12);
+
         const preprocessReport = preprocessIncomingSourceFile({
           fileName: f.name,
           format,
           rawText: initialText,
+          acceptGeneralScientific: true,
         });
 
-        // If hybrid pruning removed non-automotive sections from a text/markdown/html/docx/pdf source, re-parse the cleaned automotive markdown
+        // If hybrid pruning removed non-automotive sections from an automotive hybrid source, re-parse cleaned markdown
         if (
           preprocessReport.classification === 'mixed_hybrid_pruned' &&
-          preprocessReport.cleanedText.trim().length > 0
+          preprocessReport.cleanedText.trim().length > 0 &&
+          !mineruDoclingDetected
         ) {
           parsed = await parseAnySourceFile({
             name: f.name,
@@ -1745,34 +1773,9 @@ export function createProjectRouter(): Router {
         }
 
         const sampleText =
-          preprocessReport.cleanedText.trim().length > 0
-            ? preprocessReport.cleanedText
-            : initialText;
-
-        if (isMasterEncyclopediaEnabled()) {
-          if (preprocessReport.classification === 'rejected_non_automotive') {
-            res.status(400).json({
-              error: preprocessReport.summaryFa || AUTOMOTIVE_REJECTION_MESSAGE_FA,
-              rejectedFileName: f.name,
-              preprocessReport,
-            });
-            return;
-          }
-
-          const gate = evaluateAutomotiveGatekeeperLayer0({
-            fileName: f.name,
-            extractedText: sampleText,
-            format,
-          });
-          if (gate.decision === 'rejected') {
-            res.status(400).json({
-              error: gate.reasonFa || AUTOMOTIVE_REJECTION_MESSAGE_FA,
-              rejectedFileName: f.name,
-              preprocessReport,
-            });
-            return;
-          }
-        }
+          mineruDoclingDetected || preprocessReport.cleanedText.trim().length === 0
+            ? initialText
+            : preprocessReport.cleanedText;
 
         preparedFiles.push({
           raw: f,
@@ -1782,6 +1785,10 @@ export function createProjectRouter(): Router {
           parsed,
           combinedExtractedText: sampleText,
           preprocessReport,
+          pageTexts,
+          heavyPdfPages,
+          mineruDoclingDetected,
+          extractedImages,
         });
       }
 
@@ -1827,6 +1834,22 @@ export function createProjectRouter(): Router {
         );
         const checksum = deterministicHash(atomicUnits.map((u) => u.normalizedHash).join('|'));
 
+        // Keep Stage 1 extracted images bounded in DB metadata (<= 2MB total base64)
+        let imgBudget = 0;
+        const boundedImages = prep.extractedImages.filter((im) => {
+          const len = im.imageBase64?.length || 0;
+          if (imgBudget + len > 2_000_000) return false;
+          imgBudget += len;
+          return true;
+        });
+
+        // Keep PDF binary for Gemini Vision Dual-Read ONLY when heavy formula/table pages exist & size <= 6MB
+        const shouldCachePdfBinary =
+          format === 'pdf' &&
+          prep.heavyPdfPages.length > 0 &&
+          typeof f.base64 === 'string' &&
+          f.base64.length <= 6_000_000;
+
         await insertSourceFileWithUnits({
           file: {
             id: fileId,
@@ -1848,6 +1871,12 @@ export function createProjectRouter(): Router {
               zeroTechnicalLossVerified: preprocessReport.zeroTechnicalLossVerified,
               preprocessSummaryFa: preprocessReport.summaryFa,
               prunedOffTopicPreviews: preprocessReport.prunedOffTopicPreviews,
+              mineruDoclingDetected: prep.mineruDoclingDetected,
+              pageTexts: prep.pageTexts.slice(0, 120),
+              heavyPdfPages: prep.heavyPdfPages,
+              extractedImages: boundedImages,
+              ...(shouldCachePdfBinary ? { pdfBase64: f.base64 } : {}),
+              rawExtractedMarkdown: prep.combinedExtractedText.slice(0, 400_000),
             },
           },
           units: atomicUnits.map((u) => ({
@@ -1880,20 +1909,30 @@ export function createProjectRouter(): Router {
           preprocessSummaryFa: preprocessReport.summaryFa,
         });
 
-        // Fire-and-forget isolated background enqueue into Master Automotive Encyclopedia
+        // Fire-and-forget isolated background enqueue ONLY for genuine ECU/Automotive corpus
         const fullUnitsText = atomicUnits.map((u) => u.rawText).join('\n\n');
-        void enqueueAutomotiveDocumentForEncyclopediaIsolated({
-          fileName: f.name,
-          format,
-          rawText: fullUnitsText || prep.combinedExtractedText,
-          userUid: user.uid,
-          userEmail: user.email,
-          isGuest: Boolean(user.isGuest),
-        });
+        const fileDomain = detectDomainFromCorpus(fullUnitsText || prep.combinedExtractedText);
+        if (
+          fileDomain === 'ecu_winols' ||
+          preprocessReport.classification === 'pure_automotive' ||
+          preprocessReport.classification === 'mixed_hybrid_pruned'
+        ) {
+          void enqueueAutomotiveDocumentForEncyclopediaIsolated({
+            fileName: f.name,
+            format,
+            rawText: fullUnitsText || prep.combinedExtractedText,
+            userUid: user.uid,
+            userEmail: user.email,
+            isGuest: Boolean(user.isGuest),
+          });
+        }
       }
 
       const fresh = await getProjectBundle(projectId, user.uid);
       let adaptiveProfile: ReturnType<typeof analyzeContentNatureForProject> | null = null;
+      const detectedCorpusDomain = detectDomainFromCorpus(
+        preparedFiles.map((p) => p.combinedExtractedText).join('\n')
+      );
       if (fresh) {
         const autoTitle =
           fresh.project.title === 'پروژه تدوین و یکپارچه‌سازی جدید' && fresh.sourceFiles.length > 0
@@ -1917,13 +1956,17 @@ export function createProjectRouter(): Router {
           title: autoTitle,
           pipelineStage: 1,
           status: 'draft',
-          settingsJson: adapted.nextSettings,
+          settingsJson: {
+            ...adapted.nextSettings,
+            validationDomain: detectedCorpusDomain,
+          },
           checkpointJson: {
             ...((fresh.project.checkpointJson || {}) as Record<string, unknown>),
             stage: 1,
             processedFileCount: fresh.sourceFiles.length,
             totalUnits: fresh.contentUnits.length,
             adaptiveVisualProfile: adapted.updatedProfile,
+            detectedDomain: detectedCorpusDomain,
             lastUpdatedAt: new Date().toISOString(),
           },
         });
@@ -5115,6 +5158,89 @@ export function createProjectRouter(): Router {
     }
   });
 
+  // 17B. STAGES 1-3: EXTRACT SPANS + VLM ASSETS + DUAL-READ DIFF + SPIRAL GRAPH + LATENT BRIDGE MODULES
+  router.post('/:id/harness/prepare-graph', async (req, res) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const { id: projectId } = req.params;
+      const body = (req.body || {}) as { budgetCapUsd?: number };
+      const result = await runStages1To3PreparationForProject({
+        req,
+        projectId,
+        ownerUid: user.uid,
+        budgetCapUsd: typeof body.budgetCapUsd === 'number' ? body.budgetCapUsd : undefined,
+        actorName: user.name || (user.isGuest ? 'کاربر مهمان' : 'کاربر استودیو'),
+      });
+      if (!result) {
+        res.status(404).json({ error: 'پروژه موردنظر یافت نشد.' });
+        return;
+      }
+      const updatedRevisions = await listProjectRevisions(projectId, user.uid);
+      res.json({
+        ok: true,
+        harnessState: result.harnessState,
+        bundle: formatBundleForClient(result.rawBundle),
+        revisions: (updatedRevisions || []).map(formatRevisionRowForClient),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'خطا در اجرای مراحل ۱ تا ۳ گراف آموزشی.',
+      });
+    }
+  });
+
+  // 17C. STAGE 3->4 HITL GATE: UPDATE VISUAL DIFFS, BRIDGE MODULES, GRAPH ORDER & APPROVE REPORTS
+  router.post('/:id/harness/hitl-update', async (req, res) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const { id: projectId } = req.params;
+      const body = (req.body || {}) as {
+        visualDiffDecisions?: Array<{
+          id: string;
+          status: VisualDiffDiscrepancy['status'];
+          resolvedContent?: string;
+        }>;
+        bridgeModulesUpdates?: Array<{
+          id: string;
+          enabled?: boolean;
+          explanationFa?: string;
+          simpleExampleFa?: string;
+        }>;
+        blueprintSectionsOrder?: Array<{ sectionId: string; title?: string }>;
+        approveHitl?: boolean;
+        auditIntensityMode?: AuditIntensityMode;
+      };
+      const result = await updateHitlGateDecisionsForProject({
+        projectId,
+        ownerUid: user.uid,
+        actorName: user.name || (user.isGuest ? 'کاربر مهمان' : 'کاربر استودیو'),
+        visualDiffDecisions: body.visualDiffDecisions,
+        bridgeModulesUpdates: body.bridgeModulesUpdates,
+        blueprintSectionsOrder: body.blueprintSectionsOrder,
+        approveHitl: Boolean(body.approveHitl),
+        auditIntensityMode:
+          body.auditIntensityMode === 'fast' || body.auditIntensityMode === 'full_3_layer'
+            ? body.auditIntensityMode
+            : undefined,
+      });
+      if (!result) {
+        res.status(404).json({ error: 'پروژه موردنظر یافت نشد.' });
+        return;
+      }
+      const updatedRevisions = await listProjectRevisions(projectId, user.uid);
+      res.json({
+        ok: true,
+        harnessState: result.harnessState,
+        bundle: formatBundleForClient(result.rawBundle),
+        revisions: (updatedRevisions || []).map(formatRevisionRowForClient),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'خطا در به‌روزرسانی تصمیمات دروازه انسانی.',
+      });
+    }
+  });
+
   // 18. DOMAIN-SPECIFIC AI HARNESS: STATELESS SINGLE-SUBSECTION STEP
   router.post('/:id/harness/step', async (req, res) => {
     const stepAbortController = new AbortController();
@@ -5131,6 +5257,7 @@ export function createProjectRouter(): Router {
       const body = (req.body || {}) as {
         sectionId?: string;
         allowBudgetOverride?: boolean;
+        auditIntensityMode?: AuditIntensityMode;
       };
       const result = await executeHarnessStepForProject({
         req,
@@ -5138,6 +5265,10 @@ export function createProjectRouter(): Router {
         ownerUid: user.uid,
         sectionId: typeof body.sectionId === 'string' ? body.sectionId : undefined,
         allowBudgetOverride: Boolean(body.allowBudgetOverride),
+        auditIntensityMode:
+          body.auditIntensityMode === 'fast' || body.auditIntensityMode === 'full_3_layer'
+            ? body.auditIntensityMode
+            : undefined,
         abortSignal: stepAbortController.signal,
         actorName: user.name || (user.isGuest ? 'کاربر مهمان' : 'کاربر استودیو'),
       });
@@ -5156,6 +5287,7 @@ export function createProjectRouter(): Router {
           outcome: result.outcome,
           layer1: result.layer1,
           layer2: result.layer2,
+          stage5Audit: result.stage5Audit,
           harnessState: result.harnessState,
           bundle: formatBundleForClient(result.rawBundle),
         });

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
+  ArrowDown,
+  ArrowUp,
   BookCheck,
   CheckCircle2,
   Clock,
@@ -10,9 +12,12 @@ import {
   Database,
   DollarSign,
   Download,
+  Eye,
   FileOutput,
   FileText,
   Fingerprint,
+  GitBranch,
+  Layers,
   Loader2,
   Pause,
   Play,
@@ -30,7 +35,11 @@ import type { ApiClient } from '../lib/apiClient';
 import type { ValidationDomain } from '../lib/bookTypes';
 import { toPersianDigits } from '../lib/formatParsers';
 import { computeCoverageLedgerStats } from '../lib/harness/harnessStore';
-import type { QuarantineItem, SemanticBlock } from '../lib/harness/types';
+import type {
+  QuarantineItem,
+  SemanticBlock,
+  VisualDiffDiscrepancy,
+} from '../lib/harness/types';
 import type {
   RemovedArtifactCategory,
   UnionMergeDiffScorecard,
@@ -110,6 +119,7 @@ const BLOCK_KIND_LABELS: Record<SemanticBlock['kind'], string> = {
   paragraph: 'پاراگراف متنی',
   callout_warning: 'باکس هشدار ایمنی',
   callout_tip: 'باکس نکته مهندسی',
+  callout_scaffolding: 'باکس پیش‌نیاز و زبان ساده',
   table: 'جدول ساختاریافته',
   formula: 'فرمول ریاضی',
   step_list: 'فهرست مراحل اجرا',
@@ -246,6 +256,7 @@ const QuarantineCard: React.FC<{
               {(blk.kind === 'heading' ||
                 blk.kind === 'callout_warning' ||
                 blk.kind === 'callout_tip' ||
+                blk.kind === 'callout_scaffolding' ||
                 blk.kind === 'step_list') && (
                 <input
                   type="text"
@@ -263,6 +274,7 @@ const QuarantineCard: React.FC<{
                 blk.kind === 'heading' ||
                 blk.kind === 'callout_warning' ||
                 blk.kind === 'callout_tip' ||
+                blk.kind === 'callout_scaffolding' ||
                 blk.kind === 'figure_ref') && (
                 <textarea
                   value={blk.text ?? blk.caption ?? ''}
@@ -538,6 +550,7 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
     harnessState,
     routingInfo,
     initializing,
+    preparingGraph,
     approving,
     running,
     resolvingSectionId,
@@ -547,7 +560,11 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
     lastStepMessage,
     avgStepLatencyMs,
     etaSeconds,
+    auditIntensityMode,
+    setAuditIntensityMode,
     initBlueprint,
+    prepareStages1To3Graph,
+    updateHitlGate,
     approveAndOptionallyStart,
     startRun,
     pauseRun,
@@ -559,6 +576,15 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
   } = harness;
 
   const [activeTab, setActiveTab] = useState<HarnessPanelTab>('gate_and_run');
+  const [activeHitlTab, setActiveHitlTab] = useState<'diffs' | 'bridges' | 'graph'>('diffs');
+  const [diffDrafts, setDiffDrafts] = useState<
+    Record<string, { status: VisualDiffDiscrepancy['status']; resolvedContent: string }>
+  >({});
+  const [bridgeDrafts, setBridgeDrafts] = useState<
+    Record<string, { enabled: boolean; explanationFa: string; simpleExampleFa: string }>
+  >({});
+  const [orderedSectionIds, setOrderedSectionIds] = useState<string[]>([]);
+  const [sectionTitleDrafts, setSectionTitleDrafts] = useState<Record<string, string>>({});
   const [budgetCapInput, setBudgetCapInput] = useState<string>(
     String(harnessState?.blueprint.budgetCapUsd ?? 2.0)
   );
@@ -955,6 +981,83 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
     }
   }, [harnessState?.blueprint.budgetCapUsd]);
 
+  useEffect(() => {
+    const diffs = harnessState?.stageArtifacts?.visualDiffs || [];
+    if (diffs.length > 0) {
+      const nextDiffs: Record<string, { status: VisualDiffDiscrepancy['status']; resolvedContent: string }> = {};
+      for (const d of diffs) {
+        nextDiffs[d.id] = {
+          status: d.status,
+          resolvedContent: d.resolvedContent || '',
+        };
+      }
+      setDiffDrafts(nextDiffs);
+    } else {
+      setDiffDrafts({});
+    }
+
+    const bridges = harnessState?.stageArtifacts?.bridgeModules || [];
+    if (bridges.length > 0) {
+      const nextBridges: Record<string, { enabled: boolean; explanationFa: string; simpleExampleFa: string }> = {};
+      for (const b of bridges) {
+        nextBridges[b.id] = {
+          enabled: b.enabled,
+          explanationFa: b.explanationFa,
+          simpleExampleFa: b.simpleExampleFa,
+        };
+      }
+      setBridgeDrafts(nextBridges);
+    } else {
+      setBridgeDrafts({});
+    }
+
+    const secs = harnessState?.blueprint.sections || [];
+    setOrderedSectionIds(secs.map((s) => s.sectionId));
+    const nextTitles: Record<string, string> = {};
+    for (const s of secs) {
+      nextTitles[s.sectionId] = s.title;
+    }
+    setSectionTitleDrafts(nextTitles);
+  }, [
+    harnessState?.stageArtifacts?.preparedAt,
+    harnessState?.blueprint.sections,
+  ]);
+
+  const moveSectionOrder = (sectionId: string, dir: -1 | 1) => {
+    setOrderedSectionIds((prev) => {
+      const idx = prev.indexOf(sectionId);
+      if (idx < 0) return prev;
+      const target = idx + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  };
+
+  const handleSaveHitlGate = async (approveHitl: boolean) => {
+    await updateHitlGate({
+      visualDiffDecisions: Object.entries(diffDrafts).map(([id, v]) => ({
+        id,
+        status: v.status,
+        resolvedContent: v.resolvedContent,
+      })),
+      bridgeModulesUpdates: Object.entries(bridgeDrafts).map(([id, b]) => ({
+        id,
+        enabled: b.enabled,
+        explanationFa: b.explanationFa,
+        simpleExampleFa: b.simpleExampleFa,
+      })),
+      blueprintSectionsOrder: orderedSectionIds.map((sectionId) => ({
+        sectionId,
+        title: sectionTitleDrafts[sectionId],
+      })),
+      approveHitl,
+      auditIntensityMode,
+    });
+  };
+
   const stats = useMemo(
     () => (harnessState ? computeCoverageLedgerStats(harnessState.coverageLedger) : null),
     [harnessState]
@@ -1027,7 +1130,22 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
 
           <button
             type="button"
-            disabled={initializing || running}
+            disabled={preparingGraph || initializing || running}
+            onClick={() => void prepareStages1To3Graph({ budgetCapUsd: parsedBudgetCap })}
+            data-testid="harness-prepare-stage1to3-btn"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#14532D]/35 dark:border-[#6EE7B7]/35 bg-[#F4FAF6] dark:bg-[#112A1E] px-3 py-1.5 text-[11px] font-bold text-[#14532D] dark:text-[#6EE7B7] hover:bg-[#E7F5EC] dark:hover:bg-[#173A29] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            {preparingGraph ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <GitBranch className="h-3.5 w-3.5" />
+            )}
+            <span>تحلیل مراحل ۱ تا ۳ و گراف آموزشی</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={initializing || preparingGraph || running}
             onClick={() =>
               void initBlueprint({
                 budgetCapUsd: parsedBudgetCap,
@@ -2671,6 +2789,389 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
               </div>
             )}
 
+            {/* Stage 1-3 Coverage, Asset Lock & HITL 3-Report Gate */}
+            {harnessState.stageArtifacts && (
+              <div
+                data-testid="stage1to3-hitl-gate-panel"
+                className="rounded-xl border border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#F8FAFD] dark:bg-[#131B26] overflow-hidden"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#EEF3F8] dark:bg-[#172436] px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                    <Layers className="h-4 w-4 shrink-0" />
+                    <span>دروازه تأیید انسانی مراحل ۱ تا ۳ (پیش از تولید انبوه)</span>
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10.5px] font-bold ${
+                        harnessState.blueprint.hitlApprovedReports
+                          ? 'border-[#BBF7D0] bg-[#F4FAF6] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7]'
+                          : 'border-[#FDE68A] bg-[#FFFBEB] dark:bg-[#2A2010] text-[#92400E] dark:text-[#FCD34D]'
+                      }`}
+                    >
+                      {harnessState.blueprint.hitlApprovedReports
+                        ? '۳ گزارش تأییدشده'
+                        : 'در انتظار بازبینی و تأیید'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-[#44403C] dark:text-[#CBD5E1]">
+                    <span>
+                      پوشش بازه‌ها:{' '}
+                      <strong className="text-[#14532D] dark:text-[#6EE7B7]">
+                        {toPersianDigits(harnessState.stageArtifacts.spanCoveragePercent)}٪
+                      </strong>{' '}
+                      ({toPersianDigits(harnessState.stageArtifacts.nonEmptySpanCount)} بازه ·{' '}
+                      {toPersianDigits(harnessState.stageArtifacts.residualExtractionLoops)} حلقه مانده)
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      قفل‌شده: {toPersianDigits(harnessState.stageArtifacts.lockedFigures.length)} شکل ·{' '}
+                      {toPersianDigits(harnessState.stageArtifacts.lockedTables.length)} جدول
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      شکست مارپیچی: {toPersianDigits(harnessState.stageArtifacts.spiralSplitsCount)}
+                    </span>
+                    {harnessState.stageArtifacts.visionAnalyzedPagesCount > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          بینایی VLM: {toPersianDigits(harnessState.stageArtifacts.visionAnalyzedPagesCount)} صفحه
+                        </span>
+                      </>
+                    )}
+                    {harnessState.stageArtifacts.mineruDoclingDetectedFiles.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#14532D] dark:text-[#6EE7B7] font-bold">
+                          MinerU/Docling: {toPersianDigits(harnessState.stageArtifacts.mineruDoclingDetectedFiles.length)} فایل
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3-Report Tabs */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-[#243246] bg-white dark:bg-[#161D27] px-3.5 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveHitlTab('diffs')}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                        activeHitlTab === 'diffs'
+                          ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
+                          : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#131922] text-[#44403C] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      گزارش ۱: اختلاف فرمول/جدول ({toPersianDigits(harnessState.stageArtifacts.visualDiffs.length)})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveHitlTab('bridges')}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                        activeHitlTab === 'bridges'
+                          ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
+                          : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#131922] text-[#44403C] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      گزارش ۲: پیش‌نیازهای پنهان ({toPersianDigits(harnessState.stageArtifacts.bridgeModules.length)})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveHitlTab('graph')}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                        activeHitlTab === 'graph'
+                          ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
+                          : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#131922] text-[#44403C] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      گزارش ۳: گراف سلسله‌مراتبی و چیدمان ({toPersianDigits(orderedSectionIds.length)})
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={approving || running}
+                      onClick={() => void handleSaveHitlGate(false)}
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#1E3A5F]/40 bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EEF3F8] dark:hover:bg-[#1F314A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      ذخیره اصلاحات دروازه
+                    </button>
+                    <button
+                      type="button"
+                      disabled={approving || running}
+                      onClick={() => void handleSaveHitlGate(true)}
+                      data-testid="hitl-approve-3reports-btn"
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-md bg-[#14532D] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#0F3F22] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      {approving ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                      <span>تأیید نهایی ۳ گزارش</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3-Report Body */}
+                <div className="p-3.5 max-h-72 overflow-y-auto space-y-2.5">
+                  {activeHitlTab === 'diffs' ? (
+                    harnessState.stageArtifacts.visualDiffs.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] p-4 text-center text-xs text-[#57534E] dark:text-[#A8B3C5]">
+                        اختلاف ساختاری بین استخراج متنی و خوانش بینایی صفحات فرمول/جدول‌دار گزارش نشده است.
+                      </div>
+                    ) : (
+                      harnessState.stageArtifacts.visualDiffs.map((diff) => {
+                        const draft = diffDrafts[diff.id] || {
+                          status: diff.status,
+                          resolvedContent: diff.resolvedContent || '',
+                        };
+                        return (
+                          <div
+                            key={diff.id}
+                            className="rounded-lg border border-[#E2E8F0] dark:border-[#2C3A4E] bg-white dark:bg-[#161D27] p-3 space-y-2 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                                <Eye className="h-3.5 w-3.5 text-[#B45309]" />
+                                <span>
+                                  {diff.fileName} — صفحه {toPersianDigits(diff.pageNumber)} ({diff.kind})
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1">
+                                {(
+                                  [
+                                    ['accepted_text', 'تأیید متن'],
+                                    ['accepted_vision', 'تأیید بینایی'],
+                                    ['manual_edit', 'اصلاح دستی'],
+                                  ] as const
+                                ).map(([st, lbl]) => (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    onClick={() =>
+                                      setDiffDrafts((prev) => ({
+                                        ...prev,
+                                        [diff.id]: { ...draft, status: st },
+                                      }))
+                                    }
+                                    className={`rounded border px-2 py-0.5 text-[10.5px] font-bold cursor-pointer whitespace-nowrap ${
+                                      draft.status === st
+                                        ? 'border-[#14532D] bg-[#14532D] text-white'
+                                        : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#131922] text-[#44403C] dark:text-[#CBD5E1]'
+                                    }`}
+                                  >
+                                    {lbl}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                              <div className="rounded border border-[#EFEAE0] dark:border-[#243040] bg-[#FAF9F6] dark:bg-[#131922] p-2">
+                                <div className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] mb-1">استخراج متنی:</div>
+                                <div className="font-mono text-[10.5px] whitespace-pre-wrap break-words" dir="auto">
+                                  {diff.textExtractExcerpt}
+                                </div>
+                              </div>
+                              <div className="rounded border border-[#FDE68A] dark:border-[#5C4418] bg-[#FFFDF5] dark:bg-[#221A0E] p-2">
+                                <div className="font-bold text-[#92400E] dark:text-[#FCD34D] mb-1">خوانش بینایی (Vision):</div>
+                                <div className="font-mono text-[10.5px] whitespace-pre-wrap break-words" dir="auto">
+                                  {diff.visionExtractExcerpt}
+                                </div>
+                              </div>
+                            </div>
+                            {draft.status === 'manual_edit' && (
+                              <input
+                                type="text"
+                                value={draft.resolvedContent}
+                                onChange={(e) =>
+                                  setDiffDrafts((prev) => ({
+                                    ...prev,
+                                    [diff.id]: { ...draft, resolvedContent: e.target.value },
+                                  }))
+                                }
+                                placeholder="عبارت دقیق جایگزین برای فرمول یا جدول..."
+                                className="w-full rounded border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#0D1117] px-2.5 py-1.5 text-xs"
+                              />
+                            )}
+                          </div>
+                        );
+                      })
+                    )
+                  ) : activeHitlTab === 'bridges' ? (
+                    harnessState.stageArtifacts.bridgeModules.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161D27] p-4 text-center text-xs text-[#57534E] dark:text-[#A8B3C5]">
+                        پیش‌نیاز تعریف‌نشده‌ای خارج از متن یافت نشد.
+                      </div>
+                    ) : (
+                      harnessState.stageArtifacts.bridgeModules.map((bm) => {
+                        const draft = bridgeDrafts[bm.id] || {
+                          enabled: bm.enabled,
+                          explanationFa: bm.explanationFa,
+                          simpleExampleFa: bm.simpleExampleFa,
+                        };
+                        return (
+                          <div
+                            key={bm.id}
+                            className="rounded-lg border border-[#E2E8F0] dark:border-[#2C3A4E] bg-white dark:bg-[#161D27] p-2.5 space-y-1.5 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="inline-flex items-center gap-2 font-bold text-[#1A1816] dark:text-[#E8ECF2] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={draft.enabled}
+                                  onChange={(e) =>
+                                    setBridgeDrafts((prev) => ({
+                                      ...prev,
+                                      [bm.id]: { ...draft, enabled: e.target.checked },
+                                    }))
+                                  }
+                                />
+                                <span className="font-mono text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
+                                  {bm.term}
+                                </span>
+                                <span className="rounded border border-[#D8D2C5] dark:border-[#334155] px-1.5 py-0.5 text-[10px] font-semibold">
+                                  {bm.category}
+                                </span>
+                              </label>
+                              <span className="text-[10.5px] text-[#57534E] dark:text-[#A8B3C5]">
+                                درج پیش از گره: <span className="font-mono" dir="ltr">{bm.insertBeforeNodeId}</span>
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              value={draft.explanationFa}
+                              onChange={(e) =>
+                                setBridgeDrafts((prev) => ({
+                                  ...prev,
+                                  [bm.id]: { ...draft, explanationFa: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-[11px]"
+                            />
+                          </div>
+                        );
+                      })
+                    )
+                  ) : (
+                    orderedSectionIds.map((secId, idx) => {
+                      const sec = harnessState.blueprint.sections.find((s) => s.sectionId === secId);
+                      if (!sec) return null;
+                      return (
+                        <div
+                          key={secId}
+                          className="rounded-lg border border-[#E2E8F0] dark:border-[#2C3A4E] bg-white dark:bg-[#161D27] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <span className="font-bold text-[#78716C] tabular-nums w-6 shrink-0">
+                              {toPersianDigits(idx + 1)}.
+                            </span>
+                            <input
+                              type="text"
+                              value={sectionTitleDrafts[secId] ?? sec.title}
+                              onChange={(e) =>
+                                setSectionTitleDrafts((prev) => ({
+                                  ...prev,
+                                  [secId]: e.target.value,
+                                }))
+                              }
+                              className="flex-1 rounded border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2 py-1 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] shrink-0 tabular-nums">
+                            {typeof sec.complexityLevel === 'number' && (
+                              <span className="rounded border border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#EEF3F8] dark:bg-[#172436] px-1.5 py-0.5 font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                                پیچیدگی {toPersianDigits(sec.complexityLevel)}/۱۰
+                              </span>
+                            )}
+                            {sec.isSpiralSplit && (
+                              <span className="rounded border border-[#FDE68A] dark:border-[#5C4418] bg-[#FFFBEB] dark:bg-[#2A2010] px-1.5 py-0.5 font-bold text-[#92400E] dark:text-[#FCD34D]">
+                                {sec.spiralPhase === 'introductory_intuitive'
+                                  ? 'مارپیچی: شهودی'
+                                  : 'مارپیچی: رسمی'}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveSectionOrder(secId, -1)}
+                              aria-label="انتقال به بالا"
+                              className="rounded border border-[#D8D2C5] dark:border-[#334155] p-1 hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === orderedSectionIds.length - 1}
+                              onClick={() => moveSectionOrder(secId, 1)}
+                              aria-label="انتقال به پایین"
+                              className="rounded border border-[#D8D2C5] dark:border-[#334155] p-1 hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Stage 4 & 5 Live Pedagogical State + Audit Intensity Switch */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-lg border border-[#EAE5DA] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] px-3 py-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 text-[#44403C] dark:text-[#CBD5E1] tabular-nums">
+                <span className="font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                  حافظه زنده آموزشی (PedagogicalState):
+                </span>
+                <span>
+                  مفاهیم تدریس‌شده:{' '}
+                  <strong>
+                    {toPersianDigits(harnessState.pedagogicalState?.taughtConcepts.length || 0)}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  نمادها و اصطلاحات قفل‌شده:{' '}
+                  <strong>
+                    {toPersianDigits(harnessState.pedagogicalState?.lockedGlossaryAndSymbols.length || 0)}
+                  </strong>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-[#44403C] dark:text-[#CBD5E1]">شدت ممیزی مرحله ۵:</span>
+                <button
+                  type="button"
+                  disabled={running}
+                  data-testid="audit-intensity-full-btn"
+                  onClick={() => {
+                    setAuditIntensityMode('full_3_layer');
+                    void updateHitlGate({ auditIntensityMode: 'full_3_layer' });
+                  }}
+                  className={`rounded-md border px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap ${
+                    auditIntensityMode === 'full_3_layer'
+                      ? 'border-[#14532D] bg-[#14532D] text-white'
+                      : 'border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#CBD5E1]'
+                  }`}
+                >
+                  ممیزی کامل ۳ لایه (QAFactEval + کج‌فهمی)
+                </button>
+                <button
+                  type="button"
+                  disabled={running}
+                  data-testid="audit-intensity-fast-btn"
+                  onClick={() => {
+                    setAuditIntensityMode('fast');
+                    void updateHitlGate({ auditIntensityMode: 'fast' });
+                  }}
+                  className={`rounded-md border px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap ${
+                    auditIntensityMode === 'fast'
+                      ? 'border-[#8C6226] bg-[#8C6226] text-white'
+                      : 'border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] text-[#44403C] dark:text-[#CBD5E1]'
+                  }`}
+                >
+                  حالت سریع
+                </button>
+              </div>
+            </div>
+
             {/* Active 3-Tier Models & Budget Cap Control */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-lg bg-[#FCFBF8] dark:bg-[#131922] border border-[#EAE5DA] p-3">
               <div className="space-y-1 text-[11px] text-[#57534E]">
@@ -2847,6 +3348,8 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                 <div className="max-h-44 overflow-y-auto rounded-lg border border-[#EFECE4] dark:border-[#222D3D] divide-y divide-[#F4F1EA]">
                   {harnessState.blueprint.sections.map((sec, idx) => {
                     const cov = harnessState.coverageLedger.bySectionId[sec.sectionId];
+                    const secIR = harnessState.sectionsIR[sec.sectionId];
+                    const stage5 = secIR?.stage5Audit || secIR?.provenance?.stage5Summary;
                     const status = cov?.status || 'pending';
                     const statusLabel =
                       status === 'verified'
@@ -2872,19 +3375,55 @@ export const HarnessControlPanel: React.FC<HarnessControlPanelProps> = ({
                     return (
                       <div
                         key={sec.sectionId}
-                        className="px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] bg-white dark:bg-[#161D27] hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]"
+                        className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] bg-white dark:bg-[#161D27] hover:bg-[#FCFBF8] dark:hover:bg-[#232E3E]"
                       >
-                        <div className="min-w-0 flex items-center gap-2">
+                        <div className="min-w-0 flex flex-wrap items-center gap-2">
                           <span className="text-[10.5px] font-bold text-[#78716C] dark:text-[#8E9BB0] tabular-nums shrink-0">
                             {toPersianDigits(idx + 1)}.
                           </span>
-                          <span className="font-semibold text-[#1A1816] truncate">
+                          <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2] truncate">
                             {sec.title}
                           </span>
                           <span className="text-[10.5px] text-[#78716C] tabular-nums shrink-0">
                             ({toPersianDigits(sec.sourceChunkIds.length)} قطعه ·{' '}
                             {toPersianDigits(sec.sourceWordCount)} کلمه)
                           </span>
+                          {stage5 && (
+                            <span className="inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold tabular-nums">
+                              <span className="rounded border border-[#D4E5D9] dark:border-[#234C36] bg-[#F4FAF6] dark:bg-[#11261B] px-1.5 py-0.5 text-[#14532D] dark:text-[#6EE7B7]">
+                                دارایی: {toPersianDigits(stage5.figureTableCoveragePercent)}٪
+                              </span>
+                              {stage5.reverseQa?.executed && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 ${
+                                    stage5.reverseQa.passed
+                                      ? 'border-[#D4E5D9] dark:border-[#234C36] bg-[#F4FAF6] dark:bg-[#11261B] text-[#14532D] dark:text-[#6EE7B7]'
+                                      : 'border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFF5F2] dark:bg-[#2D1616] text-[#9A3412] dark:text-[#FCA5A5]'
+                                  }`}
+                                >
+                                  Blind QA: {toPersianDigits(stage5.reverseQa.scorePercent)}٪
+                                </span>
+                              )}
+                              {stage5.misconceptionAudit?.executed && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 ${
+                                    stage5.misconceptionAudit.passed
+                                      ? 'border-[#DCE5F0] dark:border-[#2A3F5C] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                                      : 'border-[#E5C6BD] dark:border-[#5C2626] bg-[#FFF5F2] dark:bg-[#2D1616] text-[#9A3412] dark:text-[#FCA5A5]'
+                                  }`}
+                                >
+                                  {stage5.misconceptionAudit.passed ? 'بدون کج‌فهمی' : 'هشدار کج‌فهمی'}
+                                </span>
+                              )}
+                              {stage5.judgeFamilyInfo && (
+                                <span className="text-[#6B645B] dark:text-[#8E9BB0] font-normal">
+                                  {stage5.judgeFamilyInfo.judgeMode === 'cross_family'
+                                    ? 'Cross-Family'
+                                    : 'Stateless Adversarial'}
+                                </span>
+                              )}
+                            </span>
+                          )}
                         </div>
                         <span className={`text-[11px] font-bold shrink-0 ${statusColor}`}>
                           {statusLabel}

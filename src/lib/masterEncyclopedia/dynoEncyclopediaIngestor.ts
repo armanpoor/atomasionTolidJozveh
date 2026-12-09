@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   createMasterChapter,
+  deleteMasterKnowledgeUnit,
   enqueueMasterIngestJob,
   createMasterIngestLog,
   createMasterKnowledgeUnit,
@@ -12,14 +13,18 @@ import {
   listMasterChapters,
   listMasterKnowledgeUnits,
   listMasterVolumes,
+  mergeMasterChapters,
   recalculateVolumeAndChapterStats,
+  updateMasterChapter,
   updateMasterKnowledgeUnit,
+  updateMasterVolume,
   upsertMasterCanonicalEntity,
   type MasterChapterRow,
   type MasterKnowledgeUnitRow,
   type MasterVolumeRow,
 } from '../../db/masterEncyclopediaRepository.ts';
 import { computeSha256Hex } from './automotiveGatekeeper.ts';
+import { CANONICAL_VOLUMES_MAP } from './canonicalMatrixRedirect.ts';
 import { countMasterWords } from '../../db/masterEncyclopediaRepository.ts';
 import {
   detectExecutableCode,
@@ -31,6 +36,10 @@ import type { DynoChartPayload } from '../../components/visual/DynoChartWidget.t
 import type { WinOlsMapPayload } from '../../components/visual/WinOlsMapWidget.tsx';
 import type { TechnicalDiagramPayload } from '../../components/visual/TechnicalDiagramWidget.tsx';
 import type { EngineeringSpecTablePayload } from '../../components/visual/EngineeringSpecTableWidget.tsx';
+import {
+  buildDynoFoundationTopBox,
+  formalizeDyno2LessonMarkdown,
+} from './trilogyFormalizer.ts';
 
 export const OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 export const OWNER_NAME = 'حسین روستا (hossein.roosta.90@gmail.com)';
@@ -138,23 +147,40 @@ function unwrapPandocHardLineBreaksAndTables(text: string): string {
       continue;
     }
 
-    // Markdown headings (# .. ####): emit standalone line without swallowing next paragraph
-    if (/^#{1,4}\s+/.test(trimmed)) {
+    // Markdown headings (# .. ######): unwrap wrapped Pandoc continuation lines onto one heading line
+    if (/^#{1,6}\s+/.test(trimmed)) {
       flushPara();
       flushPipeRow();
-      out.push(trimmed.replace(/\s{2,}/g, ' '));
+      let joinedHeading = trimmed;
+      while (
+        i + 1 < lines.length &&
+        lines[i + 1].trim() !== '' &&
+        lines[i + 1].trim() !== '\\' &&
+        !/\.\s*$/.test(lines[i + 1].trim()) &&
+        !/^(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|\||```|\$\$|>|-{3,}$|\*\*(?:فاز|درس|مبحث|بخش|جدول\s+مقایسه‌ای|جمع‌بندی|نکته\s+کلیدی))/.test(
+          lines[i + 1].trim()
+        )
+      ) {
+        i += 1;
+        joinedHeading += ' ' + lines[i].trim();
+      }
+      out.push(joinedHeading.replace(/\s{2,}/g, ' ').trim());
       continue;
     }
 
     // Bold Pandoc structural line that may wrap onto next line before closing **
-    if (/^\*\*(?:فاز|درس|مبحث|بخش|جدول\s+مقایسه‌ای|جمع‌بندی|نکته\s+کلیدی|\d+\.)/.test(trimmed)) {
+    if (
+      /^\*\*(?:فاز|درس|مبحث|بخش|جدول\s+مقایسه‌ای|جمع‌بندی|نکته\s+کلیدی|مرز\s+بهینه|روش‌های|[۰-۹0-9]+\.)/.test(
+        trimmed
+      )
+    ) {
       flushPara();
       let joinedBold = trimmed;
       while (
         !joinedBold.endsWith('**') &&
         i + 1 < lines.length &&
         lines[i + 1].trim() !== '' &&
-        joinedBold.length < 220
+        joinedBold.length < 260
       ) {
         i += 1;
         joinedBold += ' ' + lines[i].trim();
@@ -202,7 +228,7 @@ function promoteDynoBoldHeadings(text: string): string {
     .split('\n')
     .map((line) => {
       const t = line.trim();
-      // Promote bold **درس X: ...** -> ## درس X: ...
+      // Promote bold **درس X: ...** -> # درس X: ...
       if (/^\*\*(?:درس)\s+[^*]+\*\*$/.test(t)) {
         return `# ${t.slice(2, -2).trim()}`;
       }
@@ -214,7 +240,10 @@ function promoteDynoBoldHeadings(text: string): string {
       if (/^\*\*(?:بخش\s+صفر|مبحث\s+[^*]+|جدول\s+مقایسه‌ای[^*]*|جمع‌بندی[^*]*)\*\*$/.test(t)) {
         return `## ${t.slice(2, -2).trim()}`;
       }
-      if (/^\*\*[۰-۹0-9]+(?:\.[۰-۹0-9]+)?\.\s+[^*]+\*\*$/.test(t) && t.length <= 160) {
+      if (/^\*\*(?:روش‌های\s+تشخیص[^*]+)\*\*$/.test(t)) {
+        return `### ${t.slice(2, -2).trim()}`;
+      }
+      if (/^\*\*[۰-۹0-9]+(?:\.[۰-۹0-9]+)?\.\s+[^*]+\*\*$/.test(t) && t.length <= 180) {
         return `### ${t.slice(2, -2).trim()}`;
       }
       return line;
@@ -395,10 +424,73 @@ interface RawSection {
   startLine: number;
 }
 
+export const DYNO_FOUNDATION_CHAPTER_TITLES = [
+  'فصل پایه ۱: فیزیک حرکت دورانی و انکودر',
+  'فصل پایه ۲: ضرایب تصحیح اتمسفری',
+  'فصل پایه ۳: راندمان حجمی VE و آوانس MBT',
+  'فصل پایه ۴: قانون دنده ۱:۱ و کشف دستکاری داینو',
+] as const;
+
+function demoteSubHeadingsInsideFoundationChapter(lines: string[]): string {
+  return lines
+    .map((line) => {
+      const t = line.trim();
+      if (/^#{1,2}\s+/.test(t)) {
+        return `### ${t.replace(/^#{1,2}\s+/, '').trim()}`;
+      }
+      if (/^###\s+/.test(t)) {
+        return `#### ${t.replace(/^###\s+/, '').trim()}`;
+      }
+      return line;
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function groupDyno1IntoFourFoundationChapters(cleanedText: string): RawSection[] {
+  const lines = cleanedText.split('\n');
+  const buckets: [string[], string[], string[], string[]] = [[], [], [], []];
+  let activeBucket: 0 | 1 | 2 | 3 = 0;
+
+  for (const line of lines) {
+    const t = line.trim();
+    const plain = t.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '').trim();
+
+    if (/^۱\.\s*چرا یک موتور در دو شهر|^ضرایب تصحیح\s+SAE|^ضرایب تصحیح/i.test(plain)) {
+      activeBucket = 1;
+    } else if (/^۱\.\s*راندمان حجمی/i.test(plain)) {
+      activeBucket = 2;
+    } else if (/^۱\.\s*قانون طلایی گیربکس/i.test(plain)) {
+      activeBucket = 3;
+    } else if (/^مرز بهینه جرقه\s*\(MBT/i.test(plain)) {
+      activeBucket = 2;
+      buckets[activeBucket].push('### مرز بهینه جرقه (MBT) و استخراج آوانس از روی گراف داینو');
+    }
+
+    buckets[activeBucket].push(line);
+  }
+
+  return DYNO_FOUNDATION_CHAPTER_TITLES.map((title, idx) => {
+    const body = demoteSubHeadingsInsideFoundationChapter(buckets[idx]);
+    return {
+      title,
+      body:
+        body ||
+        `مطالب تخصصی ${title} در ادامه دوره داینومتر و ریمپ تکمیل می‌شود.`,
+      startLine: idx + 1,
+    };
+  });
+}
+
 function extractRawSections(
   cleanedText: string,
   mode: 'dyno1' | 'dyno2' = 'dyno1'
 ): RawSection[] {
+  if (mode === 'dyno1') {
+    return groupDyno1IntoFourFoundationChapters(cleanedText);
+  }
+
   const lines = cleanedText.split('\n');
   const sections: RawSection[] = [];
   let currentTitle = '';
@@ -406,27 +498,21 @@ function extractRawSections(
   let currentStart = 1;
   const prefaceLines: string[] = [];
 
-  const LESSON_SPLIT_RE =
-    /^(?:#{1,3}\s+)?(?:\*\*)?(?:درس|Lesson|Module)\s+(?:[0-9\u06F0-\u06F9]+|صفر|اول|یک|دوم|دو|سوم|سه|چهارم|چهار|پنجم|پنج|ششم|شش|هفتم|هفت|هشتم|هشت|نهم|نه|دهم|ده|یازدهم|دوازدهم|سیزدهم|چهاردهم|پانزدهم|شانزدهم|هفدهم|هجدهم|نوزدهم|بیستم)(?=$|[\s:：\-—*])(.*)$/i;
+  const persianWordsLongestFirst = SORTED_PERSIAN_WORD_TO_NUMBER.map(([w]) => w).join('|');
+  const LESSON_SPLIT_RE = new RegExp(
+    `^(?:#{1,4}\\s+)?(?:\\*\\*)?(?:درس|Lesson|Module)\\s+(?:[0-9\\u06F0-\\u06F9]+|${persianWordsLongestFirst}|صفر)(?=$|[\\s\\u200c:：\\-—*،.()（）])(.*)$`,
+    'i'
+  );
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
 
-    let nextHeaderTitle: string | null = null;
-    if (mode === 'dyno1') {
-      // Split dyno1 ONLY at major # and ## chapters so ### subheadings stay nested inside their chapter!
-      const h12 = trimmed.match(/^#{1,2}\s+(.+)$/);
-      if (h12) {
-        nextHeaderTitle = h12[1].replace(/^\*+|\*+$/g, '').trim();
-      }
-    } else {
-      // Split dyno2 ONLY at major Lessons (درس ۱..۲۰) so internal بخش صفر / مبحث / جمع‌بندی stay inside each Lesson!
-      const lMatch = trimmed.match(LESSON_SPLIT_RE);
-      if (lMatch) {
-        nextHeaderTitle = trimmed.replace(/^#{1,4}\s+/, '').replace(/^\*+|\*+$/g, '').trim();
-      }
-    }
+    // Split dyno2 ONLY at major Lessons (درس ۱..۲۰) so internal بخش صفر / مبحث / جمع‌بندی stay inside each Lesson!
+    const lMatch = trimmed.match(LESSON_SPLIT_RE);
+    const nextHeaderTitle = lMatch
+      ? trimmed.replace(/^#{1,4}\s+/, '').replace(/^\*+|\*+$/g, '').trim()
+      : null;
 
     if (nextHeaderTitle) {
       if (currentTitle && currentLines.length > 0) {
@@ -900,15 +986,32 @@ const PERSIAN_WORD_TO_NUMBER: Record<string, number> = {
   چهاردهم: 14, پانزدهم: 15, شانزدهم: 16, هفدهم: 17, هجدهم: 18, نوزدهم: 19, بیستم: 20,
 };
 
-function extractLessonNumber(title: string, fallbackIndex: number): number {
-  const matchDigits = title.match(/(?:درس|فصل|Lesson|Module)\s*([0-9\u06F0-\u06F9]+)/i);
+const SORTED_PERSIAN_WORD_TO_NUMBER: Array<[string, number]> = Object.entries(
+  PERSIAN_WORD_TO_NUMBER
+).sort((a, b) => b[0].length - a[0].length);
+
+export function extractLessonNumber(title: string, fallbackIndex: number): number {
+  const matchDigits = title.match(/(?:درس|فصل|Lesson|Module)\s*([0-9\u06F0-\u06F9]+)(?=$|[\s\u200c:：\-—*،.()（）])/i);
   if (matchDigits) {
     const norm = matchDigits[1].replace(/[۰-۹]/g, (d) => PERSIAN_DIGIT_MAP[d] || d);
     const parsed = parseInt(norm, 10);
     if (!isNaN(parsed) && parsed > 0) return parsed;
   }
-  for (const [word, val] of Object.entries(PERSIAN_WORD_TO_NUMBER)) {
-    if (title.includes(`درس ${word}`) || title.includes(`فصل ${word}`)) {
+  for (const [word, val] of SORTED_PERSIAN_WORD_TO_NUMBER) {
+    const wordRe = new RegExp(
+      `(?:درس|فصل|Lesson|Module)\\s+${word}(?=$|[\\s\\u200c:：\\-—*،.()（）])`,
+      'i'
+    );
+    if (wordRe.test(title)) {
+      return val;
+    }
+  }
+  for (const [word, val] of SORTED_PERSIAN_WORD_TO_NUMBER) {
+    const standaloneRe = new RegExp(
+      `(?:^|[\\s\\u200c:：\\-—*،.(（])${word}(?=$|[\\s\\u200c:：\\-—*،.)）])`,
+      'i'
+    );
+    if (standaloneRe.test(title)) {
       return val;
     }
   }
@@ -938,22 +1041,20 @@ export function parseDynoCorpusWithLock(
   let totalVisualWidgets = 0;
   let totalCrossReferences = 0;
 
-  // Process dyno.md -> Foundation Chapters in Volume 9
-  const dyno1Titles = [
-    'مبانی فیزیک حرکت دورانی داینومتر، گشتاور، توان و انکودر تک‌پیکاپ',
-    'ضرایب تصحیح شرایط جوی و اتمسفری (SAE J1349 و DIN 70020)',
-    'راندمان حجمی (VE)، منحنی گشتاور و تنظیم آوانس جرقه (MBT)',
-    'قانون ضریب دنده (1:1)، کالیبراسیون دور موتور و کشف دستکاری در نتایج داینو',
-  ];
-
-  for (let i = 0; i < Math.max(sections1.length, 4); i++) {
+  // Process dyno.md -> Exactly 4 unified Foundation Chapters in Volume 9
+  for (let i = 0; i < 4; i++) {
     const sec = sections1[i] || {
-      title: dyno1Titles[i] || `بخش پایه داینومتر ${i + 1}`,
-      body: clean1.slice(i * 1500, (i + 1) * 1500),
-      startLine: i * 50,
+      title: DYNO_FOUNDATION_CHAPTER_TITLES[i],
+      body: `مطالب تخصصی ${DYNO_FOUNDATION_CHAPTER_TITLES[i]}`,
+      startLine: i + 1,
     };
     const chId = `vol9_f${i + 1}`;
-    const units = splitBodyIntoContinuousUnits(sec.body, chId, 'test_tools_dyno');
+    const foundationTopBox = buildDynoFoundationTopBox(i + 1);
+    const enrichedFoundationBody =
+      foundationTopBox && !sec.body.includes('[پیش‌نیاز و زبان ساده]')
+        ? `${foundationTopBox}\n\n${sec.body}`
+        : sec.body;
+    const units = splitBodyIntoContinuousUnits(enrichedFoundationBody, chId, 'test_tools_dyno');
 
     // Attach declarative visuals & generated physical diagram to foundation chapters
     if (i === 0 && units[0]) {
@@ -999,7 +1100,7 @@ export function parseDynoCorpusWithLock(
       volumeId: VOL_9_ID,
       orderIndex: i + 1,
       pedagogicalRank: 1,
-      title: sec.title.startsWith('فصل') || sec.title.startsWith('درس') ? sec.title : `فصل پایه ${i + 1}: ${sec.title}`,
+      title: sec.title,
       shortSummary: sec.body.slice(0, 160).replace(/\*\*/g, '').replace(/\n/g, ' ') + '...',
       sourceFile: 'dyno.md',
       sourceLessonIndex: i + 1,
@@ -1021,7 +1122,8 @@ export function parseDynoCorpusWithLock(
     const chId = isVol10 ? `vol10_l${lessonNumber}` : `vol9_l${lessonNumber}`;
     const pedagogicalRank = isVol10 ? 5 : Math.min(4, Math.ceil(lessonNumber / 4));
 
-    const units = splitBodyIntoContinuousUnits(sec.body, chId, domainTag);
+    const { formalizedBody } = formalizeDyno2LessonMarkdown(sec.body, lessonNumber);
+    const units = splitBodyIntoContinuousUnits(formalizedBody, chId, domainTag);
 
     // Attach specialized visuals to corresponding lessons
     if (lessonNumber === 1 && units[0]) {
@@ -1129,6 +1231,10 @@ export function parseDynoCorpusWithLock(
 
 let officialIngestionPromise: Promise<DynoIngestionScorecard> | null = null;
 
+export function resetDynoIngestorCacheForTests(): void {
+  officialIngestionPromise = null;
+}
+
 export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoIngestionScorecard> {
   if (officialIngestionPromise) {
     const existing = await listMasterVolumes();
@@ -1161,50 +1267,71 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
       rawDyno2
     );
 
-    const now = new Date();
     const batchId = `batch_dyno_official_${Date.now()}`;
     const uploadHashDyno = computeSha256Hex(`dyno.md\n${rawDyno}`);
     const uploadHashDyno2 = computeSha256Hex(`dyno2.md\n${rawDyno2}`);
 
-    // Create Volume 9 if not present
-    if (!hasVol9) {
+    const vol9Spec = CANONICAL_VOLUMES_MAP[VOL_9_ID];
+    const vol10Spec = CANONICAL_VOLUMES_MAP[VOL_10_ID];
+
+    // Create or synchronize Volume 9 title/description
+    const existingVol9 = existingVols.find((v) => v.id === VOL_9_ID || v.volumeNumber === 9);
+    if (!existingVol9) {
       await createMasterVolume({
         id: VOL_9_ID,
         volumeNumber: 9,
-        title: 'جلد ۹: ابزارهای تست، اسیلوسکوپ و داینومتر (Dyno)',
-        automotiveDomain: 'test_tools_dyno',
-        description:
-          'مرجع جامع مکانیک و فیزیک داینومتر اینرسی و ترمزدار، تحلیل منحنی‌های گشتاور و اسب‌بخار، ضرایب تصحیح اتمسفری (SAE J1349 / DIN 70020)، سنسورهای وایدبند AFR، ناک، بوست و عیب‌یابی عیوب مکانیکی و گیربکس روی داینو.',
+        title: vol9Spec.title,
+        automotiveDomain: vol9Spec.automotiveDomain,
+        description: vol9Spec.description,
         wordCount: scorecard.totalWordsVol9,
         status: 'published',
       });
-    }
-
-    // Create Volume 10 if not present
-    if (!hasVol10) {
-      await createMasterVolume({
-        id: VOL_10_ID,
-        volumeNumber: 10,
-        title: 'جلد ۱۰: ریمپ، تیونینگ و کالیبراسیون فوق‌دقیق ECU (WinOLS / DAMOS / TNM)',
-        automotiveDomain: 'remap_tuning',
-        description:
-          'اطلس کالیبراسیون و نقشه‌خوانی تخصصی موتورهای داخلی (TU5، TU5P، XU7P، EF7/TC7، M15-GSI) و موتورهای توربوشارژ چینی (Chery/KMC TGDI) در WinOLS 2.24 و TNM همراه با جداول استاندارد KFZW، LAMFA، LDRXN و KFWNW.',
-        wordCount: scorecard.totalWordsVol10,
-        status: 'published',
+    } else if (
+      existingVol9.title !== vol9Spec.title ||
+      existingVol9.description !== vol9Spec.description
+    ) {
+      await updateMasterVolume(existingVol9.id, {
+        title: vol9Spec.title,
+        description: vol9Spec.description,
+        automotiveDomain: vol9Spec.automotiveDomain,
       });
     }
 
-    // Ingest chapters and units (idempotent + updates stale cleanText if parser improves)
+    // Create or synchronize Volume 10 title/description
+    const existingVol10 = existingVols.find((v) => v.id === VOL_10_ID || v.volumeNumber === 10);
+    if (!existingVol10) {
+      await createMasterVolume({
+        id: VOL_10_ID,
+        volumeNumber: 10,
+        title: vol10Spec.title,
+        automotiveDomain: vol10Spec.automotiveDomain,
+        description: vol10Spec.description,
+        wordCount: scorecard.totalWordsVol10,
+        status: 'published',
+      });
+    } else if (
+      existingVol10.title !== vol10Spec.title ||
+      existingVol10.description !== vol10Spec.description
+    ) {
+      await updateMasterVolume(existingVol10.id, {
+        title: vol10Spec.title,
+        description: vol10Spec.description,
+        automotiveDomain: vol10Spec.automotiveDomain,
+      });
+    }
+
+    // Ingest chapters and units (idempotent + updates stale chapter titles and stale cleanText)
     const existingChapters = await listMasterChapters();
-    const existingChaptersSet = new Set(existingChapters.map((c) => c.id));
+    const existingChaptersMap = new Map(existingChapters.map((c) => [c.id, c]));
     const existingUnits = await listMasterKnowledgeUnits();
     const existingUnitsMap = new Map(existingUnits.map((u) => [u.id, u]));
 
     const allChaptersToIngest = [...chaptersVol9, ...chaptersVol10];
 
     for (const chap of allChaptersToIngest) {
-      if (!existingChaptersSet.has(chap.id)) {
-        await createMasterChapter({
+      const existingChapter = existingChaptersMap.get(chap.id);
+      if (!existingChapter) {
+        const createdChap = await createMasterChapter({
           id: chap.id,
           volumeId: chap.volumeId,
           orderIndex: chap.orderIndex,
@@ -1213,7 +1340,22 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
           shortSummary: chap.shortSummary,
           wordCount: chap.units.reduce((s, u) => s + countMasterWords(u.cleanText), 0),
         });
-        existingChaptersSet.add(chap.id);
+        existingChaptersMap.set(chap.id, createdChap);
+      } else if (
+        existingChapter.title !== chap.title ||
+        existingChapter.shortSummary !== chap.shortSummary ||
+        existingChapter.orderIndex !== chap.orderIndex ||
+        existingChapter.pedagogicalRank !== chap.pedagogicalRank
+      ) {
+        const updatedChap = await updateMasterChapter(chap.id, {
+          title: chap.title,
+          shortSummary: chap.shortSummary,
+          orderIndex: chap.orderIndex,
+          pedagogicalRank: chap.pedagogicalRank,
+        });
+        if (updatedChap) {
+          existingChaptersMap.set(chap.id, updatedChap);
+        }
       }
 
       for (const unit of chap.units) {
@@ -1221,18 +1363,8 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
         const sourceHash = chap.sourceFile === 'dyno.md' ? uploadHashDyno : uploadHashDyno2;
         const existingUnit = existingUnitsMap.get(unit.id);
 
-        if (existingUnit) {
-          if (existingUnit.cleanText !== unit.cleanText) {
-            await updateMasterKnowledgeUnit(unit.id, {
-              cleanText: unit.cleanText,
-              normalizedHash: unitHash,
-              wordCount: countMasterWords(unit.cleanText),
-            });
-          }
-          continue;
-        }
-
         const technicalMetadataJson = {
+          title: unit.title,
           contributorDisplayName: OWNER_NAME,
           contributorEmail: OWNER_EMAIL,
           submittedByRole: 'owner',
@@ -1248,6 +1380,28 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
           crossReferences: unit.crossReferences,
           safetyDisclaimerFa: WINOLS_SAFETY_DISCLAIMER_FA,
         };
+
+        if (existingUnit) {
+          const prevMeta = (existingUnit.technicalMetadataJson || {}) as Record<string, unknown>;
+          const needsRefresh =
+            existingUnit.cleanText !== unit.cleanText ||
+            existingUnit.chapterId !== chap.id ||
+            existingUnit.volumeId !== chap.volumeId ||
+            prevMeta.title !== unit.title ||
+            prevMeta.continuedFrom !== unit.continuedFrom ||
+            prevMeta.continuesTo !== unit.continuesTo;
+          if (needsRefresh) {
+            await updateMasterKnowledgeUnit(unit.id, {
+              volumeId: chap.volumeId,
+              chapterId: chap.id,
+              cleanText: unit.cleanText,
+              normalizedHash: unitHash,
+              wordCount: countMasterWords(unit.cleanText),
+              technicalMetadataJson,
+            });
+          }
+          continue;
+        }
 
         const createdUnit = await createMasterKnowledgeUnit({
           id: unit.id,
@@ -1276,6 +1430,18 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
           actorEmail: OWNER_EMAIL,
         });
       }
+    }
+
+    // Heal legacy fragmented foundation chapters vol9_f5..vol9_f17 if any survived from older runs
+    for (let staleIdx = 5; staleIdx <= 17; staleIdx++) {
+      const staleChapId = `vol9_f${staleIdx}`;
+      if (!existingChaptersMap.has(staleChapId)) continue;
+      for (const u of existingUnits) {
+        if (u.chapterId === staleChapId) {
+          await deleteMasterKnowledgeUnit(u.id);
+        }
+      }
+      await mergeMasterChapters(staleChapId, 'vol9_f1');
     }
 
     // Log Ingest Job & Ingest Log for audit trail

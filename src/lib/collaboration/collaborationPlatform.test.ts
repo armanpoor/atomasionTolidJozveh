@@ -187,7 +187,13 @@ describe('Collaborative Automotive Knowledge Platform — Core Logic & API Integ
 
   it('produces exact 13-column Persian Google Sheets rows, accurate novelty %, leaderboard & RBAC', () => {
     assert.equal(CONTRIBUTION_SHEET_HEADERS.length, 13);
-    assert.equal(STARTER_REFERENCE_VOLUMES.length, 6);
+    assert.equal(STARTER_REFERENCE_VOLUMES.length, 8);
+    assert.deepEqual(
+      STARTER_REFERENCE_VOLUMES.map((v) => v.volumeNumber),
+      [1, 2, 3, 4, 5, 6, 7, 8]
+    );
+    assert.ok(STARTER_REFERENCE_VOLUMES.some((v) => v.id === 'vol-ref-07-body-hvac-adas'));
+    assert.ok(STARTER_REFERENCE_VOLUMES.some((v) => v.id === 'vol-ref-08-hybrid-ev'));
 
     const partial = computeContributionNovelty({
       newUnitsCount: 2,
@@ -298,7 +304,7 @@ describe('Collaborative Automotive Knowledge Platform — Core Logic & API Integ
     assert.equal(canAccessResource('owner_only', { isGuest: false, email: 'owner@site.com' }, true), true);
   });
 
-  it('executes full /api/collab workflow: 6 starter books, Gatekeeper 0-token reject, SHA-256 0-token dedup, WinOLS .ols validation, Search & RBAC', async () => {
+  it('executes full /api/collab workflow: 8 starter books, Gatekeeper 0-token reject, SHA-256 0-token dedup, WinOLS .ols validation, Search & RBAC', async () => {
     const guestSession = issueGuestSession();
     const authHeader = { Authorization: `Bearer ${guestSession.token}` };
 
@@ -306,12 +312,12 @@ describe('Collaborative Automotive Knowledge Platform — Core Logic & API Integ
     app.use(express.json({ limit: '10mb' }));
     app.use('/api/collab', createCollaborationRouter());
 
-    // 1. Bootstrap creates the 6 starter reference books from scratch
+    // 1. Bootstrap creates the 8 starter reference books from scratch
     const bootRes = await runHttpRequest(app, 'GET', '/api/collab/bootstrap', { headers: authHeader });
     assert.equal(bootRes.status, 200);
     assert.equal(bootRes.json.enableUserPersonalOutput, false);
     const volumes = await listMasterVolumes();
-    assert.equal(volumes.length, 6);
+    assert.equal(volumes.length, 8);
 
     // 2. Non-automotive upload -> rejected with 0 tokens and score 0
     const nonAutoRes = await runHttpRequest(app, 'POST', '/api/collab/contribute', {

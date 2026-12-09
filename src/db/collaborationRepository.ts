@@ -14,6 +14,7 @@ import {
   isMasterEncyclopediaForceInMemory,
   listMasterChapters,
   listMasterVolumes,
+  updateMasterVolume,
 } from './masterEncyclopediaRepository.ts';
 import { isUserPersonalOutputEnabledDefault } from '../lib/masterEncyclopedia/featureFlag.ts';
 import {
@@ -460,14 +461,25 @@ export async function recordTokenLedgerDelta(delta: {
 }
 
 // ============================================================================
-// STARTER 6 REFERENCE VOLUMES & INITIAL WISHLIST BOOTSTRAP (IDEMPOTENT)
+// STARTER 8 REFERENCE VOLUMES & INITIAL WISHLIST BOOTSTRAP (IDEMPOTENT)
 // ============================================================================
 
 export async function ensureStarterReferenceVolumes(): Promise<void> {
   const store = getStore();
   if (store.starterVolumesEnsured) {
     const existingCheck = await listMasterVolumes();
-    if (existingCheck.length >= STARTER_REFERENCE_VOLUMES.length) {
+    const byIdCheck = new Map(existingCheck.map((v) => [v.id, v]));
+    const allMatch = STARTER_REFERENCE_VOLUMES.every((spec) => {
+      const existing = byIdCheck.get(spec.id);
+      return (
+        existing &&
+        existing.automotiveDomain === spec.automotiveDomain &&
+        existing.title === spec.title &&
+        existing.description === spec.description &&
+        existing.volumeNumber === spec.volumeNumber
+      );
+    });
+    if (allMatch) {
       return;
     }
   }
@@ -487,6 +499,19 @@ export async function ensureStarterReferenceVolumes(): Promise<void> {
         status: 'published',
         description: spec.description,
       });
+    } else if (
+      targetVol.automotiveDomain !== spec.automotiveDomain ||
+      targetVol.title !== spec.title ||
+      targetVol.description !== spec.description ||
+      targetVol.volumeNumber !== spec.volumeNumber
+    ) {
+      const updatedVol = await updateMasterVolume(targetVol.id, {
+        volumeNumber: spec.volumeNumber,
+        title: spec.title,
+        automotiveDomain: spec.automotiveDomain,
+        description: spec.description,
+      });
+      if (updatedVol) targetVol = updatedVol;
     }
 
     const existingChapters = await listMasterChapters(targetVol.id);

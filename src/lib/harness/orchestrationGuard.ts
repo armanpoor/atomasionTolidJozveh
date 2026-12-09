@@ -13,11 +13,13 @@ import type {
   ActiveStepLock,
   HarnessSourceChunk,
   JudgeCheckedClaim,
+  JudgeFamilyInfo,
   Layer1Issue,
   Layer2AuditResult,
   Layer2Issue,
   SectionProvenance,
   SemanticSectionIR,
+  Stage5AuditReport,
 } from './types.ts';
 
 export const DEFAULT_STEP_LOCK_TTL_MS = 180_000; // 3 minutes lease TTL
@@ -489,6 +491,7 @@ export function evaluateJudgeAuditRigorous(params: {
 export function canMarkSectionVerified(params: {
   layer1Passed: boolean;
   layer2Passed: boolean;
+  stage5Passed?: boolean;
   outputTruncated: boolean;
   patchAttempts: number;
   reAuditedAfterLastPatch: boolean;
@@ -511,6 +514,12 @@ export function canMarkSectionVerified(params: {
       reasonFa: 'زیربخش باید پیش از تأیید از هر دو لایه ممیزی (L1 قطعی و L2 معنایی) عبور کند.',
     };
   }
+  if (params.stage5Passed === false) {
+    return {
+      allowed: false,
+      reasonFa: 'زیربخش نتوانسته از دروازهٔ ممیزی چندلایه مرحله ۵ (QAFactEval / تناقض‌سنجی / قفل تصویر و جدول) عبور کند.',
+    };
+  }
   return { allowed: true };
 }
 
@@ -518,10 +527,12 @@ export function buildSectionProvenance(params: {
   prefixHash?: string | null;
   authorModelUsed: string;
   judgeModelUsed?: string | null;
+  judgeFamilyInfo?: JudgeFamilyInfo;
   patchAttempts: number;
   finishReason?: string | null;
   outputTruncated?: boolean;
   lowEffortJudgeFlagged?: boolean;
+  stage5Summary?: Stage5AuditReport;
   sourceChunks: HarnessSourceChunk[];
   auditedAt?: string;
 }): SectionProvenance {
@@ -535,10 +546,12 @@ export function buildSectionProvenance(params: {
     prefixHash: params.prefixHash ?? null,
     authorModelUsed: params.authorModelUsed,
     judgeModelUsed: params.judgeModelUsed ?? null,
+    judgeFamilyInfo: params.judgeFamilyInfo,
     patchAttempts: Math.max(0, Math.round(params.patchAttempts)),
     finishReason: params.finishReason ?? null,
     outputTruncated: Boolean(params.outputTruncated),
     lowEffortJudgeFlagged: Boolean(params.lowEffortJudgeFlagged),
+    stage5Summary: params.stage5Summary,
     sourceChunkHashes,
     auditedAt: params.auditedAt || new Date().toISOString(),
   };

@@ -3,25 +3,25 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BookMarked,
   BookOpen,
-  Calculator,
-  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
   Copy,
   Download,
   ExternalLink,
-  FileCode2,
+  Eye,
   FileText,
-  History,
+  FolderOpen,
+  Info,
   Link2,
+  ListTree,
   Loader2,
-  MessageSquare,
-  RefreshCw,
-  RotateCcw,
+  Maximize2,
+  Minimize2,
+  PanelRightClose,
+  PanelRightOpen,
   Search,
-  Send,
-  ShieldAlert,
-  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { ApiClient } from '../../lib/apiClient';
@@ -57,7 +57,6 @@ import {
   TechnicalFigureCard,
   TechnicalImageLightbox,
 } from './TechnicalImageLightbox';
-import { IranEcuHistoricalMatrixWidget } from './IranEcuHistoricalMatrixWidget';
 import { WinolsIgnition8ZonesWidget } from './WinolsIgnition8ZonesWidget';
 import { Session4VisualDiagnosisWidget } from './Session4VisualDiagnosisWidget';
 import { Session4CngTopologyWidget } from './Session4CngTopologyWidget';
@@ -79,6 +78,27 @@ import {
   CH_S5B_POST_REMAP_CRISIS_ID,
   CH_S5B_TNM_KIT_ME744_7ZONES_ID,
 } from '../../lib/masterEncyclopedia/notebook20LessonsPart2Shared';
+import {
+  CANONICAL_CHAPTER_REDIRECT_MAP,
+  VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+  resolveCanonicalChapterTarget,
+  type CanonicalRedirectEntry,
+} from '../../lib/masterEncyclopedia/canonicalMatrixRedirect';
+import {
+  extractChapterHeadings,
+  getAdjacentChapters,
+  getReaderCanvasSurfaceClasses,
+  getReaderTypographyVars,
+  loadReaderPreferences,
+  saveReaderPreferences,
+  type ReaderPreferences,
+} from './readingPreferences';
+import { ReaderSettingsPopover } from './ReaderSettingsPopover';
+import { EngineeringToolsPanel } from './EngineeringToolsPanel';
+import {
+  ChapterMetadataTabs,
+  type ChapterMetadataTabId,
+} from './ChapterMetadataTabs';
 
 interface Props {
   apiClient: ApiClient;
@@ -124,6 +144,22 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   const [highlightedAnchorId, setHighlightedAnchorId] = useState<string | null>(
     initialAnchorId || null
   );
+  const [migrationBanner, setMigrationBanner] = useState<CanonicalRedirectEntry | null>(null);
+
+  // Reading UX state (Aa typography, Focus/Zen mode, Sidebar, Drawers, Menus)
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPreferences>(() => loadReaderPreferences());
+  const [focusMode, setFocusMode] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toolsPanelOpen, setToolsPanelOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
+  const [metadataTab, setMetadataTab] = useState<ChapterMetadataTabId>('comments');
+
+  // Expanded volumes in the tree sidebar
+  const [expandedVolumeIds, setExpandedVolumeIds] = useState<Record<string, boolean>>({});
 
   // Chapter comments state
   const [comments, setComments] = useState<ChapterCommentItem[]>([]);
@@ -142,15 +178,52 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   const [loadingPdf, setLoadingPdf] = useState(false);
   const pdfRequestSeqRef = useRef(0);
 
-  // Workshop Tools Drawer (Hex-Finder Cheat-Sheet + 8-Formula Calculator + Siemens/Crouse Decoder)
+  // Workshop Tools Drawer
   const [workshopDrawerOpen, setWorkshopDrawerOpen] = useState(false);
   const [workshopDrawerTab, setWorkshopDrawerTab] = useState<WorkshopDrawerTab>('cheatsheet');
 
-  // Sidebar Chapter Search, Image Lightbox & Reading Progress
+  // Unified Sidebar Search, Image Lightbox & Reading Progress
   const [chapterSearchQuery, setChapterSearchQuery] = useState('');
   const [lightboxFigure, setLightboxFigure] = useState<EncyclopediaFigureAsset | null>(null);
   const [readingProgressPct, setReadingProgressPct] = useState(0);
   const chapterReaderRef = useRef<HTMLDivElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  const handleUpdateReaderPrefs = (next: ReaderPreferences) => {
+    setReaderPrefs(next);
+    saveReaderPreferences(next);
+  };
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    document.body.classList.add('modal-open');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.classList.remove('modal-open');
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -169,6 +242,20 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, [selectedVolumeId, selectedChapterId]);
 
+  const resolveWithMap = (
+    volId: string | null | undefined,
+    chId: string | null | undefined,
+    anchorId?: string | null
+  ) => {
+    const cleanVol = volId || CANONICAL_CHAPTER_REDIRECT_MAP[chId || '']?.legacyVolumeId || '';
+    const resolved = resolveCanonicalChapterTarget(cleanVol, chId, anchorId);
+    const serverRedirect = chId && data?.redirectMap?.[chId] ? data.redirectMap[chId] : undefined;
+    if (resolved.redirected && !resolved.redirectInfo && serverRedirect) {
+      return { ...resolved, redirectInfo: serverRedirect };
+    }
+    return resolved;
+  };
+
   const loadLibrary = async () => {
     setLoading(true);
     setErrorMsg(null);
@@ -176,15 +263,30 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
       const res = await apiClient.getCollabLibrary();
       setData(res);
       if (res.volumes.length > 0) {
+        const incomingVol = selectedVolumeId || initialVolumeId || '';
+        const incomingCh = selectedChapterId || initialChapterId || null;
+        const resolved = resolveCanonicalChapterTarget(incomingVol, incomingCh, highlightedAnchorId);
+        const targetVolId = resolved.targetVolumeId || incomingVol;
+        const targetChId = resolved.targetChapterId || incomingCh;
+
+        if (resolved.redirected && resolved.redirectInfo) {
+          setMigrationBanner(resolved.redirectInfo);
+        }
+
         const nextVol =
-          res.volumes.find((v) => v.id === (selectedVolumeId || initialVolumeId)) ||
+          res.volumes.find((v) => v.id === targetVolId) ||
+          (targetChId ? res.volumes.find((v) => v.chapters.some((c) => c.id === targetChId)) : undefined) ||
           res.volumes[0];
         setSelectedVolumeId(nextVol.id);
+        setExpandedVolumeIds((prev) => ({ ...prev, [nextVol.id]: true }));
         const nextCh =
-          nextVol.chapters.find((c) => c.id === (selectedChapterId || initialChapterId)) ||
+          (targetChId && nextVol.chapters.find((c) => c.id === targetChId)) ||
           nextVol.chapters[0] ||
           null;
         setSelectedChapterId(nextCh ? nextCh.id : null);
+        if (resolved.targetAnchorId) {
+          setHighlightedAnchorId(resolved.targetAnchorId);
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'خطا در بارگذاری کتابخانه مرجع.');
@@ -199,20 +301,29 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   }, [refreshSignal]);
 
   useEffect(() => {
-    if (initialVolumeId && data) {
-      const found = data.volumes.find((v) => v.id === initialVolumeId);
-      if (found) {
-        setSelectedVolumeId(found.id);
+    if ((initialVolumeId || initialChapterId) && data) {
+      const resolved = resolveWithMap(initialVolumeId, initialChapterId, initialAnchorId);
+      const foundVol =
+        data.volumes.find((v) => v.id === resolved.targetVolumeId) ||
+        (resolved.targetChapterId
+          ? data.volumes.find((v) => v.chapters.some((c) => c.id === resolved.targetChapterId))
+          : undefined);
+      if (foundVol) {
+        setSelectedVolumeId(foundVol.id);
+        setExpandedVolumeIds((prev) => ({ ...prev, [foundVol.id]: true }));
         const ch =
-          (initialChapterId && found.chapters.find((c) => c.id === initialChapterId)) ||
-          found.chapters[0] ||
+          (resolved.targetChapterId &&
+            foundVol.chapters.find((c) => c.id === resolved.targetChapterId)) ||
+          foundVol.chapters[0] ||
           null;
         setSelectedChapterId(ch ? ch.id : null);
-        if (initialAnchorId) {
-          setHighlightedAnchorId(initialAnchorId);
+        setMigrationBanner(resolved.redirected && resolved.redirectInfo ? resolved.redirectInfo : null);
+        if (resolved.targetAnchorId) {
+          setHighlightedAnchorId(resolved.targetAnchorId);
         }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialVolumeId, initialChapterId, initialAnchorId, data]);
 
   const activeVolume = useMemo(
@@ -228,6 +339,27 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
       null
     );
   }, [activeVolume, selectedChapterId]);
+
+  const chapterHeadings = useMemo(
+    () => (activeChapter ? extractChapterHeadings(activeChapter.units) : []),
+    [activeChapter]
+  );
+
+  const adjacentChapters = useMemo(
+    () =>
+      data?.volumes
+        ? getAdjacentChapters(data.volumes, activeVolume?.id, activeChapter?.id)
+        : { prev: null, next: null, currentIndexInVolume: 0, totalInVolume: 0 },
+    [data?.volumes, activeVolume?.id, activeChapter?.id]
+  );
+
+  const matchesChapterOrOrigin = (
+    ch: NonNullable<typeof activeChapter> | null,
+    targetId: string
+  ): boolean => {
+    if (!ch) return false;
+    return ch.id === targetId || Boolean(ch.sourceOriginIds?.includes(targetId));
+  };
 
   useEffect(() => {
     if (!activeChapter) {
@@ -305,30 +437,57 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
     }
   };
 
+  const handleSelectChapter = (volumeId: string, chapterId: string | null) => {
+    setSelectedVolumeId(volumeId);
+    setExpandedVolumeIds((prev) => ({ ...prev, [volumeId]: true }));
+    setSelectedChapterId(chapterId);
+    setMigrationBanner(null);
+    setShowDocEmbed(false);
+    setMobileNavOpen(false);
+    setMobileTocOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleJumpToHeading = (headingId: string) => {
+    setMobileTocOpen(false);
+    setHighlightedAnchorId(null);
+    window.setTimeout(() => setHighlightedAnchorId(headingId), 20);
+  };
+
   const handleNavigateCrossReference = (
     targetVolumeId: string,
     targetChapterId?: string,
     targetAnchorId?: string | null
   ) => {
     if (!data) return;
-    const targetVol = data.volumes.find((v) => v.id === targetVolumeId);
+    const resolved = resolveWithMap(targetVolumeId, targetChapterId, targetAnchorId);
+    const targetVol =
+      data.volumes.find((v) => v.id === resolved.targetVolumeId) ||
+      (resolved.targetChapterId
+        ? data.volumes.find((v) => v.chapters.some((c) => c.id === resolved.targetChapterId))
+        : undefined);
     if (targetVol) {
       setSelectedVolumeId(targetVol.id);
+      setExpandedVolumeIds((prev) => ({ ...prev, [targetVol.id]: true }));
       const matchedChapter =
-        (targetChapterId && targetVol.chapters.find((c) => c.id === targetChapterId)) ||
+        (resolved.targetChapterId &&
+          targetVol.chapters.find((c) => c.id === resolved.targetChapterId)) ||
         targetVol.chapters[0] ||
         null;
       setSelectedChapterId(matchedChapter ? matchedChapter.id : null);
       setChapterSearchQuery('');
       setShowDocEmbed(false);
+      setMobileNavOpen(false);
+      setMobileTocOpen(false);
+      setMigrationBanner(resolved.redirected && resolved.redirectInfo ? resolved.redirectInfo : null);
       setNoticeMsg(
         matchedChapter
           ? `انتقال به ${targetVol.title} — ${matchedChapter.title}`
           : `انتقال به ${targetVol.title}`
       );
-      if (targetAnchorId) {
+      if (resolved.targetAnchorId) {
         setHighlightedAnchorId(null);
-        window.setTimeout(() => setHighlightedAnchorId(targetAnchorId), 40);
+        window.setTimeout(() => setHighlightedAnchorId(resolved.targetAnchorId!), 40);
       } else {
         setHighlightedAnchorId(null);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -598,7 +757,6 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
           });
           const ms = res.mergeSummary;
 
-          // Rebuild and auto-sync updated volume .docx to Google Drive before finishing
           let syncedDocxName: string | null = null;
           try {
             const { bytes, fileName } = await apiClient.downloadCollabVolumeDocx(activeVolume.id);
@@ -698,6 +856,52 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
     });
   };
 
+  const openMetadataSection = (tab: ChapterMetadataTabId) => {
+    setMetadataTab(tab);
+    setMetadataExpanded(true);
+    window.setTimeout(() => {
+      document.getElementById('chapter-secondary-metadata')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 50);
+  };
+
+  // Filtered volumes & chapters for the unified book tree search
+  const filteredVolumesTree = useMemo(() => {
+    const volumes = data?.volumes || [];
+    const q = chapterSearchQuery.trim().toLowerCase();
+    if (!q) {
+      return volumes.map((vol) => ({
+        vol,
+        chapters: vol.chapters,
+        forceExpanded: Boolean(expandedVolumeIds[vol.id] ?? (activeVolume?.id === vol.id)),
+      }));
+    }
+    return volumes
+      .map((vol) => {
+        const volMatch =
+          vol.title.toLowerCase().includes(q) ||
+          (vol.domainLabelFa || '').toLowerCase().includes(q);
+        const matchingChapters = volMatch
+          ? vol.chapters
+          : vol.chapters.filter(
+              (ch) =>
+                ch.title.toLowerCase().includes(q) ||
+                (ch.shortSummary || '').toLowerCase().includes(q)
+            );
+        return {
+          vol,
+          chapters: matchingChapters,
+          forceExpanded: true,
+        };
+      })
+      .filter((entry) => entry.chapters.length > 0);
+  }, [data?.volumes, chapterSearchQuery, expandedVolumeIds, activeVolume?.id]);
+
+  const typographyVars = useMemo(() => getReaderTypographyVars(readerPrefs), [readerPrefs]);
+  const canvasSurfaces = useMemo(() => getReaderCanvasSurfaceClasses(readerPrefs), [readerPrefs]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-12 text-sm text-[#5A544C] dark:text-[#A8B3C5]">
@@ -715,485 +919,584 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
     );
   }
 
-  return (
-    <div className="space-y-6" dir="rtl">
-      {/* Header & Workshop Engineering Utility Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] px-5 py-4">
-        <div>
-          <h2 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-            کتابخانه مرجع تخصصی خودرو ({data?.volumes.length || 0} جلد کتاب مرجع تخصصی + نمایشگر PDF و Google Docs)
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-            {data?.volumes.length || 0} جلد کتاب مرجع فعال · {data?.pdfAssets.length || 0} فایل PDF
-            قابل مشاهده درون اپلیکیشن
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="open-cheatsheet-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('cheatsheet');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer"
-          >
-            <FileCode2 className="h-3.5 w-3.5" />
-            <span>برگه تقلب پای خودرو</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-calculator-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('calculator');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#F3F6FA] dark:bg-[#152030] px-3.5 py-2 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            <span>ماشین‌حساب کالیبراسیون</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-decoder-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('decoder');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#B45309]/35 bg-[#FCF7EA] dark:bg-[#2A2010] px-3.5 py-2 text-xs font-semibold text-[#78350F] dark:text-[#FCD34D] hover:bg-[#F7ECD0] dark:hover:bg-[#3A2C14] cursor-pointer"
-          >
-            <ShieldAlert className="h-3.5 w-3.5 text-[#9A3412] dark:text-[#FCA5A5]" />
-            <span>کدخوان زیمنس و ضدبریک</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-preremap-tool-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('preremap');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-700/30 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/35 px-3.5 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 cursor-pointer"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-            <span>چک‌لیست پیش از ریمپ</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-buffer-endian-tool-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('buffer_endian');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-700/30 dark:border-sky-500/35 bg-sky-50 dark:bg-sky-950/35 px-3.5 py-2 text-xs font-semibold text-sky-900 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/45 cursor-pointer"
-          >
-            <Calculator className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
-            <span>بافر/اندیان و Base Map</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-diag-reverse-tool-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('diag_reverse');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-700/30 dark:border-indigo-500/35 bg-indigo-50 dark:bg-indigo-950/35 px-3.5 py-2 text-xs font-semibold text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/45 cursor-pointer"
-          >
-            <Calculator className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-400" />
-            <span>معکوس دیاگ + Bilinear</span>
-          </button>
-          <button
-            type="button"
-            data-testid="open-post-remap-crisis-tool-btn"
-            onClick={() => {
-              setWorkshopDrawerTab('post_remap_crisis');
-              setWorkshopDrawerOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-700/30 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-950/35 px-3.5 py-2 text-xs font-semibold text-rose-900 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/45 cursor-pointer"
-          >
-            <ShieldAlert className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
-            <span>بحران ریمپ و Idle 2×2</span>
-          </button>
-          <button
-            type="button"
-            data-testid="jump-glossary-btn"
-            onClick={() =>
-              handleNavigateCrossReference('vol-master-10-remap-tuning-winols', 'ch-remap-app-1')
-            }
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] cursor-pointer"
-          >
-            <BookMarked className="h-3.5 w-3.5 text-[#78350F] dark:text-[#FCD34D]" />
-            <span>واژه‌نامه تخصصی</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void loadLibrary()}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>بروزرسانی</span>
-          </button>
+  const renderVolumeTreeBody = () => (
+    <div className="flex h-full flex-col">
+      {/* Unified Search */}
+      <div className="p-3 border-b border-[#EFEAE0] dark:border-[#222D3D]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8375] dark:text-[#7D8A9E]" />
+          <input
+            type="text"
+            data-testid="sidebar-chapter-search"
+            value={chapterSearchQuery}
+            onChange={(e) => setChapterSearchQuery(e.target.value)}
+            placeholder="جستجو در ۱۰ جلد و فصول..."
+            className="w-full rounded-xl border border-[#DDD7CB] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-2 pr-8 pl-8 text-xs text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8C8375] dark:placeholder:text-[#7D8A9E] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
+          />
+          {chapterSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setChapterSearchQuery('')}
+              aria-label="پاک کردن جستجوی فصول"
+              className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#8C8375] hover:text-[#1A1816] dark:hover:text-[#E8ECF2] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {noticeMsg && (
-        <div className="rounded-xl border border-[#C9D8E8] bg-[#F3F7FB] dark:bg-[#152030] px-4 py-3 text-xs font-medium text-[#1E3A5F] dark:text-[#7EB3F5]">
-          {noticeMsg}
-        </div>
-      )}
-
-      {/* Quick-Access Bar for Session 4 Interactive Workshop Tools */}
-      <div
-        data-testid="s4-quick-tools-bar"
-        className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3.5 space-y-3"
+      {/* Tree Navigation of 10 Volumes */}
+      <nav
+        aria-label="فهرست کتاب‌ها و فصل‌های مرجع"
+        className="flex-1 overflow-y-auto p-2.5 space-y-1"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
-            ابزارهای تعاملی تخصصی سشن ۴ (دسترسی سریع کتابخانه مرجع)
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'visual', labelFa: 'ماتریس تشخیص چشمی' },
-                { id: 'cng', labelFa: 'توپولوژی گاز نسل اول' },
-                { id: 'jumper', labelFa: 'جامپر -40°C (M1D4-M1A3)' },
-                { id: 'timeline', labelFa: 'تایم‌لاین ۴ فاز تکامل' },
-              ] as const
-            ).map((tool) => {
-              const active = activeQuickS4Tool === tool.id;
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  data-testid={`s4-quick-tool-btn-${tool.id}`}
-                  onClick={() => setActiveQuickS4Tool(active ? null : tool.id)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                    active
-                      ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                      : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA]'
-                  }`}
-                >
-                  {tool.labelFa}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {activeQuickS4Tool === 'visual' && (
-          <Session4VisualDiagnosisWidget
-            onJumpToChapterAnchor={(volId, chId, anchorId) => {
-              setActiveQuickS4Tool(null);
-              handleNavigateCrossReference(volId, chId, anchorId);
-            }}
-          />
-        )}
-        {activeQuickS4Tool === 'cng' && <Session4CngTopologyWidget />}
-        {activeQuickS4Tool === 'jumper' && <Session4CtsJumperWidget />}
-        {activeQuickS4Tool === 'timeline' && (
-          <Session4EvolutionTimelineWidget
-            onJumpToChapterAnchor={(volId, chId, anchorId) => {
-              setActiveQuickS4Tool(null);
-              handleNavigateCrossReference(volId, chId, anchorId);
-            }}
-          />
-        )}
-      </div>
-
-      {/* Interactive Iran ECU/TCU/EV Historical Matrix Widget in Library Overview (when not viewing contextual Vol 4 / Vol 6 card) */}
-      {activeVolume?.id !== 'vol-ref-04-ecu-fundamentals' &&
-        activeVolume?.id !== 'vol-ref-06-transmission-chassis-ev' && (
-          <IranEcuHistoricalMatrixWidget
-            key="matrix-overview"
-            apiClient={apiClient}
-            contextMode="overview"
-            defaultExpanded={true}
-            onJumpToEntry={handleNavigateCrossReference}
-          />
-        )}
-
-      {/* Main 2-Column Split: Volumes & Chapters List | Reader + Docs + Attribution */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Right Column (RTL first): Volumes & Chapters Navigation */}
-        <aside className="space-y-3 lg:col-span-4">
-          {data?.volumes.map((vol) => {
-            const isSelected = activeVolume?.id === vol.id;
-            return (
-              <div
-                key={vol.id}
-                className={`rounded-2xl border transition ${
-                  isSelected
-                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-white dark:bg-[#161D27] shadow-sm'
-                    : 'border-[#E2DDD3] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] hover:border-[#C7BFA9]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
+        {filteredVolumesTree.map(({ vol, chapters, forceExpanded }) => {
+          const isVolActive = activeVolume?.id === vol.id;
+          const isExpanded = forceExpanded;
+          return (
+            <div key={vol.id} className="rounded-xl">
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => {
+                  const nextOpen = !isExpanded;
+                  setExpandedVolumeIds((prev) => ({ ...prev, [vol.id]: nextOpen }));
+                  if (!isVolActive) {
                     setSelectedVolumeId(vol.id);
                     setSelectedChapterId(vol.chapters[0]?.id || null);
+                    setMigrationBanner(null);
                     setShowDocEmbed(false);
-                  }}
-                  className="w-full p-4 text-right"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">{vol.title}</span>
-                    <BookOpen
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        isSelected ? 'text-[#1E3A5F] dark:text-[#7EB3F5]' : 'text-[#8C8375] dark:text-[#7D8A9E]'
-                      }`}
-                    />
+                  }
+                }}
+                className={`flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-right transition-colors cursor-pointer ${
+                  isVolActive
+                    ? 'bg-[#F3F6FA] dark:bg-[#152030] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                    : 'text-[#292524] dark:text-[#DCE3EE] hover:bg-[#F5F2EB] dark:hover:bg-[#1B2432]'
+                }`}
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-xs font-bold leading-5">{vol.title}</div>
+                  <div className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
+                    {vol.chapters.length.toLocaleString('fa-IR')} فصل · {vol.wordCount.toLocaleString('fa-IR')} کلمه
                   </div>
-                  <p className="mt-1.5 text-xs text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-                    {vol.chapters.length} فصل · {vol.wordCount.toLocaleString('fa-IR')} کلمه
-                    {vol.googleDoc ? ' · متصل به Google Docs' : ''}
-                  </p>
+                </div>
+                {isExpanded ? (
+                  <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                ) : (
+                  <ChevronLeft className="mt-0.5 h-4 w-4 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                )}
+              </button>
+
+              {isExpanded && chapters.length > 0 && (
+                <ul className="mt-1 mr-3 border-r border-[#E6E0D5] dark:border-[#243247] pr-2.5 space-y-0.5">
+                  {chapters.map((ch) => {
+                    const origIdx = vol.chapters.findIndex((item) => item.id === ch.id);
+                    const chActive = activeVolume?.id === vol.id && activeChapter?.id === ch.id;
+                    return (
+                      <li key={ch.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectChapter(vol.id, ch.id)}
+                          className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-[12px] transition-colors cursor-pointer ${
+                            chActive
+                              ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] font-bold text-white'
+                              : 'text-[#4A453F] dark:text-[#B8C4D6] hover:bg-[#F3EFE6] dark:hover:bg-[#1E293B]'
+                          }`}
+                        >
+                          <span className="line-clamp-2 leading-5">
+                            {(origIdx + 1).toLocaleString('fa-IR')}. {ch.title}
+                          </span>
+                          <span
+                            className={`mt-0.5 shrink-0 text-[10.5px] tabular-nums ${
+                              chActive ? 'text-white/80' : 'text-[#8C8375] dark:text-[#7D8A9E]'
+                            }`}
+                          >
+                            {ch.unitsCount.toLocaleString('fa-IR')}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+
+        {filteredVolumesTree.length === 0 && (
+          <p className="p-4 text-center text-xs text-[#6B645B] dark:text-[#8E9BB0]">
+            فصلی با این عبارت یافت نشد.
+          </p>
+        )}
+      </nav>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4" dir="rtl">
+      {/* Compact Single Reading Control Bar (hidden in Focus / Zen Mode) */}
+      {!focusMode && (
+        <div
+          data-testid="reader-control-bar"
+          className="flex flex-col gap-2 rounded-2xl border border-[#E4DFD4] dark:border-[#243247] bg-white dark:bg-[#161D27] p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-2.5"
+        >
+          {/* Right cluster: Book & TOC Drawer triggers + Engineering Tools */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Mobile Book/Chapters Sheet Trigger */}
+            <button
+              type="button"
+              data-testid="mobile-chapters-drawer-btn"
+              onClick={() => setMobileNavOpen(true)}
+              className="inline-flex flex-1 lg:hidden items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/25 dark:border-[#4F8FEA]/35 bg-[#F3F6FA] dark:bg-[#152030] px-3 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] cursor-pointer"
+            >
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span>فهرست ۱۰ جلد و فصول</span>
+            </button>
+
+            {/* Desktop Sidebar Collapse Toggle */}
+            <button
+              type="button"
+              data-testid="desktop-sidebar-toggle-btn"
+              onClick={() => setDesktopSidebarOpen((v) => !v)}
+              className="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] cursor-pointer"
+            >
+              {desktopSidebarOpen ? (
+                <>
+                  <PanelRightClose className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                  <span>بستن فهرست جلدها</span>
+                </>
+              ) : (
+                <>
+                  <PanelRightOpen className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                  <span>فهرست ۱۰ جلد ({data?.volumes.length || 0})</span>
+                </>
+              )}
+            </button>
+
+            {/* Engineering Tools & Interactive References Trigger */}
+            <button
+              type="button"
+              data-testid="engineering-tools-toggle"
+              onClick={() => setToolsPanelOpen(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 sm:px-3 text-[11.5px] sm:text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] cursor-pointer"
+            >
+              <Wrench className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">ابزارهای مهندسی و مراجع تعاملی</span>
+              <span className="sm:hidden">ابزارهای مهندسی</span>
+            </button>
+          </div>
+
+          {/* Left cluster: Export & Docs Dropdown, Info/PDFs, Aa Typography, Focus Mode */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
+            {/* Export & Google Docs Unified Dropdown */}
+            {activeVolume && (
+              <div ref={exportMenuRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="export-docs-menu-btn"
+                  aria-expanded={exportMenuOpen}
+                  onClick={() => setExportMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 sm:px-3 text-[11.5px] sm:text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                  <span className="hidden sm:inline">خروجی و Google Docs</span>
+                  <span className="sm:hidden">خروجی و Docs</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#6B645B] dark:text-[#8E9BB0]" />
                 </button>
 
-                {isSelected && vol.chapters.length > 0 && (
-                  <div className="border-t border-[#EFEAE0] dark:border-[#222D3D] px-3 py-2.5 space-y-2">
-                    {vol.chapters.length >= 6 && (
-                      <div className="relative">
-                        <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8375] dark:text-[#7D8A9E]" />
-                        <input
-                          type="text"
-                          data-testid="sidebar-chapter-search"
-                          value={chapterSearchQuery}
-                          onChange={(e) => setChapterSearchQuery(e.target.value)}
-                          placeholder="جستجو در فصول این جلد (مثلاً ME17، ACS، TNM، داینو)..."
-                          className="w-full rounded-lg border border-[#DDD7CB] bg-[#FAF9F6] dark:bg-[#0D1117] py-1.5 pr-8 pl-2.5 text-[11.5px] text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-                        />
-                      </div>
+                {exportMenuOpen && (
+                  <div
+                    role="menu"
+                    data-testid="export-docs-menu"
+                    className="absolute left-0 top-full z-30 mt-1.5 w-64 rounded-2xl border border-[#DED8CC] dark:border-[#2C3B50] bg-white dark:bg-[#161D27] p-1.5 shadow-xl space-y-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="download-volume-docx-btn"
+                      disabled={docxBusy}
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        void handleDownloadVolumeDocx();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F3F6FA] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer"
+                    >
+                      {docxBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>دانلود نسخه Word (.docx) جلد</span>
+                    </button>
+
+                    {activeChapter && activeChapter.units.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            void handleCopyChapterText();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-medium text-[#292524] dark:text-[#DCE3EE] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                          <span>کپی متن همین فصل</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            void handleDownloadChapterMarkdown();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-medium text-[#292524] dark:text-[#DCE3EE] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                          <span>دانلود فصل (.md)</span>
+                        </button>
+                      </>
                     )}
-                    <div className="max-h-[420px] space-y-1 overflow-y-auto pl-0.5">
-                      {vol.chapters
-                        .filter((ch) => {
-                          const q = chapterSearchQuery.trim().toLowerCase();
-                          if (!q) return true;
-                          return (
-                            ch.title.toLowerCase().includes(q) ||
-                            (ch.shortSummary || '').toLowerCase().includes(q)
-                          );
-                        })
-                        .map((ch) => {
-                          const origIdx = vol.chapters.findIndex((item) => item.id === ch.id);
-                          const chActive = activeChapter?.id === ch.id;
-                          return (
-                            <button
-                              key={ch.id}
-                              type="button"
-                              onClick={() => setSelectedChapterId(ch.id)}
-                              className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-right text-xs transition cursor-pointer ${
-                                chActive
-                                  ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] font-semibold text-white'
-                                  : 'text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F3EFE6] dark:hover:bg-[#232E3E]'
-                              }`}
+
+                    {data?.canUseDocs && (
+                      <>
+                        <div className="my-1 border-t border-[#EFEAE0] dark:border-[#222D3D]" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={docBusy}
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            void handleSyncVolumeToGoogleDocs();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F3F6FA] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer"
+                        >
+                          {docBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                          ) : (
+                            <FileText className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {activeVolume.googleDoc
+                              ? 'به‌روزرسانی Google Docs'
+                              : 'ساخت / اتصال Google Docs'}
+                          </span>
+                        </button>
+
+                        {activeVolume.googleDoc && (
+                          <>
+                            <a
+                              href={activeVolume.googleDoc.googleDocUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setExportMenuOpen(false)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-medium text-[#292524] dark:text-[#DCE3EE] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E]"
                             >
-                              <span className="truncate">
-                                {origIdx + 1}. {ch.title}
-                              </span>
-                              <span
-                                className={`shrink-0 tabular-nums ${
-                                  chActive ? 'text-white/80' : 'text-[#7A7267] dark:text-[#8E9BB0]'
-                                }`}
-                              >
-                                {ch.unitsCount} بند
-                              </span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                              <span>باز کردن و ویرایش در Docs</span>
+                            </a>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                setShowDocEmbed((v) => !v);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-medium text-[#292524] dark:text-[#DCE3EE] hover:bg-[#FAF9F6] dark:hover:bg-[#232E3E] cursor-pointer"
+                            >
+                              <Eye className="h-3.5 w-3.5 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+                              <span>{showDocEmbed ? 'بستن نمای Docs' : 'نمایش Docs درون اپ'}</span>
                             </button>
-                          );
-                        })}
-                    </div>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={docBusy}
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                void handlePullEditsFromGoogleDocs();
+                              }}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F3F6FA] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                              <span>دریافت ویرایش‌ها از Docs</span>
+                            </button>
+                          </>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
-            );
-          })}
-        </aside>
+            )}
 
-        {/* Left Column: Active Volume & Chapter Reader */}
-        <div className="space-y-5 lg:col-span-8">
-          {activeVolume && (
-            <div className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6">
-              {/* Volume Header + Google Docs Sync Bar */}
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-4">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-[#6B645B] dark:text-[#8E9BB0]">
-                    {activeVolume.domainLabelFa}
-                  </p>
-                  <h3 className="text-lg font-bold text-[#1A1816] dark:text-[#E8ECF2]">{activeVolume.title}</h3>
-                  {activeVolume.description && (
-                    <p className="text-xs leading-6 text-[#5A544C] dark:text-[#A8B3C5]">
-                      {activeVolume.description}
-                    </p>
-                  )}
-                </div>
+            {/* Quick Info & PDFs jump */}
+            <button
+              type="button"
+              data-testid="open-chapter-pdfs-btn"
+              onClick={() => openMetadataSection('pdfs')}
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-2 sm:px-3 text-[11.5px] sm:text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] cursor-pointer"
+            >
+              <Info className="h-3.5 w-3.5 shrink-0 text-[#6B645B] dark:text-[#8E9BB0]" />
+              <span className="hidden sm:inline">اطلاعات و PDFها</span>
+              <span className="sm:hidden">PDFها</span>
+            </button>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="download-volume-docx-btn"
-                    disabled={docxBusy}
-                    onClick={() => void handleDownloadVolumeDocx()}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F3F6FA] dark:bg-[#152030] px-3.5 py-2 text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer"
-                  >
-                    {docxBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
-                    <span>دانلود نسخه Word (.docx)</span>
-                  </button>
+            {/* Typography Settings (Aa) */}
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="reader-settings-btn"
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border px-2.5 py-2 sm:px-3 text-xs font-bold transition cursor-pointer ${
+                  settingsOpen
+                    ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                    : 'border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#1A1816] dark:text-[#E8ECF2] hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA]'
+                }`}
+              >
+                <span className="font-mono text-xs font-extrabold">Aa</span>
+                <span className="hidden sm:inline">تنظیمات مطالعه</span>
+              </button>
 
-                  {data?.canUseDocs && (
-                    <>
+              <ReaderSettingsPopover
+                open={settingsOpen}
+                onClose={() => setSettingsOpen(false)}
+                preferences={readerPrefs}
+                onChangePreferences={handleUpdateReaderPrefs}
+                focusMode={focusMode}
+                onToggleFocusMode={() => setFocusMode((v) => !v)}
+              />
+            </div>
+
+            {/* Focus / Zen Mode Toggle */}
+            <button
+              type="button"
+              data-testid="focus-mode-toggle-btn"
+              onClick={() => setFocusMode(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#1E3A5F]/25 dark:border-[#4F8FEA]/35 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-2 sm:px-3 text-[11.5px] sm:text-xs font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1E2E45] cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">حالت مطالعه متمرکز</span>
+              <span className="md:hidden">تمرکز</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {noticeMsg && !focusMode && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C9D8E8] dark:border-[#2A3F5C] bg-[#F3F7FB] dark:bg-[#152030] px-4 py-2.5 text-xs font-medium text-[#1E3A5F] dark:text-[#7EB3F5]">
+          <span>{noticeMsg}</span>
+          <button
+            type="button"
+            onClick={() => setNoticeMsg(null)}
+            aria-label="بستن پیام"
+            className="rounded p-1 hover:bg-[#E1EBF5] dark:hover:bg-[#1F314A] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {migrationBanner && !focusMode && (
+        <div
+          data-testid="chapter-redirect-banner"
+          role="status"
+          className="rounded-xl border border-[#D4DFEC] dark:border-[#2A3F5C] bg-[#F5F8FC] dark:bg-[#152030] p-4 space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                <Link2 className="h-4 w-4 shrink-0" />
+                <span>هدایت خودکار بر اساس ماتریس یکپارچه‌سازی ۱۰ جلدی:</span>
+              </div>
+              <p className="text-[#292524] dark:text-[#DCE3EE] leading-6">
+                مبحث <strong className="font-bold">{migrationBanner.sourceTitleFa}</strong>{' '}
+                (<code className="font-mono text-[11px]" dir="ltr">{migrationBanner.legacyChapterId}</code>)
+                به خانه اصلی جدید{' '}
+                <strong className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                  {migrationBanner.targetTitleFa}
+                </strong>{' '}
+                منتقل شد. {migrationBanner.reasonFa}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMigrationBanner(null)}
+              aria-label="بستن اعلان انتقال فصل"
+              className="rounded-lg p-1 text-[#6B645B] dark:text-[#8E9BB0] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {migrationBanner.secondaryTargets && migrationBanner.secondaryTargets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#D8E2EE] dark:border-[#263142] pt-2.5">
+              <span className="text-[11px] font-bold text-[#5A544C] dark:text-[#A8B3C5]">
+                بخش‌های تفکیک‌شده دیگر همین فصل مبدأ:
+              </span>
+              {migrationBanner.secondaryTargets.map((sec) => (
+                <button
+                  key={`${sec.volumeId}-${sec.chapterId}-${sec.anchorId || ''}`}
+                  type="button"
+                  onClick={() =>
+                    handleNavigateCrossReference(sec.volumeId, sec.chapterId, sec.anchorId)
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#1E3A5F]/25 dark:border-[#7EB3F5]/30 bg-white dark:bg-[#161D27] px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
+                >
+                  <span>↗ {sec.labelFa}</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Optional Embedded Google Doc Viewer */}
+      {showDocEmbed && activeVolume?.googleDoc && !focusMode && (
+        <div className="overflow-hidden rounded-2xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27]">
+          <div className="flex items-center justify-between bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-2.5 text-xs text-[#4A453F] dark:text-[#B8C4D6]">
+            <span>نمایش زنده Google Docs: {activeVolume.title}</span>
+            <button
+              type="button"
+              onClick={() => setShowDocEmbed(false)}
+              className="rounded p-1 hover:bg-[#EAE4D9] dark:hover:bg-[#232E3E] cursor-pointer"
+              aria-label="بستن نمایش Google Docs"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <iframe
+            src={`https://docs.google.com/document/d/${encodeURIComponent(activeVolume.googleDoc.googleDocId)}/preview`}
+            title={activeVolume.title}
+            className="h-[460px] w-full bg-white dark:bg-[#161D27]"
+          />
+        </div>
+      )}
+
+      {/* 3-Part Reading Workspace: Books Tree (Desktop) | Editorial Canvas | On-This-Page TOC */}
+      <div className="flex items-start gap-6">
+        {/* Part 1: Desktop Collapsible Volumes & Chapters Tree Sidebar */}
+        {!focusMode && desktopSidebarOpen && (
+          <aside
+            data-testid="desktop-books-sidebar"
+            className="hidden lg:block sticky top-[72px] w-[285px] xl:w-[300px] shrink-0 max-h-[calc(100vh-84px)] overflow-hidden rounded-2xl border border-[#E4DFD4] dark:border-[#243247] bg-white dark:bg-[#161D27]"
+          >
+            {renderVolumeTreeBody()}
+          </aside>
+        )}
+
+        {/* Part 2: Centered Editorial Reading Canvas */}
+        <main className="min-w-0 flex-1">
+          {activeVolume && activeChapter ? (
+            <div
+              ref={chapterReaderRef}
+              style={typographyVars as React.CSSProperties}
+              data-testid="editorial-reading-canvas"
+              className={`editorial-reading-canvas mx-auto rounded-2xl border transition-colors ${
+                focusMode ? 'max-w-[74ch]' : 'max-w-[78ch]'
+              } ${canvasSurfaces.paperClass}`}
+            >
+              {/* Sticky Reading Progress Bar (docked accurately under shell header without collision) */}
+              <div
+                className={`sticky top-[50px] sm:top-[57px] z-20 rounded-t-2xl border-b px-4 py-2 sm:px-6 shadow-xs ${canvasSurfaces.stickyBarClass}`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                  <span className="truncate font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                    {activeChapter.title}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span className="tabular-nums">
+                      پیشرفت:{' '}
+                      <span className="font-mono font-semibold">{readingProgressPct}%</span>
+                    </span>
+                    {focusMode && (
                       <button
                         type="button"
-                        disabled={docBusy}
-                        onClick={() => void handleSyncVolumeToGoogleDocs()}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60"
+                        data-testid="exit-focus-mode-btn"
+                        onClick={() => setFocusMode(false)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#1E3A5F]/30 dark:border-[#4F8FEA]/40 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] cursor-pointer"
                       >
-                        {docBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <FileText className="h-3.5 w-3.5" />
-                        )}
-                        {activeVolume.googleDoc
-                          ? 'به‌روزرسانی Google Docs'
-                          : 'ساخت / اتصال Google Docs'}
+                        <Minimize2 className="h-3 w-3" />
+                        <span>خروج از حالت تمرکز</span>
                       </button>
-
-                      {activeVolume.googleDoc && (
-                        <>
-                          <a
-                            href={activeVolume.googleDoc.googleDocUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F2EB] dark:hover:bg-[#232E3E]"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            باز کردن و ویرایش در Docs
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => setShowDocEmbed((v) => !v)}
-                            className="whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E]"
-                          >
-                            {showDocEmbed ? 'بستن نمای Docs' : 'نمایش Docs درون اپ'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={docBusy}
-                            onClick={() => void handlePullEditsFromGoogleDocs()}
-                            className="whitespace-nowrap rounded-xl border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#F3F6FA] dark:bg-[#152030] px-3 py-2 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] disabled:opacity-60"
-                          >
-                            دریافت ویرایش‌ها از Docs
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
+                    )}
+                  </div>
+                </div>
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#EFEAE0] dark:bg-[#1F2937]">
+                  <div
+                    className="h-full rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] transition-all duration-150"
+                    style={{ width: `${readingProgressPct}%` }}
+                  />
                 </div>
               </div>
 
-              {/* Optional Embedded Google Doc Viewer */}
-              {showDocEmbed && activeVolume.googleDoc && (
-                <div className="mb-6 overflow-hidden rounded-xl border border-[#D8D2C5] dark:border-[#334155]">
-                  <div className="flex items-center justify-between bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2 text-xs text-[#4A453F] dark:text-[#B8C4D6]">
-                    <span>نمایش زنده Google Docs: {activeVolume.title}</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowDocEmbed(false)}
-                      className="rounded p-1 hover:bg-[#EAE4D9] dark:hover:bg-[#232E3E]"
-                      aria-label="بستن نمایش Google Docs"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <iframe
-                    src={`https://docs.google.com/document/d/${encodeURIComponent(activeVolume.googleDoc.googleDocId)}/preview`}
-                    title={activeVolume.title}
-                    className="h-[460px] w-full bg-white dark:bg-[#161D27]"
-                  />
-                </div>
-              )}
-
-              {/* Contextual Pre-Filtered Historical ECU / TCU / EV Matrix at Top of Vol 4 & Vol 6 */}
-              {(activeVolume.id === 'vol-ref-04-ecu-fundamentals' ||
-                activeVolume.id === 'vol-ref-06-transmission-chassis-ev') && (
-                <div className="mb-6">
-                  <IranEcuHistoricalMatrixWidget
-                    key={`matrix-${activeVolume.id}`}
-                    apiClient={apiClient}
-                    contextMode={
-                      activeVolume.id === 'vol-ref-04-ecu-fundamentals'
-                        ? 'vol4_ecu'
-                        : 'vol6_tcu_ev'
-                    }
-                    defaultExpanded={true}
-                    onJumpToEntry={handleNavigateCrossReference}
-                  />
-                </div>
-              )}
-
-              {/* Active Chapter Content */}
-              {activeChapter ? (
-                <div ref={chapterReaderRef} className="space-y-5">
-                  {/* Thin Editorial Reading Progress Bar */}
-                  <div className="sticky top-0 z-20 -mx-6 -mt-2 border-b border-[#EFEAE0] dark:border-[#222D3D] bg-white/95 dark:bg-[#161D27]/95 px-6 py-2 backdrop-blur-xs">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
-                      <span className="truncate font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                        {activeChapter.title}
+              {/* Inner Reading Column */}
+              <div className="px-4 py-6 sm:px-8 sm:py-8">
+                {/* Editorial Chapter Masthead */}
+                <header className="mb-6 border-b border-[#EAE4D9] dark:border-[#243247] pb-5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B645B] dark:text-[#8E9BB0]">
+                    <span className="font-semibold">
+                      {activeVolume.title}
+                      {' · '}
+                      <span className="tabular-nums">
+                        فصل {(adjacentChapters.currentIndexInVolume + 1).toLocaleString('fa-IR')} از{' '}
+                        {adjacentChapters.totalInVolume.toLocaleString('fa-IR')}
                       </span>
-                      <span className="shrink-0">
-                        پیشرفت مطالعه:{' '}
-                        <span className="font-mono font-semibold tabular-nums">
-                          {readingProgressPct}%
-                        </span>
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#EFEAE0] dark:bg-[#1F2937]">
-                      <div
-                        className="h-full rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] transition-all duration-150"
-                        style={{ width: `${readingProgressPct}%` }}
-                      />
-                    </div>
-                  </div>
+                    </span>
 
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h4 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                        {activeChapter.title}
-                      </h4>
-                      {activeChapter.shortSummary && (
-                        <p className="mt-1 text-xs leading-6 text-[#6B645B] dark:text-[#8E9BB0]">
-                          {activeChapter.shortSummary}
-                        </p>
-                      )}
-                    </div>
-                    {activeChapter.units.length > 0 && (
-                      <div className="flex items-center gap-1.5">
+                    {/* Mobile/Tablet Quick On-This-Page TOC Dropdown */}
+                    {chapterHeadings.length > 0 && !focusMode && (
+                      <div className="relative xl:hidden">
                         <button
                           type="button"
-                          onClick={() => void handleCopyChapterText()}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1.5 text-[11px] font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F1ECE1] dark:hover:bg-[#232E3E] cursor-pointer"
+                          data-testid="mobile-toc-toggle-btn"
+                          onClick={() => setMobileTocOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-2.5 py-1 text-[11px] font-bold text-[#1E3A5F] dark:text-[#7EB3F5] cursor-pointer"
                         >
-                          <Copy className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                          کپی متن فصل
+                          <ListTree className="h-3.5 w-3.5" />
+                          <span>سرفصل‌های این فصل ({chapterHeadings.length.toLocaleString('fa-IR')})</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={handleDownloadChapterMarkdown}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-2.5 py-1.5 text-[11px] font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#F3F6FA] dark:hover:bg-[#232E3E] cursor-pointer"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          دانلود فصل (.md)
-                        </button>
+
+                        {mobileTocOpen && (
+                          <div className="absolute left-0 top-full z-30 mt-1.5 max-h-72 w-72 overflow-y-auto rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] p-2 shadow-xl space-y-0.5">
+                            {chapterHeadings.map((hd) => (
+                              <button
+                                key={hd.id}
+                                type="button"
+                                onClick={() => handleJumpToHeading(hd.id)}
+                                className={`block w-full rounded-lg px-2.5 py-1.5 text-right text-xs transition hover:bg-[#F3F6FA] dark:hover:bg-[#1F314A] cursor-pointer ${
+                                  hd.level === 2
+                                    ? 'font-bold text-[#1E3A5F] dark:text-[#7EB3F5]'
+                                    : hd.level === 3
+                                      ? 'pr-4 font-semibold text-[#292524] dark:text-[#DCE3EE]'
+                                      : 'pr-7 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]'
+                                }`}
+                              >
+                                {hd.text}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
 
-                  {/* Interactive WinOLS 8-Zone Thermal Heatmap & Kick-down Simulator in Vol 5 */}
+                  <h1 className="text-xl sm:text-2xl font-extrabold leading-snug text-[#1A1816] dark:text-[#E8ECF2]">
+                    {activeChapter.title}
+                  </h1>
+
+                  {activeChapter.shortSummary && (
+                    <p className="text-sm leading-7 text-[#5A544C] dark:text-[#A8B3C5]">
+                      {activeChapter.shortSummary}
+                    </p>
+                  )}
+                </header>
+
+                {/* Contextual Interactive Widgets for Specific Chapters */}
+                <div className="space-y-4 mb-6 empty:hidden">
                   {activeVolume.id === VOL_05_ADVANCED_REMAP_WINOLS_ID &&
-                    activeChapter.id === CH_NB5_WINOLS_8ZONES_TORQUE_ID && (
+                    matchesChapterOrOrigin(activeChapter, CH_NB5_WINOLS_8ZONES_TORQUE_ID) && (
                       <WinolsIgnition8ZonesWidget
                         onJumpToAnchor={(anchorId) => {
                           setHighlightedAnchorId(null);
@@ -1202,8 +1505,7 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                       />
                     )}
 
-                  {/* Contextual Session 4 Interactive Widgets on Dedicated Chapters */}
-                  {activeChapter.id === CH_S4_VISUAL_DIAGNOSIS_ID && (
+                  {matchesChapterOrOrigin(activeChapter, CH_S4_VISUAL_DIAGNOSIS_ID) && (
                     <Session4VisualDiagnosisWidget
                       onJumpToChapterAnchor={handleNavigateCrossReference}
                       onJumpToLocalAnchor={(anchorId) => {
@@ -1212,24 +1514,38 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                       }}
                     />
                   )}
-                  {activeChapter.id === CH_S4_SAGEM_VALEO_FAMILY_ID && <Session4CtsJumperWidget />}
-                  {activeChapter.id === CH_S4_GEN1_CNG_MASTER_SLAVE_ID && (
+                  {matchesChapterOrOrigin(activeChapter, CH_S4_SAGEM_VALEO_FAMILY_ID) && (
+                    <Session4CtsJumperWidget />
+                  )}
+                  {matchesChapterOrOrigin(activeChapter, CH_S4_GEN1_CNG_MASTER_SLAVE_ID) && (
                     <Session4CngTopologyWidget />
                   )}
-                  {activeChapter.id === CH_S4_EVOLUTION_4PHASES_ID && (
+                  {matchesChapterOrOrigin(activeChapter, CH_S4_EVOLUTION_4PHASES_ID) && (
                     <Session4EvolutionTimelineWidget
                       onJumpToChapterAnchor={handleNavigateCrossReference}
                       onJumpToLocalAnchor={(anchorId) => {
+                        const resolved = resolveWithMap(
+                          activeVolume.id,
+                          CH_S4_EVOLUTION_4PHASES_ID,
+                          anchorId
+                        );
+                        if (resolved.targetChapterId && resolved.targetChapterId !== activeChapter.id) {
+                          handleNavigateCrossReference(
+                            resolved.targetVolumeId,
+                            resolved.targetChapterId,
+                            resolved.targetAnchorId
+                          );
+                          return;
+                        }
                         setHighlightedAnchorId(null);
                         window.setTimeout(() => setHighlightedAnchorId(anchorId), 40);
                       }}
                     />
                   )}
 
-                  {/* Contextual Session 5B Clinical Toolbox Triggers */}
-                  {(activeChapter.id === CH_S5B_TNM_KIT_ME744_7ZONES_ID ||
-                    activeChapter.id === CH_S5B_MANUAL_MAP_AXIS_FACTOR_ID ||
-                    activeChapter.id === CH_S5B_DAMOS_A2L_LOOKALIKE_LOCK_ID) && (
+                  {(matchesChapterOrOrigin(activeChapter, CH_S5B_TNM_KIT_ME744_7ZONES_ID) ||
+                    matchesChapterOrOrigin(activeChapter, CH_S5B_MANUAL_MAP_AXIS_FACTOR_ID) ||
+                    matchesChapterOrOrigin(activeChapter, CH_S5B_DAMOS_A2L_LOOKALIKE_LOCK_ID)) && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/25 px-4 py-2.5 text-xs">
                       <span className="font-bold text-indigo-950 dark:text-indigo-200">
                         ابزار محاسباتی مرتبط با این فصل: ماشین‌حساب معکوس دیاگ ← هگز و حلگر درونیابی Bilinear 2D
@@ -1247,10 +1563,14 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                     </div>
                   )}
 
-                  {activeChapter.id === CH_S5B_POST_REMAP_CRISIS_ID && (
+                  {(matchesChapterOrOrigin(activeChapter, CH_S5B_POST_REMAP_CRISIS_ID) ||
+                    matchesChapterOrOrigin(
+                      activeChapter,
+                      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH6_IMMO_AND_BRICK_RECOVERY
+                    )) && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/25 px-4 py-2.5 text-xs">
                       <span className="font-bold text-rose-950 dark:text-rose-200">
-                        جعبه ابزار بالینی بحران پس از ریمپ: تریاژ بریک (Boot Mode)، جدول Idle 2×2، تایمر ۳ دقیقه و اطلس شمع
+                        جعبه ابزار بالینی بحران پس از ریمپ و ریکاوری بریک: تریاژ Boot Mode، جدول Idle 2×2، تایمر ۳ دقیقه و اطلس شمع
                       </span>
                       <button
                         type="button"
@@ -1260,79 +1580,94 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                         }}
                         className="rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-800 cursor-pointer"
                       >
-                        باز کردن جادوگر بحران و ریلرن
+                        باز کردن جادوگر بحران و ریکاوری
                       </button>
                     </div>
                   )}
+                </div>
 
-                  {activeChapter.units.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-6 text-center text-sm text-[#6B645B] dark:text-[#8E9BB0]">
-                      این فصل هنوز از صفر ایجاد شده و آماده دریافت اولین مشارکت‌های تخصصی تیم است.
-                      با آپلود فایل‌های متنی، PDF، صوتی یا WinOLS مرتبط، محتوای این فصل به‌صورت خودکار
-                      رشد می‌کند.
-                    </div>
-                  ) : (
-                    <div className="space-y-3.5">
-                      {activeChapter.units.map((unit) => {
-                        const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
-                        const contributor = String(
-                          meta.contributorDisplayName || meta.contributorEmail || 'تیم مرجع'
-                        );
-                        const srcFile = String(meta.sourceFileName || '');
-                        const continuedFrom = typeof meta.continuedFrom === 'string' ? meta.continuedFrom : null;
-                        const continuesTo = typeof meta.continuesTo === 'string' ? meta.continuesTo : null;
-                        const isGlossary = Boolean(meta.isGlossaryChapter);
-                        const figureAssets = Array.isArray(meta.figureAssets)
-                          ? (meta.figureAssets as EncyclopediaFigureAsset[])
-                          : [];
-                        const calibrationComparisons = Array.isArray(meta.calibrationComparisons)
-                          ? (meta.calibrationComparisons as CalibrationComparisonPair[])
-                          : [];
-                        const crossRefs = Array.isArray(meta.crossReferences)
-                          ? (meta.crossReferences as Array<{
-                              targetVolumeId: string;
-                              targetChapterId?: string;
-                              targetAnchorId?: string;
-                              targetTitleFa?: string;
-                              targetLabelFa?: string;
-                              labelFa?: string;
-                              descriptionFa?: string;
-                              reasonFa?: string;
-                              relationFa?: string;
-                            }>)
-                          : [];
+                {/* Main Book Prose Flow */}
+                {activeChapter.units.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-8 text-center text-sm text-[#6B645B] dark:text-[#8E9BB0]">
+                    این فصل هنوز از صفر ایجاد شده و آماده دریافت اولین مشارکت‌های تخصصی تیم است.
+                    با آپلود فایل‌های متنی، PDF، صوتی یا WinOLS مرتبط، محتوای این فصل به‌صورت خودکار
+                    رشد می‌کند.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#ECE7DC] dark:divide-[#222D3D]">
+                    {activeChapter.units.map((unit) => {
+                      const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
+                      const contributor = String(
+                        meta.contributorDisplayName || meta.contributorEmail || 'تیم مرجع'
+                      );
+                      const srcFile = String(meta.sourceFileName || '');
+                      const continuedFrom =
+                        typeof meta.continuedFrom === 'string' ? meta.continuedFrom : null;
+                      const continuesTo =
+                        typeof meta.continuesTo === 'string' ? meta.continuesTo : null;
+                      const isGlossary = Boolean(meta.isGlossaryChapter);
+                      const figureAssets = Array.isArray(meta.figureAssets)
+                        ? (meta.figureAssets as EncyclopediaFigureAsset[])
+                        : [];
+                      const calibrationComparisons = Array.isArray(meta.calibrationComparisons)
+                        ? (meta.calibrationComparisons as CalibrationComparisonPair[])
+                        : [];
+                      const crossRefs = Array.isArray(meta.crossReferences)
+                        ? (meta.crossReferences as Array<{
+                            targetVolumeId: string;
+                            targetChapterId?: string;
+                            targetAnchorId?: string;
+                            targetTitleFa?: string;
+                            targetLabelFa?: string;
+                            labelFa?: string;
+                            descriptionFa?: string;
+                            reasonFa?: string;
+                            relationFa?: string;
+                          }>)
+                        : [];
 
-                        return (
-                          <article
-                            key={unit.id}
-                            className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-5 shadow-2xs"
-                          >
-                            {/* Supervisory Harness Continuity Badges */}
-                            {Boolean(continuedFrom || continuesTo) && (
-                              <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-2 text-[10.5px] text-[#6B645B] dark:text-[#8E9BB0]">
-                                <div>
-                                  {continuedFrom && (
-                                    <span className="inline-flex items-center gap-1 rounded bg-[#F1ECE1] dark:bg-[#1C2532] px-2 py-0.5 font-medium text-[#4A453F] dark:text-[#B8C4D6]">
-                                      <ArrowRight className="h-3 w-3" />
-                                      ادامه از واحد قبلی ({continuedFrom})
-                                    </span>
-                                  )}
-                                </div>
-                                <div>
-                                  {continuesTo && (
-                                    <span className="inline-flex items-center gap-1 rounded bg-[#F1ECE1] dark:bg-[#1C2532] px-2 py-0.5 font-medium text-[#4A453F] dark:text-[#B8C4D6]">
-                                      ادامه در واحد بعدی ({continuesTo})
-                                      <ArrowLeft className="h-3 w-3" />
-                                    </span>
-                                  )}
-                                </div>
+                      return (
+                        <article
+                          key={unit.id}
+                          className="py-5 first:pt-0 last:pb-0"
+                        >
+                          {Boolean(continuedFrom || continuesTo) && (
+                            <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                              <div>
+                                {continuedFrom && (
+                                  <span
+                                    title={continuedFrom}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    <ArrowRight className="h-3 w-3" />
+                                    ادامه از بخش قبلی
+                                  </span>
+                                )}
                               </div>
-                            )}
+                              <div>
+                                {continuesTo && (
+                                  <span
+                                    title={continuesTo}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    ادامه در بخش بعدی
+                                    <ArrowLeft className="h-3 w-3" />
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
 
-                            {/* Local Technical Hardware Figures with Click-to-Zoom Lightbox */}
-                            {figureAssets.length > 0 && (
+                          {(() => {
+                            const unembeddedFigures = figureAssets.filter(
+                              (fig) =>
+                                !fig.src ||
+                                !activeChapter.units.some((u) => u.cleanText.includes(fig.src!))
+                            );
+                            if (unembeddedFigures.length === 0) return null;
+                            return (
                               <div className="mb-4 space-y-3">
-                                {figureAssets.map((fig, fIdx) => (
+                                {unembeddedFigures.map((fig, fIdx) => (
                                   <TechnicalFigureCard
                                     key={fig.id || `${unit.id}-fig-${fIdx}`}
                                     figure={fig}
@@ -1340,356 +1675,338 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                                   />
                                 ))}
                               </div>
-                            )}
+                            );
+                          })()}
 
-                            {/* Interactive 287-Term Bilingual Technical Glossary Panel (Appendix A) */}
-                            {isGlossary ? (
-                              <GlossarySearchPanel
-                                markdownSource={unit.cleanText}
-                                onNavigateToChapter={(volId, chId) =>
-                                  handleNavigateCrossReference(volId, chId)
-                                }
-                              />
-                            ) : (
-                              /* Clean Rich Editorial Markdown, LaTeX, Callouts & Interactive Quizzes */
-                              <MasterUnitRichRenderer
-                                content={unit.cleanText}
-                                tableRowAnchors={
-                                  Array.isArray(meta.tableRowAnchors)
-                                    ? (meta.tableRowAnchors as string[])
-                                    : undefined
-                                }
-                                anchorIds={
-                                  Array.isArray(meta.anchorIds)
-                                    ? (meta.anchorIds as string[])
-                                    : undefined
-                                }
-                                redLinesAnchorId={
-                                  typeof meta.redLinesAnchorId === 'string'
-                                    ? meta.redLinesAnchorId
-                                    : undefined
-                                }
-                                highlightedAnchorId={highlightedAnchorId}
-                                enableWinolsWidget={activeChapter.id === CH_NB5_WINOLS_8ZONES_TORQUE_ID ? false : undefined}
-                                enableSession4Widgets={
-                                  activeChapter.id === CH_S4_VISUAL_DIAGNOSIS_ID ||
-                                  activeChapter.id === CH_S4_SAGEM_VALEO_FAMILY_ID ||
-                                  activeChapter.id === CH_S4_GEN1_CNG_MASTER_SLAVE_ID ||
-                                  activeChapter.id === CH_S4_EVOLUTION_4PHASES_ID
-                                    ? false
-                                    : undefined
-                                }
-                              />
-                            )}
-
-                            {/* Interactive Calibration Before / After / Diff Map Pairs (e.g. Valeo J34 TNM Atlas) */}
-                            {calibrationComparisons.length > 0 && (
-                              <div className="mt-5 space-y-4" data-testid="calibration-comparison-atlas">
-                                {calibrationComparisons.map((pair) => (
-                                  <CalibrationBeforeAfterCard
-                                    key={pair.id}
-                                    pair={pair}
-                                    onZoom={(selected) => setLightboxFigure(selected)}
-                                  />
-                                ))}
-                              </div>
-                            )}
-
-                            {/* Declarative A2UI Visual Renderers */}
-                            {Array.isArray(meta.visualPayloads) && meta.visualPayloads.length > 0 && (
-                              <div className="mt-5 space-y-4">
-                                {(meta.visualPayloads as VisualRenderPayload[]).map((vp, vIdx) => (
-                                  <AdaptiveVisualRenderer key={vIdx} payload={vp} />
-                                ))}
-                              </div>
-                            )}
-
-                            {/* Clickable Cross-Reference Chips (↗) */}
-                            {crossRefs.length > 0 && (
-                              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#EFEAE0] dark:border-[#222D3D] pt-3 text-xs">
-                                <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">ارجاع متقابل دانشنامه‌ای:</span>
-                                {crossRefs.map((ref, rIdx) => {
-                                  const label =
-                                    ref.labelFa || ref.targetLabelFa || ref.targetTitleFa || ref.targetVolumeId;
-                                  const tip = ref.relationFa || ref.reasonFa || ref.descriptionFa || '';
-                                  return (
-                                    <button
-                                      key={rIdx}
-                                      type="button"
-                                      onClick={() =>
-                                        handleNavigateCrossReference(
-                                          ref.targetVolumeId,
-                                          ref.targetChapterId,
-                                          ref.targetAnchorId
-                                        )
-                                      }
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F]/20 dark:border-[#7EB3F5]/25 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] transition-colors cursor-pointer"
-                                      title={tip}
-                                    >
-                                      <span>↗ {label}</span>
-                                      <ArrowUpRight className="h-3.5 w-3.5" />
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {/* Attribution Footer */}
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFEAE0] dark:border-[#222D3D] pt-2.5 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
-                              <span>
-                                مشارکت‌کننده و مؤلف:{' '}
-                                <strong className="text-[#3E3934] dark:text-[#CBD5E1] font-bold">{contributor}</strong>
-                                {srcFile ? ` · منبع: ${srcFile}` : ''}
-                              </span>
-                              <span className="tabular-nums">
-                                تأیید منابع مستقل: {unit.corroborationCount} ·{' '}
-                                {unit.verificationStatus === 'verified'
-                                  ? 'تأییدشده و قفل‌شده'
-                                  : 'در صف بازبینی'}
-                              </span>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Contributor Attribution & Owner Rollback Audit Trail */}
-                  <div className="grid grid-cols-1 gap-4 border-t border-[#EFEAE0] dark:border-[#222D3D] pt-5 md:grid-cols-2">
-                    <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-4">
-                      <div className="mb-2.5 flex items-center gap-2 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                        <Users className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                        مشارکت‌کنندگان این فصل
-                      </div>
-                      {activeChapter.contributors.length === 0 ? (
-                        <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">هنوز مشارکتی ثبت نشده است.</p>
-                      ) : (
-                        <ul className="space-y-1.5 text-xs text-[#3E3934] dark:text-[#CBD5E1]">
-                          {activeChapter.contributors.map((c, idx) => (
-                            <li
-                              key={`${c.email}-${idx}`}
-                              className="flex items-center justify-between gap-2"
-                            >
-                              <span className="truncate font-medium">{c.displayName}</span>
-                              <span className="shrink-0 text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-                                {c.count} بند علمی
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-4">
-                      <div className="mb-2.5 flex items-center gap-2 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                        <History className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                        تاریخچه تغییرات فصل {data?.isOwner ? '(Rollback مالک)' : ''}
-                      </div>
-                      {activeChapter.recentBatches.length === 0 ? (
-                        <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">تاریخچه‌ای ثبت نشده است.</p>
-                      ) : (
-                        <ul className="space-y-2 text-xs">
-                          {activeChapter.recentBatches.map((b) => (
-                            <li
-                              key={b.ingestBatchId}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#161D27] px-2.5 py-1.5 border border-[#EFEAE0] dark:border-[#222D3D]"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold text-[#1A1816] dark:text-[#E8ECF2]">
-                                  {b.sourceFileName}
-                                </p>
-                                <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-                                  {b.contributorName} · {b.unitsCount} واحد
-                                </p>
-                              </div>
-                              {data?.isOwner && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleOwnerRollback(b.ingestBatchId, b.sourceFileName)
+                          {isGlossary ? (
+                            <GlossarySearchPanel
+                              markdownSource={unit.cleanText}
+                              onNavigateToChapter={(volId, chId) =>
+                                handleNavigateCrossReference(volId, chId)
+                              }
+                            />
+                          ) : (
+                            <MasterUnitRichRenderer
+                              content={unit.cleanText}
+                              tocIdPrefix={`toc-${unit.id}`}
+                              onImageClick={(fig) => {
+                                const matched = activeChapter.units
+                                  .flatMap((u) => {
+                                    const m = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+                                    return Array.isArray(m.figureAssets)
+                                      ? (m.figureAssets as EncyclopediaFigureAsset[])
+                                      : [];
+                                  })
+                                  .find((fa) => fa.src === fig.src);
+                                setLightboxFigure(
+                                  matched ?? {
+                                    id: fig.src,
+                                    src: fig.src,
+                                    altFa: fig.altFa || fig.captionFa,
+                                    captionFa: fig.captionFa,
+                                    figureCode:
+                                      fig.captionFa.match(/شکل\s*[^:：]+/)?.[0]?.trim() || 'FIG',
+                                    aspectRatio: '16:9',
                                   }
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] px-2.5 py-1 text-[11px] font-semibold text-[#8C2D2D] dark:text-[#FCA5A5] hover:bg-[#F9DFDF] dark:hover:bg-[#3A1C1C]"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                  Rollback
-                                </button>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
+                                );
+                              }}
+                              tableRowAnchors={
+                                Array.isArray(meta.tableRowAnchors)
+                                  ? (meta.tableRowAnchors as string[])
+                                  : undefined
+                              }
+                              anchorIds={
+                                Array.isArray(meta.anchorIds)
+                                  ? (meta.anchorIds as string[])
+                                  : undefined
+                              }
+                              redLinesAnchorId={
+                                typeof meta.redLinesAnchorId === 'string'
+                                  ? meta.redLinesAnchorId
+                                  : undefined
+                              }
+                              highlightedAnchorId={highlightedAnchorId}
+                              enableWinolsWidget={
+                                matchesChapterOrOrigin(activeChapter, CH_NB5_WINOLS_8ZONES_TORQUE_ID)
+                                  ? false
+                                  : undefined
+                              }
+                              enableSession4Widgets={
+                                matchesChapterOrOrigin(activeChapter, CH_S4_VISUAL_DIAGNOSIS_ID) ||
+                                matchesChapterOrOrigin(activeChapter, CH_S4_SAGEM_VALEO_FAMILY_ID) ||
+                                matchesChapterOrOrigin(activeChapter, CH_S4_GEN1_CNG_MASTER_SLAVE_ID) ||
+                                matchesChapterOrOrigin(activeChapter, CH_S4_EVOLUTION_4PHASES_ID)
+                                  ? false
+                                  : undefined
+                              }
+                            />
+                          )}
 
-                  {/* Team Comments & Correction Suggestions */}
-                  <div className="rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-4">
-                    <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                      <MessageSquare className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                      یادداشت‌ها و پیشنهادهای اصلاحی تیم برای این فصل ({comments.length})
-                    </div>
-
-                    <form onSubmit={handlePostComment} className="mb-4 flex flex-col gap-2 sm:flex-row">
-                      <select
-                        value={commentType}
-                        onChange={(e) =>
-                          setCommentType(e.target.value as 'comment' | 'correction')
-                        }
-                        aria-label="نوع یادداشت"
-                        className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-xs font-medium text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-                      >
-                        <option value="comment">یادداشت فنی</option>
-                        <option value="correction">پیشنهاد اصلاح</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={commentBody}
-                        onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="نکته تکمیلی یا اصلاح تخصصی خود درباره این فصل را بنویسید..."
-                        className="flex-1 rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3.5 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={postingComment || commentBody.trim().length < 3}
-                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-50"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        ثبت
-                      </button>
-                    </form>
-
-                    {comments.length === 0 ? (
-                      <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                        هنوز یادداشتی برای این فصل ثبت نشده است.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {comments.map((cm) => (
-                          <div
-                            key={cm.id}
-                            className="flex items-start justify-between gap-3 rounded-xl border border-[#E6E0D5] dark:border-[#263142] bg-white dark:bg-[#161D27] p-3 text-xs"
-                          >
-                            <div className="space-y-1">
-                              <p className="text-[#6B645B] dark:text-[#8E9BB0]">
-                                <strong className="text-[#1A1816] dark:text-[#E8ECF2]">{cm.authorName}</strong> ·{' '}
-                                {cm.commentType === 'correction' ? 'پیشنهاد اصلاح' : 'یادداشت فنی'} ·{' '}
-                                {cm.status === 'resolved' ? 'بررسی و بسته شد' : 'باز'}
-                              </p>
-                              <p className="leading-6 text-[#2C2824]">{cm.body}</p>
+                          {calibrationComparisons.length > 0 && (
+                            <div className="mt-5 space-y-4" data-testid="calibration-comparison-atlas">
+                              {calibrationComparisons.map((pair) => (
+                                <CalibrationBeforeAfterCard
+                                  key={pair.id}
+                                  pair={pair}
+                                  onZoom={(selected) => setLightboxFigure(selected)}
+                                />
+                              ))}
                             </div>
-                            {data?.isOwner && cm.status === 'open' && (
-                              <button
-                                type="button"
-                                onClick={() => void handleResolveComment(cm.id)}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#C5DEC9] dark:border-[#1E4D36] bg-[#EFF8F1] dark:bg-[#112A1E] px-2.5 py-1 text-[11px] font-semibold text-[#1F6B43] dark:text-[#6EE7B7] hover:bg-[#E1F3E5] dark:hover:bg-[#173A29]"
-                              >
-                                <CheckCircle2 className="h-3 w-3" />
-                                تأیید شد
-                              </button>
-                            )}
+                          )}
+
+                          {Array.isArray(meta.visualPayloads) && meta.visualPayloads.length > 0 && (
+                            <div className="mt-5 space-y-4">
+                              {(meta.visualPayloads as VisualRenderPayload[]).map((vp, vIdx) => (
+                                <AdaptiveVisualRenderer key={vIdx} payload={vp} />
+                              ))}
+                            </div>
+                          )}
+
+                          {crossRefs.length > 0 && (
+                            <div className="mt-4 flex flex-wrap items-center gap-2 pt-2 text-xs">
+                              <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                                ارجاع متقابل دانشنامه‌ای:
+                              </span>
+                              {crossRefs.map((ref, rIdx) => {
+                                const label =
+                                  ref.labelFa ||
+                                  ref.targetLabelFa ||
+                                  ref.targetTitleFa ||
+                                  ref.targetVolumeId;
+                                const tip =
+                                  ref.relationFa || ref.reasonFa || ref.descriptionFa || '';
+                                return (
+                                  <button
+                                    key={rIdx}
+                                    type="button"
+                                    onClick={() =>
+                                      handleNavigateCrossReference(
+                                        ref.targetVolumeId,
+                                        ref.targetChapterId,
+                                        ref.targetAnchorId
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3A5F]/20 dark:border-[#7EB3F5]/25 bg-[#F3F6FA] dark:bg-[#152030] px-2.5 py-1 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] transition-colors cursor-pointer"
+                                    title={tip}
+                                  >
+                                    <span>↗ {label}</span>
+                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Quiet unboxed unit attribution line */}
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7A7267] dark:text-[#8E9BB0]">
+                            <span>
+                              مؤلف: <strong className="font-semibold">{contributor}</strong>
+                              {srcFile ? ` · منبع: ${srcFile}` : ''}
+                            </span>
+                            <span className="tabular-nums">
+                              تأیید منابع: {unit.corroborationCount.toLocaleString('fa-IR')} ·{' '}
+                              {unit.verificationStatus === 'verified'
+                                ? 'تأییدشده'
+                                : 'در صف بازبینی'}
+                            </span>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          {/* Internal PDF Viewer Library Section */}
-          <section className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                  نمایشگر داخلی فایل‌های PDF مرجع
-                </h3>
-                <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                  مطالعه مستقیم PDFهای آپلودشده توسط تیم در محیط اپلیکیشن بدون نیاز به خروج
-                </p>
-              </div>
-              {activePdfAsset && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePdfAsset(null);
-                    setActivePdfUrl(null);
-                  }}
-                  className="text-xs font-semibold text-[#8C2D2D] dark:text-[#FCA5A5] hover:underline"
-                >
-                  بستن نمایشگر PDF
-                </button>
-              )}
-            </div>
-
-            {data && data.pdfAssets.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {data.pdfAssets.map((pdf) => (
-                  <div
-                    key={pdf.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">{pdf.fileName}</p>
-                      <p className="truncate text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
-                        {[pdf.vehicleModel, pdf.ecuModel, pdf.uploaderDisplayName]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenInternalPdf(pdf)}
-                      className="shrink-0 whitespace-nowrap rounded-lg bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]"
-                    >
-                      مشاهده PDF
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-xl border border-dashed border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-4 text-center text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                هنوز فایل PDF تخصصی آپلود نشده است. پس از ارسال هر فایل PDF در بخش مشارکت، می‌توانید
-                آن را مستقیماً در همین نمایشگر مطالعه کنید.
-              </p>
-            )}
-
-            {activePdfAsset && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-[#D8D2C5] dark:border-[#334155]">
-                <div className="flex items-center justify-between bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2]">
-                  <span>در حال مطالعه: {activePdfAsset.fileName}</span>
-                  {activePdfAsset.driveWebViewLink && (
-                    <a
-                      href={activePdfAsset.driveWebViewLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#1E3A5F] dark:text-[#7EB3F5] underline"
-                    >
-                      باز کردن در Google Drive
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-                {loadingPdf ? (
-                  <div className="flex h-64 items-center justify-center bg-white dark:bg-[#161D27] text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
-                    در حال بارگذاری PDF...
-                  </div>
-                ) : activePdfUrl ? (
-                  <iframe
-                    src={activePdfUrl}
-                    title={activePdfAsset.fileName}
-                    className="h-[540px] w-full bg-white dark:bg-[#161D27]"
-                  />
-                ) : (
-                  <div className="p-6 text-center text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                    نسخه پیش‌نمایش داخلی برای این PDF در دسترس نیست.
+                        </article>
+                      );
+                    })}
                   </div>
                 )}
+
+                {/* Book-like Prev / Next Chapter Navigation Bar */}
+                <nav
+                  aria-label="پیمایش فصل قبلی و بعدی"
+                  data-testid="adjacent-chapters-nav"
+                  className="mt-8 grid grid-cols-1 gap-3 border-t border-[#E4DFD4] dark:border-[#243247] pt-6 sm:grid-cols-2"
+                >
+                  {adjacentChapters.prev ? (
+                    <button
+                      type="button"
+                      data-testid="chapter-prev-btn"
+                      onClick={() =>
+                        handleSelectChapter(
+                          adjacentChapters.prev!.volumeId,
+                          adjacentChapters.prev!.chapterId
+                        )
+                      }
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#DFD9CC] dark:border-[#2C3B50] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-3 text-right hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] transition-colors cursor-pointer"
+                    >
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                          فصل قبلی
+                          {adjacentChapters.prev.isCrossVolume
+                            ? ` · ${adjacentChapters.prev.volumeTitle}`
+                            : ''}
+                        </div>
+                        <div className="truncate text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                          {adjacentChapters.prev.chapterTitle}
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="hidden sm:block" />
+                  )}
+
+                  {adjacentChapters.next ? (
+                    <button
+                      type="button"
+                      data-testid="chapter-next-btn"
+                      onClick={() =>
+                        handleSelectChapter(
+                          adjacentChapters.next!.volumeId,
+                          adjacentChapters.next!.chapterId
+                        )
+                      }
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#DFD9CC] dark:border-[#2C3B50] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-3 text-left hover:border-[#1E3A5F] dark:hover:border-[#4F8FEA] transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                          فصل بعدی
+                          {adjacentChapters.next.isCrossVolume
+                            ? ` · ${adjacentChapters.next.volumeTitle}`
+                            : ''}
+                        </div>
+                        <div className="truncate text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                          {adjacentChapters.next.chapterTitle}
+                        </div>
+                      </div>
+                      <ArrowLeft className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    </button>
+                  ) : null}
+                </nav>
+
+                {/* Progressive Disclosure Bottom Metadata Tabs & Internal PDF Viewer */}
+                {!focusMode && (
+                  <ChapterMetadataTabs
+                    expanded={metadataExpanded}
+                    onToggleExpanded={() => setMetadataExpanded((v) => !v)}
+                    activeTab={metadataTab}
+                    onChangeTab={setMetadataTab}
+                    isOwner={Boolean(data?.isOwner)}
+                    sourceOriginIds={activeChapter.sourceOriginIds}
+                    contributors={activeChapter.contributors}
+                    recentBatches={activeChapter.recentBatches}
+                    onOwnerRollback={handleOwnerRollback}
+                    comments={comments}
+                    commentBody={commentBody}
+                    onChangeCommentBody={setCommentBody}
+                    commentType={commentType}
+                    onChangeCommentType={setCommentType}
+                    postingComment={postingComment}
+                    onPostComment={handlePostComment}
+                    onResolveComment={(id) => void handleResolveComment(id)}
+                    pdfAssets={data?.pdfAssets || []}
+                    activePdfAsset={activePdfAsset}
+                    activePdfUrl={activePdfUrl}
+                    loadingPdf={loadingPdf}
+                    onOpenInternalPdf={(pdf) => void handleOpenInternalPdf(pdf)}
+                    onCloseInternalPdf={() => {
+                      setActivePdfAsset(null);
+                      setActivePdfUrl(null);
+                    }}
+                  />
+                )}
               </div>
-            )}
-          </section>
-        </div>
+            </div>
+          ) : null}
+        </main>
+
+        {/* Part 3: Desktop On-This-Page TOC Rail */}
+        {!focusMode && chapterHeadings.length > 0 && (
+          <aside
+            data-testid="on-this-page-toc"
+            aria-label="سرفصل‌های این فصل"
+            className="hidden xl:block sticky top-[72px] w-[220px] shrink-0 max-h-[calc(100vh-84px)] overflow-y-auto rounded-2xl border border-[#E4DFD4] dark:border-[#243247] bg-white/80 dark:bg-[#161D27]/85 p-3.5"
+          >
+            <div className="mb-2.5 flex items-center gap-1.5 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-2 text-[11.5px] font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5]">
+              <ListTree className="h-3.5 w-3.5" />
+              <span>سرفصل‌های این فصل</span>
+            </div>
+            <ul className="space-y-1">
+              {chapterHeadings.map((hd) => (
+                <li key={hd.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleJumpToHeading(hd.id)}
+                    className={`block w-full rounded-lg px-2 py-1.5 text-right text-[11.5px] leading-5 transition hover:bg-[#F3F6FA] dark:hover:bg-[#1E2A3A] cursor-pointer ${
+                      hd.level === 2
+                        ? 'font-bold text-[#1A1816] dark:text-[#E8ECF2]'
+                        : hd.level === 3
+                          ? 'ps-4 font-medium text-[#4A453F] dark:text-[#CBD5E1]'
+                          : 'ps-6 text-[11px] text-[#6B645B] dark:text-[#8E9BB0]'
+                    }`}
+                  >
+                    {hd.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
+
+      {/* Mobile & Tablet Books / Chapters Drawer (Standard RTL Bottom Sheet with Drag Handle) */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          dir="rtl"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="فهرست کتاب‌ها و فصل‌ها"
+            data-testid="mobile-chapters-sheet"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[84vh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#DED8CC] dark:border-[#2C3B50] bg-white dark:bg-[#161D27] shadow-2xl pb-safe"
+          >
+            {/* Mobile Drag Handle */}
+            <div className="flex justify-center pt-2.5 pb-1 lg:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-[#D8D2C5] dark:bg-[#334155]" />
+            </div>
+
+            <div className="flex items-center justify-between border-b border-[#EFEAE0] dark:border-[#222D3D] px-4 py-3">
+              <div className="text-xs font-extrabold text-[#1A1816] dark:text-[#E8ECF2]">
+                فهرست ۱۰ جلد و فصل‌های مرجع
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="بستن فهرست کتاب‌ها"
+                className="rounded-lg p-1.5 text-[#6B645B] dark:text-[#8E9BB0] hover:bg-[#F3EFE6] dark:hover:bg-[#232E3E] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {renderVolumeTreeBody()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Categorized Engineering Tools & Historical Matrix Modal/Drawer */}
+      <EngineeringToolsPanel
+        open={toolsPanelOpen}
+        onClose={() => setToolsPanelOpen(false)}
+        apiClient={apiClient}
+        activeVolumeId={activeVolume?.id}
+        activeQuickS4Tool={activeQuickS4Tool}
+        onSelectQuickS4Tool={setActiveQuickS4Tool}
+        onOpenWorkshopTab={(tab) => {
+          setWorkshopDrawerTab(tab);
+          setWorkshopDrawerOpen(true);
+        }}
+        onJumpGlossary={() =>
+          handleNavigateCrossReference('vol-master-10-remap-tuning-winols', 'ch-remap-app-1')
+        }
+        onRefreshLibrary={() => void loadLibrary()}
+        onNavigateCrossReference={handleNavigateCrossReference}
+      />
 
       {/* Workshop Cheat-Sheet & Calibration Calculator Drawer */}
       <WorkshopToolsDrawer

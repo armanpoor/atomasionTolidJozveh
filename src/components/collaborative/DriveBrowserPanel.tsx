@@ -22,9 +22,11 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Table2,
   X,
 } from 'lucide-react';
+import { countDriveActiveFilters } from './secondaryPanelsLogic';
 import type { ApiClient } from '../../lib/apiClient';
 import type { TeamUploadedAssetRecord } from '../../lib/collaboration/platformTypes';
 import {
@@ -101,6 +103,18 @@ export const DriveBrowserPanel: React.FC<Props> = ({
   const [vehicleFilter, setVehicleFilter] = useState('');
   const [ecuFilter, setEcuFilter] = useState('');
   const [selectedFolderPath, setSelectedFolderPath] = useState<string>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeFiltersCount = useMemo(
+    () =>
+      countDriveActiveFilters({
+        formatFilter,
+        domainFilter,
+        vehicleFilter,
+        ecuFilter,
+      }),
+    [formatFilter, domainFilter, vehicleFilter, ecuFilter]
+  );
 
   // Inline PDF Preview inside Drive Browser
   const [previewPdfAsset, setPreviewPdfAsset] = useState<TeamUploadedAssetRecord | null>(null);
@@ -819,7 +833,7 @@ export const DriveBrowserPanel: React.FC<Props> = ({
             )}
 
             {/* Per-Volume Deliverable Rows */}
-            <div className="overflow-x-auto rounded-xl border border-[#EAE4D9] dark:border-[#263142]">
+            <div className="overflow-x-auto mobile-responsive-table-container touch-pan-x rounded-xl border border-[#EAE4D9] dark:border-[#263142]">
               <table className="w-full text-right text-xs">
                 <thead className="bg-[#FAF9F6] dark:bg-[#0D1117] text-[#5A544C] dark:text-[#A8B3C5]">
                   <tr className="border-b border-[#EAE4D9] dark:border-[#263142]">
@@ -830,7 +844,7 @@ export const DriveBrowserPanel: React.FC<Props> = ({
                     <th className="px-3 py-2.5 font-bold text-left">اقدامات</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F0ECE1]">
+                <tbody className="divide-y divide-[#F0ECE1] dark:divide-[#222D3D]">
                   {structureAudit.volumes.map((vol) => {
                     const isExpanded = expandedVolumeId === vol.id;
                     const isDownloading = downloadingVolId === vol.id;
@@ -982,78 +996,127 @@ export const DriveBrowserPanel: React.FC<Props> = ({
         ) : null}
       </section>
 
-      {/* Filter Toolbar */}
+      {/* Filter Toolbar (Mobile-Collapsible with Active Counter) */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (viewMode === 'indexed') void loadIndex();
           else if (liveFolderId) void loadLiveDrive(liveFolderId);
         }}
-        className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 sm:grid-cols-2 lg:grid-cols-6"
+        className="space-y-3 rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4"
       >
-        <div className="relative">
-          <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-[#8C8375] dark:text-[#7D8A9E]" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجوی نام فایل یا جدول..."
-            className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-2 pl-3 pr-9 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-[#8C8375] dark:text-[#7D8A9E]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="جستجوی نام فایل یا جدول..."
+              className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] py-2 pl-3 pr-9 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="drive-mobile-filters-toggle"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            aria-expanded={mobileFiltersOpen}
+            className={`inline-flex sm:hidden min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              mobileFiltersOpen || activeFiltersCount > 0
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#EEF3F8] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>فیلترها</span>
+            {activeFiltersCount > 0 && (
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#1E3A5F] dark:bg-[#2B5B9E] px-1 text-[10px] font-bold text-white tabular-nums">
+                {activeFiltersCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="submit"
+            className="hidden sm:inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] transition-colors cursor-pointer"
+          >
+            جستجو و فیلتر
+          </button>
         </div>
 
-        <select
-          value={formatFilter}
-          onChange={(e) => setFormatFilter(e.target.value)}
-          aria-label="فیلتر نوع فایل"
-          className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+        <div
+          className={`${mobileFiltersOpen ? 'grid' : 'hidden'} sm:grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4`}
         >
-          <option value="all">همه فرمت‌ها</option>
-          <option value="ols">پروژه WinOLS (.ols)</option>
-          <option value="kp">مپ‌پک WinOLS (.kp)</option>
-          <option value="pdf">فایل PDF</option>
-          <option value="word">فایل Word (.docx)</option>
-          <option value="audio">فایل صوتی</option>
-          <option value="text">فایل متنی</option>
-        </select>
+          <select
+            value={formatFilter}
+            onChange={(e) => setFormatFilter(e.target.value)}
+            aria-label="فیلتر نوع فایل"
+            className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+          >
+            <option value="all">همه فرمت‌ها</option>
+            <option value="ols">پروژه WinOLS (.ols)</option>
+            <option value="kp">مپ‌پک WinOLS (.kp)</option>
+            <option value="pdf">فایل PDF</option>
+            <option value="word">فایل Word (.docx)</option>
+            <option value="audio">فایل صوتی</option>
+            <option value="text">فایل متنی</option>
+          </select>
 
-        <select
-          value={domainFilter}
-          onChange={(e) => setDomainFilter(e.target.value)}
-          aria-label="فیلتر حوزه فنی"
-          className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-        >
-          <option value="all">همه حوزه‌های فنی</option>
-          <option value="engine_mechanics">مکانیک و تنظیم موتور (جلد ۱)</option>
-          <option value="electrical_networks">برق و مالتی‌پلکس (جلد ۲)</option>
-          <option value="diagnostics_obd">دیاگ و DTC (جلد ۳)</option>
-          <option value="ecu_cybersecurity">مفاهیم پایه و ساختار ECU (جلد ۴)</option>
-          <option value="remap_tuning">ریمپ پیشرفته و WinOLS (جلد ۵)</option>
-          <option value="hybrid_ev">گیربکس و هیبرید/برقی (جلد ۶)</option>
-        </select>
+          <select
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+            aria-label="فیلتر حوزه فنی"
+            className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+          >
+            <option value="all">همه حوزه‌های فنی</option>
+            <option value="engine_mechanics">مکانیک و تنظیم موتور (جلد ۱)</option>
+            <option value="electrical_networks">برق و مالتی‌پلکس (جلد ۲)</option>
+            <option value="diagnostics_obd">دیاگ و DTC (جلد ۳)</option>
+            <option value="ecu_cybersecurity">مفاهیم پایه و ساختار ECU (جلد ۴)</option>
+            <option value="remap_tuning">ریمپ پیشرفته و WinOLS (جلد ۵)</option>
+            <option value="hybrid_ev">گیربکس و هیبرید/برقی (جلد ۶)</option>
+          </select>
 
-        <input
-          type="text"
-          value={vehicleFilter}
-          onChange={(e) => setVehicleFilter(e.target.value)}
-          placeholder="فیلتر مدل خودرو (مثلاً 206)..."
-          className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-        />
+          <input
+            type="text"
+            value={vehicleFilter}
+            onChange={(e) => setVehicleFilter(e.target.value)}
+            placeholder="فیلتر مدل خودرو (مثلاً 206)..."
+            className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
+          />
 
-        <input
-          type="text"
-          value={ecuFilter}
-          onChange={(e) => setEcuFilter(e.target.value)}
-          placeholder="فیلتر ECU (مثلاً J34 یا زیمنس)..."
-          className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-        />
+          <input
+            type="text"
+            value={ecuFilter}
+            onChange={(e) => setEcuFilter(e.target.value)}
+            placeholder="فیلتر ECU (مثلاً J34 یا زیمنس)..."
+            className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-2 text-xs text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
+          />
 
-        <button
-          type="submit"
-          className="rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] transition-colors cursor-pointer"
-        >
-          اعمال فیلترها
-        </button>
+          <div className="flex items-center justify-between gap-2 sm:hidden">
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFormatFilter('all');
+                  setDomainFilter('all');
+                  setVehicleFilter('');
+                  setEcuFilter('');
+                }}
+                className="text-xs font-bold text-[#9A3412] dark:text-[#FCA5A5] cursor-pointer"
+              >
+                پاک کردن ({activeFiltersCount})
+              </button>
+            )}
+            <button
+              type="submit"
+              className="mr-auto rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              اعمال فیلترها
+            </button>
+          </div>
+        </div>
       </form>
 
       {/* Main View Area */}
@@ -1168,7 +1231,7 @@ export const DriveBrowserPanel: React.FC<Props> = ({
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto mobile-responsive-table-container touch-pan-x">
                 <table className="w-full text-right text-xs">
                   <thead>
                     <tr className="border-b border-[#EAE4D9] dark:border-[#263142] text-[#7A7267] dark:text-[#8E9BB0]">
@@ -1180,7 +1243,7 @@ export const DriveBrowserPanel: React.FC<Props> = ({
                       <th className="pb-2 font-semibold text-left">عملیات</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F0ECE1]">
+                  <tbody className="divide-y divide-[#F0ECE1] dark:divide-[#222D3D]">
                     {visibleAssets.map((asset, idx) => {
                       const estPages =
                         asset.fileCategory === 'pdf'
@@ -1350,7 +1413,7 @@ export const DriveBrowserPanel: React.FC<Props> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-[#112A1E] px-2.5 py-0.5 text-[10px] font-bold text-[#065F46]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] dark:bg-[#112A1E] px-2.5 py-0.5 text-[10px] font-bold text-[#065F46] dark:text-[#6EE7B7]">
                     <ShieldCheck className="h-3 w-3" />
                     ایزوله در پوشه پروژه
                   </span>

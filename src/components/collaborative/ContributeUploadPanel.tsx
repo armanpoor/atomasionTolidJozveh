@@ -1,17 +1,23 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CloudUpload,
+  Code2,
+  Eye,
+  EyeOff,
   FileAudio,
   FileCode2,
   FileText,
-  HardDrive,
+  Heading2,
+  Info,
+  Lightbulb,
   Loader2,
-  ShieldAlert,
+  PenLine,
   Sparkles,
-  Table2,
   Upload,
   X,
 } from 'lucide-react';
@@ -38,6 +44,21 @@ import {
 import { exportBookToMarkdown, parseAnySourceFile } from '../../lib/formatParsers';
 import type { ProjectHealthMonitorReport } from '../../lib/masterEncyclopedia/smartClusteringAndHealthMonitor';
 import type { WorkspaceConfirmRequest } from './WorkspaceConfirmModal';
+import { MasterUnitRichRenderer } from './MasterUnitRichRenderer';
+import { DryRunPreviewCard, type DryRunPreviewData } from './DryRunPreviewCard';
+import {
+  ContributionResultCard,
+  type ContributionResultState,
+} from './ContributionResultCard';
+import {
+  computeTextEditorStats,
+  deriveSmartTitleSuggestion,
+  formatFileSizeLabel,
+  insertMarkdownSnippet,
+  shouldAutoExpandMetadata,
+  summarizeMetadataFields,
+  type QuickMarkdownSnippetKind,
+} from './contributeFormLogic';
 
 interface Props {
   apiClient: ApiClient;
@@ -82,13 +103,19 @@ export const ContributeUploadPanel: React.FC<Props> = ({
   isOwner,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const resultCardRef = useRef<HTMLElement | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pastedText, setPastedText] = useState('');
   const [pastedTitle, setPastedTitle] = useState('');
-  const [inputMode, setInputMode] = useState<'file' | 'text'>('file');
+  const [inputMode, setInputMode] = useState<'text' | 'file'>('text');
   const [isDragging, setIsDragging] = useState(false);
+
+  // Progressive disclosure states
+  const [policyExpanded, setPolicyExpanded] = useState(false);
+  const [showLivePreview, setShowLivePreview] = useState(false);
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
 
   // WinOLS 2.24 & technical metadata fields
   const [vehicleModel, setVehicleModel] = useState(activeBounty?.vehicleModel || '');
@@ -107,76 +134,79 @@ export const ContributeUploadPanel: React.FC<Props> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
 
-  const [dryRunPreview, setDryRunPreview] = useState<{
-    gatekeeperDecision: string;
-    gatekeeperReasonFa: string;
-    detectedVolumeTitle: string;
-    brokenTablesMergedCount: number;
-    primaryCluster: {
-      familyId: string;
-      clusterTitleFa: string;
-      subChapterTitleFa: string;
-    };
-    crossReferenceRoutedCount: number;
-    routedLinesPreview: Array<{
-      originChapterTitle: string;
-      targetClusterTitleFa: string;
-      targetSubChapterTitleFa: string;
-      signals: string[];
-    }>;
-    phoneticCorrectionsCount: number;
-    tokenAccounting: {
-      inputHexCount: number;
-      outputHexCount: number;
-      inputDtcCount: number;
-      outputDtcCount: number;
-      zeroLossVerified: boolean;
-    };
-    healthReport: ProjectHealthMonitorReport;
-  } | null>(null);
+  const [dryRunPreview, setDryRunPreview] = useState<DryRunPreviewData | null>(null);
+  const [lastResult, setLastResult] = useState<ContributionResultState | null>(null);
 
-  const [lastResult, setLastResult] = useState<{
-    contribution: TeamContributionRecord;
-    sheetRow: string[];
-    recommendedDriveFolder: {
-      categoryFolder: string;
-      subFolder: string;
-      displayPath: string;
-    } | null;
-    bountyFulfilled: KnowledgeWishlistItem | null;
-    transcriptPreview?: string | null;
-    crossReferenceRoutedCount?: number;
-    projectHealthReport?: ProjectHealthMonitorReport | null;
-    rawFile: File | null;
-    textNoteMarkdown?: string | null;
-  } | null>(null);
+  const editorStats = useMemo(() => computeTextEditorStats(pastedText), [pastedText]);
+  const smartTitleSuggestion = useMemo(
+    () => deriveSmartTitleSuggestion(pastedTitle, pastedText),
+    [pastedTitle, pastedText]
+  );
 
-  // Sync bounty prefill when activeBounty changes
-  React.useEffect(() => {
+  const fileCategoryInfo = useMemo(() => {
+    if (inputMode === 'text') {
+      const effectiveTitle = smartTitleSuggestion || 'automotive-note';
+      return classifyContributionFileCategory(`${effectiveTitle}.md`, 'md');
+    }
+    if (!selectedFile) return null;
+    return classifyContributionFileCategory(selectedFile.name);
+  }, [inputMode, selectedFile, smartTitleSuggestion]);
+
+  const isWinolsSelected = Boolean(
+    inputMode === 'file' &&
+      fileCategoryInfo &&
+      isWinolsPackageExtension(fileCategoryInfo.extension)
+  );
+
+  const filledMetadataSummary = useMemo(
+    () => summarizeMetadataFields({ vehicleModel, ecuModel, mapList }),
+    [vehicleModel, ecuModel, mapList]
+  );
+
+  // Sync bounty prefill and switch to file upload mode if bounty specifically wants a file format
+  useEffect(() => {
     if (activeBounty) {
       if (activeBounty.vehicleModel) setVehicleModel(activeBounty.vehicleModel);
       if (activeBounty.ecuModel) setEcuModel(activeBounty.ecuModel);
+      if (
+        activeBounty.wantedFormat === 'ols' ||
+        activeBounty.wantedFormat === 'kp' ||
+        activeBounty.wantedFormat === 'pdf' ||
+        activeBounty.wantedFormat === 'audio'
+      ) {
+        setInputMode('file');
+      }
     }
   }, [activeBounty]);
 
+  // Auto-expand Vehicle/ECU metadata whenever a WinOLS (.ols/.kp) file is selected or Bounty is active,
+  // and cleanly collapse back if auto-opened by WinOLS when switching to text/non-WinOLS without filled fields
+  const autoExpandedByWinolsRef = useRef(false);
+  useEffect(() => {
+    if (
+      shouldAutoExpandMetadata({
+        isWinolsSelected,
+        hasActiveBounty: Boolean(activeBounty),
+      })
+    ) {
+      if (isWinolsSelected && !activeBounty) {
+        autoExpandedByWinolsRef.current = true;
+      }
+      setMetadataExpanded(true);
+    } else if (autoExpandedByWinolsRef.current) {
+      autoExpandedByWinolsRef.current = false;
+      if (!vehicleModel.trim() && !ecuModel.trim() && !mapList.trim()) {
+        setMetadataExpanded(false);
+      }
+    }
+  }, [isWinolsSelected, activeBounty, vehicleModel, ecuModel, mapList]);
+
   // Smoothly scroll result card into view after a contribution finishes
-  React.useEffect(() => {
+  useEffect(() => {
     if (lastResult && resultCardRef.current) {
       resultCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [lastResult]);
-
-  const fileCategoryInfo = useMemo(() => {
-    if (inputMode === 'text') {
-      return classifyContributionFileCategory(pastedTitle.trim() || 'automotive-note.md', 'md');
-    }
-    if (!selectedFile) return null;
-    return classifyContributionFileCategory(selectedFile.name);
-  }, [inputMode, selectedFile, pastedTitle]);
-
-  const isWinolsSelected = Boolean(
-    fileCategoryInfo && isWinolsPackageExtension(fileCategoryInfo.extension)
-  );
 
   const handleFilePick = (file: File | null) => {
     if (!file) return;
@@ -193,8 +223,27 @@ export const ContributeUploadPanel: React.FC<Props> = ({
     if (f) handleFilePick(f);
   };
 
+  const handleInsertSnippet = (kind: QuickMarkdownSnippetKind) => {
+    const el = textareaRef.current;
+    const selStart = el ? el.selectionStart : pastedText.length;
+    const selEnd = el ? el.selectionEnd : pastedText.length;
+    const { nextValue, nextSelectionStart, nextSelectionEnd } = insertMarkdownSnippet(
+      pastedText,
+      selStart,
+      selEnd,
+      kind
+    );
+    setPastedText(nextValue);
+    setErrorMsg(null);
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.focus();
+      textareaRef.current.setSelectionRange(nextSelectionStart, nextSelectionEnd);
+    });
+  };
+
   const executeDriveAndSheetSync = async (
-    result: NonNullable<typeof lastResult>,
+    result: ContributionResultState,
     token: string,
     options?: {
       onStageLabel?: (labelFa: string) => void;
@@ -347,7 +396,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
       setWorkspaceNotice(
         err instanceof Error
           ? err.message
-          : 'خطا در همگام‌سازی خودکار با Google Drive / Sheets. از دکمه تلاش مجدد پایین کارت استفاده کنید.'
+          : 'خطا در همگام‌سازی خودکار با Google Drive / Sheets. از دکمه همگام‌سازی استفاده کنید.'
       );
       return null;
     } finally {
@@ -364,15 +413,16 @@ export const ContributeUploadPanel: React.FC<Props> = ({
       setErrorMsg('لطفاً ابتدا یک فایل تخصصی خودرو انتخاب کنید.');
       return;
     }
-    if (inputMode === 'text' && pastedText.trim().length < 25) {
+    if (inputMode === 'text' && !editorStats.isSubmitReady) {
       setErrorMsg('لطفاً حداقل ۲۵ کاراکتر متن فنی خودرو وارد کنید.');
       return;
     }
 
+    const effectiveTitle = smartTitleSuggestion || 'یادداشت فنی خودرو';
     const fileName =
       inputMode === 'file'
         ? selectedFile!.name
-        : `${(pastedTitle.trim() || 'note-automotive').replace(/\.md$/i, '')}.md`;
+        : `${(pastedTitle.trim() || effectiveTitle || 'note-automotive').replace(/\.md$/i, '')}.md`;
     const meta = classifyContributionFileCategory(fileName);
 
     // Client-side immediate validation for WinOLS 2.24 (.ols / .kp)
@@ -383,6 +433,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
       mapList,
     });
     if (!winolsCheck.valid) {
+      setMetadataExpanded(true);
       setErrorMsg(winolsCheck.errorFa || 'تکمیل مدل خودرو یا ECU برای فایل WinOLS الزامی است.');
       return;
     }
@@ -430,7 +481,8 @@ export const ContributeUploadPanel: React.FC<Props> = ({
           meta.category === 'pdf' ||
           meta.category === 'ecu_definition';
 
-        const sharedBuffer = isBinaryOrMedia || needsTextParse ? await selectedFile.arrayBuffer() : null;
+        const sharedBuffer =
+          isBinaryOrMedia || needsTextParse ? await selectedFile.arrayBuffer() : null;
 
         if (isBinaryOrMedia && sharedBuffer) {
           base64Data = arrayBufferToBase64(sharedBuffer);
@@ -467,7 +519,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
         bountyId: activeBounty?.id || undefined,
       });
 
-      const nextResult = {
+      const nextResult: ContributionResultState = {
         contribution: response.contribution,
         sheetRow: response.sheetRow,
         recommendedDriveFolder: response.recommendedDriveFolder,
@@ -478,7 +530,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
         rawFile: inputMode === 'file' ? selectedFile : null,
         textNoteMarkdown:
           inputMode === 'text'
-            ? `# ${pastedTitle.trim() || 'یادداشت فنی خودرو'}\n\n${pastedText.trim()}`
+            ? `# ${effectiveTitle}\n\n${pastedText.trim()}`
             : null,
       };
       setLastResult(nextResult);
@@ -496,7 +548,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
         }
       } else if (syncToDriveAndSheet && !activeToken) {
         setWorkspaceNotice(
-          'فایل در دیتابیس مرجع ثبت شد؛ اما اتصال Google Workspace برقرار نشد. برای ارسال خودکار به Google Drive روی دکمه همگام‌سازی کلیک کنید.'
+          'محتوا در دیتابیس مرجع ثبت شد؛ اما اتصال Google Workspace برقرار نشد. می‌توانید از کارت نتیجه، همگام‌سازی دستی را انجام دهید.'
         );
       }
 
@@ -510,6 +562,7 @@ export const ContributeUploadPanel: React.FC<Props> = ({
         setPastedText('');
         setPastedTitle('');
         setMapList('');
+        setShowLivePreview(false);
         if (fileInputRef.current) {
           fileInputRef.current.value = '';
         }
@@ -563,12 +616,13 @@ export const ContributeUploadPanel: React.FC<Props> = ({
     let previewFileName = 'note-automotive.md';
 
     if (inputMode === 'text') {
-      if (pastedText.trim().length < 20) {
+      if (!editorStats.isDryRunReady) {
         setErrorMsg('برای پیش‌نمایش خوشه‌بندی، حداقل ۲۰ کاراکتر متن فنی خودرو وارد کنید.');
         return;
       }
       textToPreview = pastedText.trim();
-      previewFileName = pastedTitle.trim() ? `${pastedTitle.trim()}.md` : 'note-automotive.md';
+      const titleForFile = smartTitleSuggestion || 'note-automotive';
+      previewFileName = `${titleForFile.replace(/\.md$/i, '')}.md`;
     } else {
       if (!selectedFile) {
         setErrorMsg('ابتدا یک فایل را برای پیش‌نمایش انتخاب کنید.');
@@ -630,120 +684,329 @@ export const ContributeUploadPanel: React.FC<Props> = ({
     }
   };
 
+  const livePreviewMarkdown = useMemo(() => {
+    const body = pastedText.trim();
+    const heading = pastedTitle.trim() ? `# ${pastedTitle.trim()}\n\n` : '';
+    return `${heading}${body}`;
+  }, [pastedTitle, pastedText]);
+
   return (
-    <div className="space-y-6" dir="rtl">
-      {/* 1. Explicit Automotive-Only Gatekeeper Banner */}
-      <section className="rounded-2xl border border-[#DFD7C8] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922] p-5">
-        <div className="flex items-start gap-3.5">
-          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white">
-            <ShieldAlert className="h-5 w-5" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-              قانون آپلود تخصصی: صرفاً فایل‌های مرتبط با حوزه خودرو پذیرفته می‌شوند
-            </h2>
-            <p className="text-sm leading-7 text-[#4A453F] dark:text-[#B8C4D6]">
-              در این پلتفرم مشارکتی، فقط مجاز به بارگذاری فایل‌های تخصصی خودرو شامل{' '}
-              <strong className="font-semibold text-[#1A1816] dark:text-[#E8ECF2]">
-                مکانیک و تنظیم موتور، برق و الکترونیک، شبکه‌های مالتی‌پلکس، دیاگ و عیب‌یابی (DTC)،
-                گیربکس، هیبرید/برقی، ریمپ، تیونینگ و فایل‌های WinOLS 2.24 (.ols و .kp)
-              </strong>{' '}
-              هستید. فایل‌های غیرمرتبط و فایل‌های تکراری پیش از مصرف هوش مصنوعی به‌صورت خودکار با{' '}
-              <strong className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">صفر توکن</strong> شناسایی می‌شوند.
-            </p>
-            <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-              پردازش هر فایل صرفاً یک‌بار و برای مقایسه و افزودن بخش‌های جدید (Delta-Merge) به ۶ جلد
-              کتاب مرجع خودرو انجام می‌شود.
+    <div className="mx-auto max-w-[1040px] space-y-4" dir="rtl">
+      {/* 1. Compact Single-Line Notice Strip with Expandable Details */}
+      <section
+        aria-label="قوانین و فرمت‌های مجاز آپلود"
+        className="rounded-xl border border-[#DFD7C8] dark:border-[#263142] bg-[#FCFBF8] dark:bg-[#131922]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-[#3E3934] dark:text-[#CBD5E1]">
+            <Info className="h-4 w-4 shrink-0 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+            <p className="truncate font-medium">
+              صرفاً محتوای تخصصی خودرو پذیرفته می‌شود{' '}
+              <span className="hidden sm:inline text-[#6B645B] dark:text-[#8E9BB0]">
+                · فیلتر موارد تکراری و غیرمرتبط با صفر توکن
+              </span>
             </p>
           </div>
+
+          <button
+            type="button"
+            data-testid="toggle-upload-policy-btn"
+            aria-expanded={policyExpanded}
+            onClick={() => setPolicyExpanded((prev) => !prev)}
+            className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] hover:bg-[#EFEAE0] dark:hover:bg-[#1E293B] cursor-pointer"
+          >
+            <span>{policyExpanded ? 'بستن قوانین' : 'مشاهده قوانین و فرمت‌های مجاز'}</span>
+            {policyExpanded ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
+
+        {policyExpanded && (
+          <div
+            data-testid="upload-policy-details"
+            className="border-t border-[#EAE4D9] dark:border-[#222D3D] px-4 py-3 text-xs leading-6 text-[#4A453F] dark:text-[#B8C4D6] space-y-1.5"
+          >
+            <p>
+              حوزه‌های مجاز: <strong className="text-[#1A1816] dark:text-[#E8ECF2]">مکانیک و تنظیم موتور، برق و الکترونیک، شبکه‌های مالتی‌پلکس، دیاگ و عیب‌یابی (DTC)، گیربکس، هیبرید/برقی، ریمپ، تیونینگ و فایل‌های WinOLS 2.24 (.ols و .kp)</strong>.
+            </p>
+            <p>
+              فرمت‌های پشتیبانی‌شده: متن مستقیم / Markdown، PDF، Word (.docx)، فایل صوتی (MP3، WAV، M4A، OGG — تبدیل به متن فنی)، DAMOS/A2L/XDF/CSV و فایل‌های باینری ECU.
+            </p>
+            <p className="text-[#6B645B] dark:text-[#8E9BB0]">
+              محتوای جدید با مقایسه هوشمند (Delta-Merge) به ۱۰ جلد کتاب مرجع افزوده می‌شود و فایل‌های تکراری پیش از مصرف توکن شناسایی می‌گردند.
+            </p>
+          </div>
+        )}
       </section>
 
-      {/* Active Wishlist Bounty Target Notice */}
+      {/* Active Wishlist Bounty Notice */}
       {activeBounty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9B37E] bg-[#FDF8EC] dark:bg-[#1C2532] px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-[#5C4412]">
+        <div
+          data-testid="active-bounty-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C9B37E] dark:border-[#8C6D2E] bg-[#FDF8EC] dark:bg-[#1F1C14] px-4 py-2.5"
+        >
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-[#5C4412] dark:text-[#FDE68A]">
             <Award className="h-4 w-4 shrink-0 text-[#9B6F12] dark:text-[#FBBF24]" />
             <span>
-              در حال مشارکت برای نیاز دیتابیس:{' '}
-              <strong className="font-bold">{activeBounty.title}</strong> · پاداش ویژه:{' '}
-              <span className="font-bold tabular-nums">
-                <span dir="ltr">+{activeBounty.bonusScore}</span> امتیاز
-              </span>
+              متصل به نیاز دیتابیس: <strong className="font-bold">{activeBounty.title}</strong> ·
+              پاداش ویژه:{' '}
+              <span className="font-bold tabular-nums" dir="ltr">
+                +{activeBounty.bonusScore}
+              </span>{' '}
+              امتیاز
             </span>
           </div>
           <button
             type="button"
             onClick={onClearBounty}
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#5C4412] hover:bg-[#F4E7C8] dark:hover:bg-[#3A2C14]"
+            className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium text-[#5C4412] dark:text-[#FDE68A] hover:bg-[#F4E7C8] dark:hover:bg-[#3A2C14] cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
-            لغو اتصال به نیاز
+            <span>لغو اتصال</span>
           </button>
         </div>
       )}
 
-      {/* 2. Upload Form Card */}
+      {/* 2. Main Focused Upload / Write Workspace Card */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-6 shadow-[0_1px_2px_rgba(26,24,22,0.04)]"
+        className="rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white dark:bg-[#161D27] p-4 sm:p-6 shadow-[0_1px_2px_rgba(26,24,22,0.04)] space-y-5"
       >
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-4">
-          <div>
-            <h3 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-              ارسال فایل یا دانش تخصصی به دیتابیس مرجع خودرو
-            </h3>
-            <p className="mt-0.5 text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-              پشتیبانی کامل از متن، PDF، Word، فایل صوتی (تبدیل به متن فنی) و فایل‌های WinOLS 2.24 (.ols و .kp)
-            </p>
-          </div>
-
-          <div className="inline-flex rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-1 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                setInputMode('file');
-                setErrorMsg(null);
-              }}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition ${
-                inputMode === 'file'
-                  ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                  : 'text-[#4A453F] dark:text-[#B8C4D6] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
-              }`}
-            >
-              آپلود فایل
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInputMode('text');
-                setErrorMsg(null);
-              }}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition ${
+        {/* Two Clear, Touch-Friendly Input Mode Cards */}
+        <div
+          role="tablist"
+          aria-label="انتخاب روش افزودن دانش"
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+        >
+          <button
+            type="button"
+            role="tab"
+            data-testid="mode-tab-text"
+            aria-selected={inputMode === 'text'}
+            onClick={() => {
+              setInputMode('text');
+              setErrorMsg(null);
+            }}
+            className={`flex min-h-[56px] items-center gap-3 rounded-xl border p-3.5 text-right transition cursor-pointer ${
+              inputMode === 'text'
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F3F7FC] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#C5BEB0] dark:hover:border-[#3A4A63]'
+            }`}
+          >
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
                 inputMode === 'text'
                   ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
-                  : 'text-[#4A453F] dark:text-[#B8C4D6] hover:text-[#1A1816] dark:hover:text-[#E8ECF2]'
+                  : 'bg-[#ECE7DD] dark:bg-[#1E293B] text-[#4A453F] dark:text-[#94A3B8]'
               }`}
             >
-              ثبت متن مستقیم
-            </button>
-          </div>
+              <PenLine className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                درج متن یا یادداشت فنی جدید
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                یادداشت کارگاهی، کد خطا یا فرمول با پیش‌نمایش زنده
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            data-testid="mode-tab-file"
+            aria-selected={inputMode === 'file'}
+            onClick={() => {
+              setInputMode('file');
+              setErrorMsg(null);
+            }}
+            className={`flex min-h-[56px] items-center gap-3 rounded-xl border p-3.5 text-right transition cursor-pointer ${
+              inputMode === 'file'
+                ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#F3F7FC] dark:bg-[#172436] text-[#1E3A5F] dark:text-[#7EB3F5]'
+                : 'border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#C5BEB0] dark:hover:border-[#3A4A63]'
+            }`}
+          >
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+                inputMode === 'file'
+                  ? 'bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                  : 'bg-[#ECE7DD] dark:bg-[#1E293B] text-[#4A453F] dark:text-[#94A3B8]'
+              }`}
+            >
+              <Upload className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                آپلود فایل تخصصی
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">
+                PDF · Word · صوتی · <span className="bidi-isolate-ltr">WinOLS (.ols / .kp)</span>
+              </span>
+            </span>
+          </button>
         </div>
 
-        {inputMode === 'file' ? (
+        {/* Active Input Surface */}
+        {inputMode === 'text' ? (
+          <div className="space-y-3.5" data-testid="text-contribution-editor">
+            {/* Optional / Smart Title Input */}
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="collab-paste-title"
+                  className="text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
+                >
+                  عنوان یادداشت یا مبحث فنی (اختیاری)
+                </label>
+                {!pastedTitle.trim() && smartTitleSuggestion && (
+                  <button
+                    type="button"
+                    data-testid="apply-smart-title-btn"
+                    onClick={() => setPastedTitle(smartTitleSuggestion)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1E3A5F] dark:text-[#7EB3F5] hover:underline cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>اعمال عنوان پیشنهادی: «{smartTitleSuggestion}»</span>
+                  </button>
+                )}
+              </div>
+              <input
+                id="collab-paste-title"
+                type="text"
+                value={pastedTitle}
+                onChange={(e) => setPastedTitle(e.target.value)}
+                placeholder="مثلاً: عیب‌یابی شبکه CAN و سنسور مپ پژو ۲۰۶ TU5 (در صورت خالی بودن از متن استخراج می‌شود)"
+                className="w-full min-h-[42px] rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8A8277] dark:placeholder:text-[#64748B] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
+              />
+            </div>
+
+            {/* Clean Editor + Quick Format Helpers + Optional Live Preview */}
+            <div className="rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] overflow-hidden focus-within:border-[#1E3A5F] dark:focus-within:border-[#4F8FEA]">
+              {/* Compact Editor Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E0D5] dark:border-[#263142] bg-[#F5F2EB] dark:bg-[#131922] px-3 py-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="snippet-heading-btn"
+                    onClick={() => handleInsertSnippet('heading')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DCD6CA] dark:border-[#2C3A4E] bg-white dark:bg-[#1A2332] px-2.5 py-1 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/50 cursor-pointer"
+                  >
+                    <Heading2 className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
+                    <span>تیتر</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="snippet-note-btn"
+                    onClick={() => handleInsertSnippet('note')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DCD6CA] dark:border-[#2C3A4E] bg-white dark:bg-[#1A2332] px-2.5 py-1 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/50 cursor-pointer"
+                  >
+                    <Lightbulb className="h-3.5 w-3.5 text-[#9B6F12] dark:text-[#FBBF24]" />
+                    <span>نکته فنی</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="snippet-code-btn"
+                    onClick={() => handleInsertSnippet('code')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DCD6CA] dark:border-[#2C3A4E] bg-white dark:bg-[#1A2332] px-2.5 py-1 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:border-[#1E3A5F]/40 dark:hover:border-[#4F8FEA]/50 cursor-pointer"
+                  >
+                    <Code2 className="h-3.5 w-3.5 text-[#1F6B43] dark:text-[#6EE7B7]" />
+                    <span>کد / هگز</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="toggle-live-preview-btn"
+                  aria-pressed={showLivePreview}
+                  onClick={() => setShowLivePreview((prev) => !prev)}
+                  className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    showLivePreview
+                      ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F] dark:bg-[#2B5B9E] text-white'
+                      : 'border-[#DCD6CA] dark:border-[#2C3A4E] bg-white dark:bg-[#1A2332] text-[#4A453F] dark:text-[#CBD5E1] hover:bg-[#EFEAE0] dark:hover:bg-[#232F42]'
+                  }`}
+                >
+                  {showLivePreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  <span>پیش‌نمایش زنده</span>
+                </button>
+              </div>
+
+              {/* Writing & Optional Split Preview Area */}
+              <div className={showLivePreview ? 'grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-[#E6E0D5] dark:divide-[#263142]' : ''}>
+                <div>
+                  <label htmlFor="collab-paste-body" className="sr-only">
+                    متن تخصصی خودرو (مکانیک، برق، مالتی‌پلکس، دیاگ یا ریمپ)
+                  </label>
+                  <textarea
+                    ref={textareaRef}
+                    id="collab-paste-body"
+                    rows={7}
+                    value={pastedText}
+                    onChange={(e) => setPastedText(e.target.value)}
+                    placeholder="متن تخصصی خود را اینجا بنویسید یا جای‌گذاری کنید تا با ۱۰ جلد مرجع مقایسه و بخش‌های جدید اضافه شوند..."
+                    className="w-full resize-y bg-transparent p-4 text-sm leading-8 text-[#1A1816] dark:text-[#E8ECF2] placeholder:text-[#8A8277] dark:placeholder:text-[#64748B] focus:outline-none"
+                  />
+                </div>
+
+                {showLivePreview && (
+                  <div
+                    data-testid="text-live-preview-pane"
+                    className="max-h-[340px] overflow-y-auto bg-[#FCFBF8] dark:bg-[#131922] p-4"
+                  >
+                    <p className="mb-2 text-[11px] font-semibold text-[#6B645B] dark:text-[#8E9BB0]">
+                      پیش‌نمایش قالب کتابخانه مرجع
+                    </p>
+                    {livePreviewMarkdown.trim() ? (
+                      <MasterUnitRichRenderer content={livePreviewMarkdown} />
+                    ) : (
+                      <p className="py-8 text-center text-xs text-[#8A8277] dark:text-[#64748B]">
+                        با نوشتن متن در ویرایشگر، نتیجه قالب‌بندی بلافاصله اینجا نمایش داده می‌شود.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Clean Word & Readiness Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E0D5] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#11161E] px-3.5 py-2 text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
+                <span
+                  className={
+                    editorStats.isSubmitReady
+                      ? 'font-semibold text-[#1F6B43] dark:text-[#6EE7B7]'
+                      : ''
+                  }
+                >
+                  {editorStats.isSubmitReady
+                    ? 'آماده بررسی و درج در پایگاه دانش'
+                    : `حداقل ${editorStats.remainingCharsForSubmit} کاراکتر دیگر برای ثبت وارد کنید`}
+                </span>
+                <span>
+                  {editorStats.wordCount} کلمه · {editorStats.trimmedLength} کاراکتر
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Clean Drag & Drop File Workspace */
           <div
+            data-testid="file-dropzone-area"
             onDragOver={(e) => {
               e.preventDefault();
               setIsDragging(true);
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`rounded-xl border-2 border-dashed p-6 text-center transition ${
+            className={`rounded-xl border-2 border-dashed p-6 sm:p-8 text-center transition ${
               isDragging
                 ? 'border-[#1E3A5F] dark:border-[#4F8FEA] bg-[#1E3A5F]/5 dark:bg-[#7EB3F5]/10'
                 : selectedFile
-                  ? 'border-[#2E6B4E]/50 bg-[#F4FAF6] dark:bg-[#112A1E]'
-                  : 'border-[#D5CEC2] bg-[#FAF9F6] dark:bg-[#0D1117] hover:border-[#1E3A5F]/50'
+                  ? 'border-[#2E6B4E]/60 dark:border-[#34D399]/50 bg-[#F4FAF6] dark:bg-[#10241A]'
+                  : 'border-[#D5CEC2] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] hover:border-[#1E3A5F]/60 dark:hover:border-[#4F8FEA]/60'
             }`}
           >
             <input
@@ -759,8 +1022,8 @@ export const ContributeUploadPanel: React.FC<Props> = ({
             />
 
             {selectedFile ? (
-              <div className="flex flex-col items-center gap-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1E3A5F]/10 dark:bg-[#7EB3F5]/15 text-[#1E3A5F] dark:text-[#7EB3F5]">
+              <div className="flex flex-col items-center gap-2.5" data-testid="selected-file-summary">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1E3A5F]/10 dark:bg-[#7EB3F5]/15 text-[#1E3A5F] dark:text-[#7EB3F5]">
                   {isWinolsSelected ? (
                     <FileCode2 className="h-6 w-6" />
                   ) : fileCategoryInfo?.category === 'audio' ? (
@@ -769,318 +1032,249 @@ export const ContributeUploadPanel: React.FC<Props> = ({
                     <FileText className="h-6 w-6" />
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]" dir="ltr">
-                  {selectedFile.name}
-                </p>
-                <p className="text-xs text-[#5A544C] dark:text-[#A8B3C5] tabular-nums">
-                  {fileCategoryInfo?.labelFa} · {(selectedFile.size / 1024).toFixed(1)} KB
-                </p>
+
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]" dir="ltr">
+                    {selectedFile.name}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-[#5A544C] dark:text-[#A8B3C5] tabular-nums">
+                    <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                      {fileCategoryInfo?.labelFa}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatFileSizeLabel(selectedFile.size)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1F6B43] dark:text-[#6EE7B7]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      آماده پردازش
+                    </span>
+                  </div>
+                </div>
+
                 <div className="mt-1 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="rounded-lg border border-[#D5CEC2] bg-white dark:bg-[#161D27] px-3 py-1.5 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#232E3E]"
+                    className="min-h-[38px] rounded-lg border border-[#D5CEC2] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3.5 py-1.5 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1] hover:bg-[#F5F2EB] dark:hover:bg-[#232E3E] cursor-pointer"
                   >
                     تغییر فایل
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedFile(null)}
-                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#8C2D2D] dark:text-[#FCA5A5] hover:bg-[#FCECEC] dark:hover:bg-[#3A1C1C]"
+                    className="min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-medium text-[#8C2D2D] dark:text-[#FCA5A5] hover:bg-[#FCECEC] dark:hover:bg-[#3A1C1C] cursor-pointer"
                   >
                     حذف
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-2.5">
+              <div className="flex flex-col items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1E3A5F]/10 dark:bg-[#7EB3F5]/15 text-[#1E3A5F] dark:text-[#7EB3F5]">
                   <Upload className="h-6 w-6" />
                 </div>
-                <div>
+                <div className="space-y-1">
                   <p className="text-sm font-semibold text-[#1A1816] dark:text-[#E8ECF2]">
                     فایل تخصصی خودرو را اینجا رها کنید یا انتخاب نمایید
                   </p>
-                  <p className="mt-1 text-xs text-[#6B645B] dark:text-[#8E9BB0]">
-                    فرمت‌های مجاز: PDF · Word (.docx) · Markdown/Text · صوتی (MP3, WAV, M4A) ·{' '}
-                    <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]" dir="ltr">
-                      WinOLS 2.24 (.ols, .kp)
-                    </span>
+                  <p className="text-xs text-[#6B645B] dark:text-[#8E9BB0]">
+                    PDF · Word (.docx) · متن و Markdown · صوتی (MP3, WAV, M4A) · <span className="bidi-isolate-ltr">WinOLS (.ols, .kp)</span>
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="mt-1 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8]"
+                  className="min-h-[42px] rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] cursor-pointer"
                 >
                   انتخاب فایل از دستگاه
                 </button>
               </div>
             )}
           </div>
-        ) : (
-          <div className="space-y-3">
-            <div>
-              <label
-                htmlFor="collab-paste-title"
-                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
-              >
-                عنوان جزوه یا نکته فنی
-              </label>
-              <input
-                id="collab-paste-title"
-                type="text"
-                value={pastedTitle}
-                onChange={(e) => setPastedTitle(e.target.value)}
-                placeholder="مثلاً: عیب‌یابی شبکه CAN و سنسور مپ پژو ۲۰۶ TU5"
-                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] px-3.5 py-2.5 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="collab-paste-body"
-                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
-              >
-                متن تخصصی خودرو (مکانیک، برق، مالتی‌پلکس، دیاگ یا ریمپ)
-              </label>
-              <textarea
-                id="collab-paste-body"
-                rows={5}
-                value={pastedText}
-                onChange={(e) => setPastedText(e.target.value)}
-                placeholder="متن تخصصی خود را اینجا بنویسید یا جای‌گذاری کنید تا با کتاب‌های مرجع مقایسه و بخش‌های جدید اضافه شوند..."
-                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5 text-sm leading-7 text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:bg-white dark:focus:bg-[#161D27] focus:outline-none"
-              />
-              <div className="mt-1 flex items-center justify-between text-[11px] text-[#6B645B] dark:text-[#8E9BB0] tabular-nums">
-                <span>
-                  {pastedText.trim().length < 25
-                    ? `حداقل ${25 - pastedText.trim().length} کاراکتر دیگر وارد کنید`
-                    : 'آماده بررسی و ادغام مرجع'}
-                </span>
-                <span>
-                  {pastedText.trim() ? pastedText.trim().split(/\s+/).length : 0} کلمه ·{' '}
-                  {pastedText.trim().length} کاراکتر
-                </span>
-              </div>
-            </div>
-          </div>
         )}
 
-        {/* Smart WinOLS 2.24 (.ols / .kp) & Vehicle/ECU Metadata Form */}
-        <div
-          className={`mt-5 rounded-xl border p-4 ${
+        {/* Progressive Disclosure: Vehicle & ECU Metadata Accordion (auto-opens on WinOLS or Active Bounty) */}
+        <section
+          aria-label="مشخصات تکمیلی خودرو و ECU"
+          className={`rounded-xl border transition-colors ${
             isWinolsSelected
-              ? 'border-[#1E3A5F]/40 dark:border-[#7EB3F5]/45 bg-[#F3F6FA] dark:bg-[#152030]'
+              ? 'border-[#1E3A5F]/45 dark:border-[#4F8FEA]/55 bg-[#F3F6FA] dark:bg-[#131F2E]'
               : 'border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117]'
           }`}
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-              {isWinolsSelected
-                ? 'فرم هوشمند مشخصات فایل WinOLS 2.24 (.ols / .kp) — الزامی'
-                : 'مشخصات تکمیلی خودرو و ECU (برای دسته‌بندی دقیق‌تر و جستجوی سریع)'}
-            </h4>
-            {isWinolsSelected && (
-              <span className="text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                تکمیل حداقل یکی از دو فیلد خودرو یا ECU الزامی است · امتیاز ویژه WinOLS
+          <button
+            type="button"
+            data-testid="metadata-accordion-toggle"
+            aria-expanded={metadataExpanded}
+            onClick={() => setMetadataExpanded((prev) => !prev)}
+            className="flex w-full min-h-[46px] items-center justify-between gap-3 px-4 py-3 text-right cursor-pointer"
+          >
+            <div className="min-w-0">
+              <span className="text-xs sm:text-sm font-bold text-[#1A1816] dark:text-[#E8ECF2]">
+                {isWinolsSelected ? (
+                  <>
+                    مشخصات فایل WinOLS 2.24{' '}
+                    <span className="bidi-isolate-ltr">(.ols / .kp)</span> — تکمیل مدل خودرو یا ECU الزامی است
+                  </>
+                ) : activeBounty ? (
+                  'مشخصات تکمیلی خودرو و ECU (پیش‌پرکرده از نیاز دیتابیس)'
+                ) : (
+                  'افزودن مشخصات خودرو و ECU (اختیاری — برای دسته‌بندی دقیق‌تر)'
+                )}
               </span>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor="collab-vehicle-model"
-                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
-              >
-                نوع / مدل خودرو {isWinolsSelected ? '(الزامی در صورت خالی بودن ECU)' : '(اختیاری)'}
-              </label>
-              <input
-                id="collab-vehicle-model"
-                type="text"
-                value={vehicleModel}
-                onChange={(e) => setVehicleModel(e.target.value)}
-                placeholder="مثلاً: Peugeot 206 TU5 / دنا پلاس توربو / هیوندای سانتافه"
-                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-              />
+              {!metadataExpanded && filledMetadataSummary && (
+                <span className="mt-0.5 block truncate text-[11px] font-medium text-[#1E3A5F] dark:text-[#7EB3F5]">
+                  {filledMetadataSummary}
+                </span>
+              )}
             </div>
 
-            <div>
-              <label
-                htmlFor="collab-ecu-model"
-                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
-              >
-                نوع / مدل ECU {isWinolsSelected ? '(الزامی در صورت خالی بودن خودرو)' : '(اختیاری)'}
-              </label>
-              <input
-                id="collab-ecu-model"
-                type="text"
-                value={ecuModel}
-                onChange={(e) => setEcuModel(e.target.value)}
-                placeholder="مثلاً: Bosch ME7.4.4 / MED17.4.4 / Siemens SIM2K-241 / Valeo J34"
-                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-              />
-            </div>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
+              <span>{metadataExpanded ? 'بستن' : 'تکمیل مشخصات'}</span>
+              {metadataExpanded ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
 
-            <div className="md:col-span-2">
-              <label
-                htmlFor="collab-map-list"
-                className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
-              >
-                جداول / نقشه‌های موجود در داموس یا فایل (Map List — اختیاری، امتیاز تشویقی اضافی)
-              </label>
-              <input
-                id="collab-map-list"
-                type="text"
-                value={mapList}
-                onChange={(e) => setMapList(e.target.value)}
-                placeholder="مثلاً: KFZW, KFZW2, LAMFA, KFMIRL, LDRXN, کاتاف، دمای فن، محدودکننده سرعت"
-                className="w-full rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
-              />
-            </div>
-          </div>
-        </div>
+          {metadataExpanded && (
+            <div
+              data-testid="metadata-accordion-body"
+              className="border-t border-[#E6E0D5] dark:border-[#263142] px-4 pb-4 pt-3.5 space-y-3"
+            >
+              {isWinolsSelected && (
+                <p
+                  data-testid="winols-requirement-note"
+                  className="text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]"
+                >
+                  الزام WinOLS: برای فایل‌های باینری .ols یا مپ‌پک .kp تکمیل حداقل یکی از دو فیلد «مدل خودرو» یا «مدل ECU» الزامی است و امتیاز ویژه WinOLS لحاظ می‌شود.
+                </p>
+              )}
 
-        {/* Google Drive / Sheets Auto-Sync Checkbox & Submit Button */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4A453F] dark:text-[#B8C4D6]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="collab-vehicle-model"
+                    className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
+                  >
+                    مدل خودرو {isWinolsSelected ? '(الزامی در صورت خالی بودن ECU)' : '(اختیاری)'}
+                  </label>
+                  <input
+                    id="collab-vehicle-model"
+                    type="text"
+                    value={vehicleModel}
+                    onChange={(e) => setVehicleModel(e.target.value)}
+                    placeholder="مثلاً: Peugeot 206 TU5 / دنا پلاس توربو"
+                    className="w-full min-h-[40px] rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="collab-ecu-model"
+                    className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
+                  >
+                    مدل ECU {isWinolsSelected ? '(الزامی در صورت خالی بودن خودرو)' : '(اختیاری)'}
+                  </label>
+                  <input
+                    id="collab-ecu-model"
+                    type="text"
+                    value={ecuModel}
+                    onChange={(e) => setEcuModel(e.target.value)}
+                    placeholder="مثلاً: Bosch ME7.4.4 / MED17.4.4 / Siemens SIM2K"
+                    className="w-full min-h-[40px] rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label
+                    htmlFor="collab-map-list"
+                    className="mb-1 block text-xs font-semibold text-[#3E3934] dark:text-[#CBD5E1]"
+                  >
+                    لیست نقشه‌ها / جداول (Map List — اختیاری)
+                  </label>
+                  <input
+                    id="collab-map-list"
+                    type="text"
+                    value={mapList}
+                    onChange={(e) => setMapList(e.target.value)}
+                    placeholder="مثلاً: KFZW, KFZW2, LAMFA, KFMIRL, LDRXN, کاتاف، دمای فن"
+                    className="w-full min-h-[40px] rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3 py-2 text-sm text-[#1A1816] dark:text-[#E8ECF2] focus:border-[#1E3A5F] dark:focus:border-[#4F8FEA] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Clean Single Action Row: Workspace Sync Toggle + Dry-Run + Submit */}
+        <div className="flex flex-col gap-3 border-t border-[#EFEAE0] dark:border-[#222D3D] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <label
+            title="در صورت فعال بودن، فایل در پوشه دسته‌بندی‌شده Google Drive آپلود، نسخه Word جزوه به‌روزرسانی و گزارش در Google Sheets ثبت می‌شود."
+            className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#3E3934] dark:text-[#CBD5E1]"
+          >
             <input
               type="checkbox"
               checked={syncToDriveAndSheet}
               onChange={(e) => setSyncToDriveAndSheet(e.target.checked)}
               className="h-4 w-4 rounded border-[#C8C0B2] text-[#1E3A5F] dark:text-[#7EB3F5] focus:ring-[#1E3A5F]"
             />
-            <span>
-              آپلود خودکار در پوشه Google Drive و ثبت در Google Sheets قبل از پایان کار (به‌روزرسانی همزمان نسخه Word جزوه)
-            </span>
+            <span>همگام‌سازی خودکار با Drive و Google Sheets</span>
           </label>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
+              data-testid="dry-run-preview-btn"
               disabled={previewing || submitting}
               onClick={handleDryRunPreviewClick}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#F4F7FB] dark:bg-[#152030] px-4 py-2.5 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] transition hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] disabled:opacity-60"
+              className="inline-flex w-full sm:w-auto min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1E3A5F]/30 dark:border-[#7EB3F5]/35 bg-[#F4F7FB] dark:bg-[#152030] px-4 py-2 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] transition hover:bg-[#E7EEF7] dark:hover:bg-[#1F314A] disabled:opacity-60 cursor-pointer"
             >
               {previewing ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  در حال پیش‌تحلیل...
+                  <span>در حال پیش‌تحلیل...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-3.5 w-3.5" />
-                  پیش‌نمایش خوشه‌بندی و سلامت (Dry-Run)
+                  <span>پیش‌نمایش خوشه‌بندی و سلامت (Dry-Run)</span>
                 </>
               )}
             </button>
 
             <button
               type="submit"
+              data-testid="submit-contribution-btn"
               disabled={submitting}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60"
+              className="inline-flex w-full sm:w-auto min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60 cursor-pointer"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {submitProgressLabel || 'در حال بررسی و ادغام مرجع...'}
+                  <span>{submitProgressLabel || 'در حال بررسی و ثبت...'}</span>
                 </>
               ) : (
                 <>
                   <CloudUpload className="h-4 w-4" />
-                  بررسی و ارسال به دیتابیس مرجع
+                  <span>بررسی و ارسال به دیتابیس مرجع</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Dry-Run Smart Clustering & Cross-Reference Routing Preview Box */}
+        {/* Collapsible Dry-Run Preview & Health Card */}
         {dryRunPreview && (
-          <div
-            aria-label="پیش‌نمایش خوشه‌بندی هوشمند"
-            className="mt-5 rounded-xl border border-[#C6D4E6] bg-[#F7FAFD] dark:bg-[#161D27] p-4 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
-          >
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE6F2] pb-2.5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                <span className="text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                  پیش‌نمایش خوشه‌بندی هوشمند و مسیریابی تک‌خطی (صفر-توکن — پیش از ثبت نهایی)
-                </span>
-              </div>
-              <span
-                className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
-                  dryRunPreview.gatekeeperDecision === 'rejected'
-                    ? 'bg-[#FCECEC] dark:bg-[#2D1616] text-[#9E2A2B]'
-                    : 'bg-[#E9F5EE] dark:bg-[#1C2532] text-[#1F6B43] dark:text-[#6EE7B7]'
-                }`}
-              >
-                {dryRunPreview.gatekeeperDecision === 'rejected'
-                  ? 'دروازه‌بان: غیرمرتبط با خودرو'
-                  : `تأیید حوزه خودرو · سلامت ساختار: ${dryRunPreview.healthReport.healthScorePercent}%`}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-lg border border-[#E2EAF3] bg-white dark:bg-[#161D27] p-2.5">
-                <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">جلد و خوشه اصلی مقصد</p>
-                <p className="mt-0.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]">{dryRunPreview.detectedVolumeTitle}</p>
-                <p className="mt-0.5 text-[11px] text-[#1E3A5F] dark:text-[#7EB3F5]">
-                  {dryRunPreview.primaryCluster.subChapterTitleFa}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[#E2EAF3] bg-white dark:bg-[#161D27] p-2.5">
-                <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">مسیریابی تک‌خطی (↗ / ↙) و ترمیم جدول</p>
-                <p className="mt-0.5 font-bold text-[#1A1816] dark:text-[#E8ECF2] tabular-nums">
-                  {dryRunPreview.crossReferenceRoutedCount} خط ارجاع متقاطع ·{' '}
-                  {dryRunPreview.brokenTablesMergedCount} جدول ترمیم‌شده
-                </p>
-                {dryRunPreview.phoneticCorrectionsCount > 0 && (
-                  <p className="mt-0.5 text-[11px] text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
-                    {dryRunPreview.phoneticCorrectionsCount} اصطلاح آوایی به فرمت فنی استاندارد تبدیل شد
-                  </p>
-                )}
-              </div>
-              <div className="rounded-lg border border-[#E2EAF3] bg-white dark:bg-[#161D27] p-2.5">
-                <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">حسابداری توکن‌های حیاتی (Zero-Loss)</p>
-                <p className="mt-0.5 font-bold text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
-                  هگز: {dryRunPreview.tokenAccounting.outputHexCount}/
-                  {dryRunPreview.tokenAccounting.inputHexCount} · کد خطا (DTC):{' '}
-                  {dryRunPreview.tokenAccounting.outputDtcCount}/
-                  {dryRunPreview.tokenAccounting.inputDtcCount}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#5A544C] dark:text-[#A8B3C5]">
-                  حفظ ۱۰۰٪ اعداد و آدرس‌های هگز تأیید شد
-                </p>
-              </div>
-            </div>
-
-            {dryRunPreview.routedLinesPreview.length > 0 && (
-              <div className="mt-3 rounded-lg border border-[#DCE6F2] bg-white dark:bg-[#161D27] p-3">
-                <p className="mb-1.5 font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                  گزاره‌های تک‌خطی که به خوشه مرجع تخصصی دیگر منتقل می‌شوند (↗ / ↙):
-                </p>
-                <ul className="space-y-1 text-[11px] text-[#3E3934] dark:text-[#CBD5E1]">
-                  {dryRunPreview.routedLinesPreview.map((item, idx) => (
-                    <li key={idx} className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">↗ از «{item.originChapterTitle}»</span>
-                      <span>به</span>
-                      <span className="font-bold text-[#1F6B43] dark:text-[#6EE7B7]">«{item.targetSubChapterTitleFa}»</span>
-                      <span className="text-[#6B645B] dark:text-[#8E9BB0]">
-                        (سیگنال‌های فنی: {item.signals.join('، ')})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          <DryRunPreviewCard preview={dryRunPreview} onClose={() => setDryRunPreview(null)} />
         )}
 
         {errorMsg && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] p-3.5 text-sm text-[#8C2D2D] dark:text-[#FCA5A5]"
+            className="flex items-start gap-2.5 rounded-xl border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] p-3.5 text-sm text-[#8C2D2D] dark:text-[#FCA5A5]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
@@ -1088,309 +1282,24 @@ export const ContributeUploadPanel: React.FC<Props> = ({
         )}
       </form>
 
-      {/* 3. Simple, Transparent Contribution Result Card */}
+      {/* 3. Clean Result Summary Card & Primary Bridge to Reference Library */}
       {lastResult && (
-        <section
+        <ContributionResultCard
           ref={resultCardRef}
-          aria-label="کارت نتیجه مشارکت"
-          className="rounded-2xl border border-[#DFD7C8] bg-white dark:bg-[#161D27] p-6 shadow-[0_1px_2px_rgba(26,24,22,0.05)]"
-        >
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[#EFEAE0] dark:border-[#222D3D] pb-4">
-            <div className="flex items-start gap-3">
-              <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  lastResult.contribution.status === 'rejected'
-                    ? 'bg-[#FCECEC] dark:bg-[#2D1616] text-[#9E2A2B]'
-                    : lastResult.contribution.status === 'duplicate'
-                      ? 'bg-[#F5EFE2] dark:bg-[#1C2532] text-[#8A6116]'
-                      : 'bg-[#E9F5EE] dark:bg-[#1C2532] text-[#1F6B43] dark:text-[#6EE7B7]'
-                }`}
-              >
-                {lastResult.contribution.status === 'rejected' ? (
-                  <AlertCircle className="h-5 w-5" />
-                ) : (
-                  <CheckCircle2 className="h-5 w-5" />
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-medium text-[#6B645B] dark:text-[#8E9BB0]">نتیجه پردازش مشارکت</p>
-                <h3 className="text-base font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                  {lastResult.contribution.statusLabelFa}
-                </h3>
-                <p className="mt-0.5 text-xs text-[#5A544C] dark:text-[#A8B3C5]">
-                  فایل: <span className="font-semibold">{lastResult.contribution.fileName}</span> ·
-                  جلد تشخیص‌داده‌شده:{' '}
-                  <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                    {lastResult.contribution.detectedVolumeTitle}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#E2DDD3] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] px-4 py-2 text-center">
-              <p className="text-[11px] font-medium text-[#6B645B] dark:text-[#8E9BB0]">امتیاز مشارکت (Score)</p>
-              <p className="text-2xl font-extrabold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums" dir="ltr">
-                +{lastResult.contribution.score}
-              </p>
-            </div>
-          </div>
-
-          <p className="mb-5 text-sm leading-7 text-[#3E3934] dark:text-[#CBD5E1]">
-            {lastResult.contribution.reasonFa}
-          </p>
-
-          {/* % New vs % Duplicate Visual Bar */}
-          {lastResult.contribution.status !== 'rejected' && (
-            <div className="mb-5 rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-4">
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold">
-                <span className="text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
-                  محتوای جدید (New): {lastResult.contribution.newPercent}%
-                </span>
-                <span className="text-[#7A6A53] tabular-nums">
-                  محتوای تکراری (Duplicate): {lastResult.contribution.duplicatePercent}%
-                </span>
-              </div>
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#E6E0D5] dark:bg-[#1C2532]">
-                <div
-                  className="h-full bg-[#247A4D] transition-all"
-                  style={{ width: `${lastResult.contribution.newPercent}%` }}
-                />
-                <div
-                  className="h-full bg-[#C8B89E] transition-all"
-                  style={{ width: `${lastResult.contribution.duplicatePercent}%` }}
-                />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#5A544C] dark:text-[#A8B3C5] tabular-nums">
-                <span>واحد جدید: {lastResult.contribution.newUnitsCount}</span>
-                <span>ادغام تکمیلی: {lastResult.contribution.mergedUnitsCount}</span>
-                <span>بخش تکراری: {lastResult.contribution.duplicateUnitsCount}</span>
-                <span>توکن هوش مصنوعی مصرف‌شده: {lastResult.contribution.tokensUsed}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Score Breakdown */}
-          {lastResult.contribution.score > 0 && (
-            <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-white dark:bg-[#161D27] px-4 py-3 text-xs text-[#4A453F] dark:text-[#B8C4D6] tabular-nums">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1A1816] dark:text-[#E8ECF2]">
-                <Sparkles className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                جزئیات امتیاز:
-              </span>
-              <span>
-                نوآوری محتوا: <span dir="ltr">+{lastResult.contribution.scoreBreakdown.baseNoveltyScore}</span>
-              </span>
-              {lastResult.contribution.scoreBreakdown.winolsBonus > 0 && (
-                <span className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                  امتیاز ویژه WinOLS (.ols/.kp):{' '}
-                  <span dir="ltr">+{lastResult.contribution.scoreBreakdown.winolsBonus}</span>
-                </span>
-              )}
-              {lastResult.contribution.scoreBreakdown.bountyBonus > 0 && (
-                <span className="font-semibold text-[#9B6F12] dark:text-[#FBBF24]">
-                  پاداش تکمیل نیاز دیتابیس:{' '}
-                  <span dir="ltr">+{lastResult.contribution.scoreBreakdown.bountyBonus}</span>
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Transcript Preview for Audio Uploads */}
-          {lastResult.transcriptPreview && (
-            <div className="mb-5 rounded-xl border border-[#EAE4D9] dark:border-[#263142] bg-[#FAF9F6] dark:bg-[#0D1117] p-3.5">
-              <p className="mb-1 text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                پیش‌نمایش متن تخصصی استخراج‌شده از فایل صوتی:
-              </p>
-              <p className="text-xs leading-6 text-[#4A453F] dark:text-[#B8C4D6]">{lastResult.transcriptPreview}...</p>
-            </div>
-          )}
-
-          {/* Post-Ingest Project Health Monitor & Cross-Reference Routing Report */}
-          {lastResult.projectHealthReport && (
-            <div
-              aria-label="گزارش پایش سلامت پروژه و خوشه‌بندی هوشمند"
-              className="mb-5 rounded-xl border border-[#D8E2EE] dark:border-[#2A3F5C] bg-[#F8FAFC] dark:bg-[#151D28] p-4 text-xs text-[#1A1816] dark:text-[#E8ECF2]"
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EAF2] dark:border-[#263852] pb-2.5">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                  <h4 className="text-sm font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                    ماژول پایش وضعیت پروژه (Project Health Monitor) و خوشه‌بندی هوشمند
-                  </h4>
-                </div>
-                <div className="flex items-center gap-2 tabular-nums">
-                  <span className="rounded-md bg-[#E9F5EE] dark:bg-[#1C2532] px-2.5 py-0.5 font-bold text-[#1F6B43] dark:text-[#6EE7B7]">
-                    شاخص سلامت ساختار: {lastResult.projectHealthReport.healthScorePercent}%
-                  </span>
-                  {lastResult.projectHealthReport.crossReferenceRoutedCount > 0 && (
-                    <span className="rounded-md bg-[#E8EFF8] dark:bg-[#172436] px-2.5 py-0.5 font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">
-                      {lastResult.projectHealthReport.crossReferenceRoutedCount} انتقال تک‌خطی (↗/↙)
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-lg border border-[#E3EAF2] dark:border-[#263852] bg-white dark:bg-[#161D27] p-2.5">
-                  <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">خوشه تخصصی تشخیص‌داده‌شده</p>
-                  <p className="mt-0.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                    {lastResult.projectHealthReport.primaryCluster.clusterTitleFa}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#1E3A5F] dark:text-[#7EB3F5]">
-                    {lastResult.projectHealthReport.primaryCluster.subChapterTitleFa}
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-[#E3EAF2] dark:border-[#263852] bg-white dark:bg-[#161D27] p-2.5">
-                  <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">استاندارد WinOLS 2.24 و حافظه TNM</p>
-                  <p className="mt-0.5 font-bold text-[#1A1816] dark:text-[#E8ECF2]" dir="ltr">
-                    Base Offset: {lastResult.projectHealthReport.winOls224Audit.recommendedBaseOffsetHex}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#5A544C] dark:text-[#A8B3C5]">
-                    {lastResult.projectHealthReport.winOls224Audit.architectureLabelFa}
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-[#E3EAF2] dark:border-[#263852] bg-white dark:bg-[#161D27] p-2.5">
-                  <p className="text-[11px] text-[#6B645B] dark:text-[#8E9BB0]">ممیزی صفر-افت هارنس (Token Accounting)</p>
-                  <p className="mt-0.5 font-bold text-[#1F6B43] dark:text-[#6EE7B7] tabular-nums">
-                    هگز: {lastResult.projectHealthReport.tokenAccounting.outputHexCount}/
-                    {lastResult.projectHealthReport.tokenAccounting.inputHexCount} · DTC:{' '}
-                    {lastResult.projectHealthReport.tokenAccounting.outputDtcCount}/
-                    {lastResult.projectHealthReport.tokenAccounting.inputDtcCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#5A544C] dark:text-[#A8B3C5]">
-                    حفظ ۱۰۰٪ آدرس‌ها و کدهای فنی تأیید شد
-                  </p>
-                </div>
-              </div>
-
-              {lastResult.projectHealthReport.ecuCompletenessSnapshot.length > 0 && (
-                <div className="mb-3 rounded-lg border border-[#E3EAF2] dark:border-[#263852] bg-white dark:bg-[#161D27] p-3">
-                  <p className="mb-2 font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                    ماتریس پوشش ۱۰ پارامتر حیاتی ریمپ در کتابخانه مرجع:
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {lastResult.projectHealthReport.ecuCompletenessSnapshot.slice(0, 4).map((ecu) => (
-                      <div
-                        key={ecu.familyId}
-                        className="flex items-center justify-between rounded-lg border border-[#EFEAE0] dark:border-[#222D3D] bg-[#FAF9F6] dark:bg-[#0D1117] px-3 py-1.5"
-                      >
-                        <span className="font-semibold text-[#1A1816] dark:text-[#E8ECF2]">{ecu.shortNameFa}</span>
-                        <span className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5] tabular-nums">
-                          {ecu.coveragePercent}% ({10 - ecu.missingCount}/10 نقشه)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {lastResult.projectHealthReport.recommendations.length > 0 && (
-                <div className="space-y-2">
-                  <p className="font-bold text-[#1A1816] dark:text-[#E8ECF2]">
-                    پیشنهادهای خودکار بهبود ساختار و تکمیل مرجع:
-                  </p>
-                  {lastResult.projectHealthReport.recommendations.map((rec) => {
-                    const alreadyCreated = createdSuggestedBountyIds.includes(rec.id);
-                    return (
-                      <div
-                        key={rec.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3EAF2] dark:border-[#263852] bg-white dark:bg-[#161D27] p-2.5"
-                      >
-                        <div className="space-y-0.5">
-                          <p className="font-bold text-[#1E3A5F] dark:text-[#7EB3F5]">{rec.titleFa}</p>
-                          <p className="text-[11px] text-[#4A453F] dark:text-[#B8C4D6]">{rec.descriptionFa}</p>
-                        </div>
-                        {rec.suggestedBounty && (
-                          <button
-                            type="button"
-                            disabled={alreadyCreated || creatingSuggestedBountyId === rec.id}
-                            onClick={() => handleCreateSuggestedBounty(rec.id, rec.suggestedBounty!)}
-                            className=" whitespace-nowrap rounded-lg border border-[#C9B37E] bg-[#FDF8EC] dark:bg-[#1C2532] px-3 py-1.5 text-[11px] font-bold text-[#7A5712] hover:bg-[#F8EDD4] dark:hover:bg-[#3A2C14] disabled:opacity-60"
-                          >
-                            {alreadyCreated
-                              ? 'در لیست نیازها ثبت شد ✓'
-                              : creatingSuggestedBountyId === rec.id
-                                ? 'در حال ثبت...'
-                                : `+ ثبت خودکار در لیست نیازها (+${rec.suggestedBounty.bonusScore} امتیاز)`}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Workspace Sync & Quick Navigation Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A544C] dark:text-[#A8B3C5]">
-              <span className="inline-flex items-center gap-1.5">
-                <HardDrive className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                {lastResult.contribution.driveWebViewLink ? (
-                  <a
-                    href={lastResult.contribution.driveWebViewLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-[#1E3A5F] dark:text-[#7EB3F5] underline"
-                  >
-                    باز کردن در Google Drive
-                  </a>
-                ) : (
-                  <span>ذخیره‌شده در سامانه (آماده ارسال به Drive)</span>
-                )}
-              </span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1.5">
-                <Table2 className="h-3.5 w-3.5 text-[#1E3A5F] dark:text-[#7EB3F5]" />
-                {lastResult.contribution.sheetSynced
-                  ? 'ثبت‌شده در Google Sheets'
-                  : 'در صف همگام‌سازی Google Sheets'}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {lastResult.contribution.detectedVolumeId &&
-                lastResult.contribution.status !== 'rejected' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenLibraryVolume(lastResult.contribution.detectedVolumeId!)
-                    }
-                    className="whitespace-nowrap rounded-xl border border-[#D8D2C5] dark:border-[#334155] bg-white dark:bg-[#161D27] px-3.5 py-2 text-xs font-semibold text-[#1A1816] dark:text-[#E8ECF2] hover:bg-[#F5F2EB] dark:hover:bg-[#232E3E]"
-                  >
-                    مشاهده در کتابخانه مرجع
-                  </button>
-                )}
-
-              {!lastResult.contribution.sheetSynced && (
-                <button
-                  type="button"
-                  disabled={syncingWorkspace}
-                  onClick={handleManualWorkspaceSyncClick}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162C49] dark:hover:bg-[#356CB8] disabled:opacity-60"
-                >
-                  {syncingWorkspace ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CloudUpload className="h-3.5 w-3.5" />
-                  )}
-                  {lastResult.contribution.status === 'added' ||
-                  lastResult.contribution.status === 'partial_merge'
-                    ? 'ذخیره در Drive و ثبت در Google Sheets'
-                    : 'ثبت گزارش در Google Sheets'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {workspaceNotice && (
-            <p className="mt-3 rounded-lg bg-[#F3F6FA] dark:bg-[#152030] px-3 py-2 text-xs text-[#1E3A5F] dark:text-[#7EB3F5]">
-              {workspaceNotice}
-            </p>
-          )}
-        </section>
+          result={lastResult}
+          workspaceNotice={workspaceNotice}
+          syncingWorkspace={syncingWorkspace}
+          creatingSuggestedBountyId={creatingSuggestedBountyId}
+          createdSuggestedBountyIds={createdSuggestedBountyIds}
+          onOpenLibraryVolume={onOpenLibraryVolume}
+          onManualWorkspaceSyncClick={handleManualWorkspaceSyncClick}
+          onCreateSuggestedBounty={handleCreateSuggestedBounty}
+          onResetForNew={() => {
+            setLastResult(null);
+            setWorkspaceNotice(null);
+            setErrorMsg(null);
+          }}
+        />
       )}
     </div>
   );

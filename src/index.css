@@ -15,6 +15,8 @@
     --text-primary: #1A1816;
     --scrollbar-thumb: #D6D0C4;
     --scrollbar-thumb-hover: #A8A092;
+    --reader-font-size: 15.5px;
+    --reader-line-height: 1.95;
   }
 
   html.dark {
@@ -49,10 +51,16 @@
 
   code,
   pre,
-  .font-mono-ltr {
+  .font-mono-ltr,
+  .bidi-isolate-ltr {
     font-family: var(--font-mono-code);
     direction: ltr;
     unicode-bidi: isolate;
+  }
+
+  .bidi-isolate-ltr {
+    display: inline-block;
+    white-space: nowrap;
   }
 
   .katex,
@@ -67,6 +75,52 @@
     overflow-y: hidden;
     padding: 0.2rem 0;
   }
+}
+
+/* Mobile Safe Area & Touch Scrolling Helpers */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+.touch-pan-y {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.modal-open {
+  overflow: hidden !important;
+  touch-action: none;
+}
+
+/* Responsive Table Horizontal Scroll & Zero Overflow Helpers */
+.mobile-responsive-table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Editorial Reading Canvas Typography & Anchor Scroll Offset */
+.editorial-reading-canvas h2,
+.editorial-reading-canvas h3,
+.editorial-reading-canvas h4,
+.editorial-reading-canvas h5,
+.editorial-reading-canvas [data-anchor-id] {
+  scroll-margin-top: 84px;
+}
+
+.editorial-reading-canvas p {
+  text-wrap: pretty;
+}
+
+.editorial-reading-canvas h1,
+.editorial-reading-canvas h2,
+.editorial-reading-canvas h3 {
+  text-wrap: balance;
 }
 
 /* Custom subtle scrollbars for editorial sidebars */

@@ -1035,7 +1035,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               </div>
 
               {/* Quick 1-click Role Presets + Bulk Delete Action */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#D4E0EE] pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#D4E0EE] dark:border-[#2A3F5C] pt-2">
                 <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
@@ -1068,7 +1068,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   data-testid="sidebar-bulk-delete-btn"
                   disabled={processing}
                   onClick={handleBulkDeleteSelectedFiles}
-                  className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#E6CFC2] bg-[#FEF2F2] dark:bg-[#161D27] px-2.5 py-1 text-[10.5px] font-extrabold text-[#9A3412] hover:bg-[#FEE2E2] dark:hover:bg-[#3A1C1C] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                  className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#E6CFC2] dark:border-[#5C2626] bg-[#FEF2F2] dark:bg-[#2D1616] px-2.5 py-1 text-[10.5px] font-extrabold text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#FEE2E2] dark:hover:bg-[#3A1C1C] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
                   <Trash2 className="h-3 w-3 shrink-0" />
                   <span>حذف گروهی ({toPersianDigits(selectedQueueIds.length)})</span>

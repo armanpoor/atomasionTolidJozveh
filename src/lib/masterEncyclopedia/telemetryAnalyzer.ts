@@ -513,7 +513,7 @@ export function evaluateAutomotivePhysicalGuards(rawText: string): AutomotivePhy
       );
     if (mentionsWot) {
       const isNegativeOrWarningContext =
-        /(?:نباید|ممنوع|هرگز|خطر|ذوب|فاجعه|کپ|فابریک|استوک|یورو\s*[۴۵۶456]|کارخانه|never|do\s+not|avoid|melt|stock|factory)/i.test(
+        /(?:نباید|ممنوع|هرگز|خطر|ذوب|فاجعه|تله|هشدار|غیراصولی|انفجار|منفجر|نابودی|شکست|کوبش|اشتباه|غلط|بسیار\s*رقیق|کپ|فابریک|استوک|یورو\s*[۴۵۶456]|کارخانه|never|do\s+not|avoid|melt|stock|factory)/i.test(
           clause
         );
       const isRecommendationContext =
@@ -531,6 +531,12 @@ export function evaluateAutomotivePhysicalGuards(rawText: string): AutomotivePhy
         const maxSafeAfr = isTurboCtx ? 12.2 : 13.0;
         for (const m of wotAfrMatches) {
           const val = Number(m[1] || m[2]);
+          const mIdx = m.index ?? 0;
+          const localWindow = clause.slice(Math.max(0, mIdx - 55), Math.min(clause.length, mIdx + m[0].length + 45));
+          const isExplicitIdleOrCruiseRegime =
+            /(?:درجا|سرگاز|استوکیومتری|کروز|کم[\s\u200c]*بار|حلقه[\s\u200c]*بسته|idle|cruise|stoich)/i.test(localWindow) &&
+            !/(?:wot|wide\s+open\s+throttle|full\s*load|بار\s*کامل|تخته[\s\u200c]*گاز|تخت[\s\u200c]*گاز)/i.test(localWindow);
+          if (isExplicitIdleOrCruiseRegime) continue;
           if (Number.isFinite(val) && val > maxSafeAfr && val <= 18.0) {
             issues.push({
               id: `phys-wot-lean-${idx}-${val}`,

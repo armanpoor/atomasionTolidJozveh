@@ -222,6 +222,25 @@ function PrintBlock({
 
     case 'figure': {
       const figTheme = SPECIAL_FRAME_THEMES.figure;
+      if (block.imageUrl) {
+        return (
+          <figure className="print-avoid-break my-4 overflow-hidden rounded-lg border border-[#D4CEC2] bg-[#FCFBF8]">
+            <div className="p-2.5">
+              <img
+                src={block.imageUrl}
+                alt={block.caption}
+                className="mx-auto max-h-[300px] w-auto object-contain"
+              />
+            </div>
+            <figcaption className="border-t border-[#E4DFD4] bg-[#F4F1EA] px-3 py-1.5 text-center text-[0.82em] font-bold text-[#1E3A5F]">
+              {block.caption}
+              {block.description ? (
+                <div className="mt-0.5 text-[0.9em] font-normal text-[#44403C]">{block.description}</div>
+              ) : null}
+            </figcaption>
+          </figure>
+        );
+      }
       return (
         <div
           className={`print-avoid-break my-4 overflow-hidden rounded-lg border ${figTheme.outerBorderClass} ${figTheme.bodyBgClass}`}

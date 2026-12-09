@@ -106,7 +106,7 @@ export interface FigureBlock extends BlockProvenance {
   id: string;
   caption: string;
   description: string;
-  imageStrategy?: 'WEB_SEARCH' | 'AI_PLACEHOLDER';
+  imageStrategy?: 'WEB_SEARCH' | 'AI_PLACEHOLDER' | 'LOCAL_ASSET';
   resolutionStatus?: 'pending' | 'resolved_web' | 'ai_placeholder' | 'fallback_placeholder';
   anchorId?: string;
   searchQuery?: string;

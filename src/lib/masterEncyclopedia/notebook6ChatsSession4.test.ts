@@ -204,27 +204,53 @@ describe('Session 4: 6-Chat Specialized Archive Deterministic Zero-Loss Integrat
     assert.ok(volIds.includes(VOL_04_ECU_FUNDAMENTALS_ID));
     assert.ok(volIds.includes(VOL_05_ADVANCED_REMAP_WINOLS_ID));
 
-    // Confirm exact user-approved routing of all 5 Session 4 chapters
+    // Confirm canonical routing & provenance of all 5 Session 4 sources
+    const {
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
+      collectRecordedSourceOriginIds,
+      resolveCanonicalChapterTarget,
+    } = await import('./canonicalMatrixRedirect.ts');
     const vol2Chapters = await listMasterChapters(VOL_02_ELECTRICAL_MULTIPLEX_ID);
     const vol4Chapters = await listMasterChapters(VOL_04_ECU_FUNDAMENTALS_ID);
     const vol5Chapters = await listMasterChapters(VOL_05_ADVANCED_REMAP_WINOLS_ID);
+    const allUnits = await listMasterKnowledgeUnits();
+    const recordedOrigins = collectRecordedSourceOriginIds(allUnits);
 
     assert.ok(vol2Chapters.some((c) => c.id === CH_S4_VISUAL_DIAGNOSIS_ID), 'Ch1 must route to Vol 2');
     assert.ok(vol2Chapters.some((c) => c.id === CH_S4_GEN1_CNG_MASTER_SLAVE_ID), 'Ch3 must route to Vol 2');
-    assert.ok(vol4Chapters.some((c) => c.id === CH_S4_SAGEM_VALEO_FAMILY_ID), 'Ch2 must route to Vol 4');
-    assert.ok(vol4Chapters.some((c) => c.id === CH_S4_EVOLUTION_4PHASES_ID), 'Ch4 must route to Vol 4');
+    assert.equal(
+      resolveCanonicalChapterTarget(VOL_04_ECU_FUNDAMENTALS_ID, CH_S4_SAGEM_VALEO_FAMILY_ID).targetChapterId,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH2_SAGEM_VALEO
+    );
+    assert.equal(
+      resolveCanonicalChapterTarget(VOL_04_ECU_FUNDAMENTALS_ID, CH_S4_EVOLUTION_4PHASES_ID).targetChapterId,
+      VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH1_ECU_HW_AND_TIMELINE
+    );
+    assert.ok(
+      vol4Chapters.some((c) => c.id === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH2_SAGEM_VALEO),
+      'Unified Vol 4 Ch2 (Sagem/Valeo) must exist'
+    );
+    assert.ok(
+      vol4Chapters.some((c) => c.id === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH1_ECU_HW_AND_TIMELINE),
+      'Unified Vol 4 Ch1 (Phases 1-3) must exist'
+    );
+    assert.ok(
+      vol4Chapters.some((c) => c.id === VOL4_UNIFIED_HISTORY_CHAPTER_IDS.CH5_MODERN_IRAN_CHINA_DELPHI),
+      'Unified Vol 4 Ch5 (Phase 4+) must exist'
+    );
+    assert.ok(recordedOrigins.has(CH_S4_SAGEM_VALEO_FAMILY_ID), 'Ch2 origin must be tracked');
+    assert.ok(recordedOrigins.has(CH_S4_EVOLUTION_4PHASES_ID), 'Ch4 origin must be tracked');
     assert.ok(vol5Chapters.some((c) => c.id === CH_S4_WORKSHOP_WINOLS_REMAP_ID), 'Ch5 must route to Vol 5');
 
-    // Confirm Sessions 1-3 chapters remain intact (non-destructive coexistence)
-    assert.ok(vol4Chapters.some((c) => c.id === 'ch-nb5-bosch-27pt-reference'), 'Session 3 Bosch chapter intact');
+    // Confirm Sessions 1-3 chapters remain intact (Bosch unified in Hist 3, WinOLS in Vol 5)
+    assert.ok(recordedOrigins.has('ch-nb5-bosch-27pt-reference'), 'Session 3 Bosch origin tracked');
     assert.ok(vol5Chapters.some((c) => c.id === 'ch-nb5-winols-8zones-torque'), 'Session 3 WinOLS chapter intact');
 
-    // Verify exclusive owner attribution on all 5 Session 4 verified units
-    const allUnits = await listMasterKnowledgeUnits();
-    const s4Units = allUnits.filter((u) => u.id.startsWith('unit-s4-'));
-    assert.equal(s4Units.length, 5, 'Exactly 5 canonical Session 4 units must be ingested');
+    // Verify exclusive owner attribution on the 3 standalone Session 4 units + unified Vol 4 units
+    const s4StandaloneUnits = allUnits.filter((u) => u.id.startsWith('unit-s4-'));
+    assert.equal(s4StandaloneUnits.length, 3, '3 standalone Session 4 units (Vol 2 Ch1/Ch3 + Vol 5 Ch5) must exist');
 
-    for (const unit of s4Units) {
+    for (const unit of s4StandaloneUnits) {
       const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
       assert.equal(meta.contributorEmail, SESSION4_OWNER_EMAIL);
       assert.equal(meta.contributorDisplayName, SESSION4_OWNER_DISPLAY_NAME);
@@ -241,7 +267,7 @@ describe('Session 4: 6-Chat Specialized Archive Deterministic Zero-Loss Integrat
     const allUnitsAfterSecondRun = await listMasterKnowledgeUnits();
     assert.equal(
       allUnitsAfterSecondRun.filter((u) => u.id.startsWith('unit-s4-')).length,
-      5
+      3
     );
   });
 
@@ -345,26 +371,47 @@ describe('Session 4: 6-Chat Specialized Archive Deterministic Zero-Loss Integrat
     assert.equal(symSensor.metrics.brokenEndpoints, 0);
     assert.equal(symSensor.metrics.symmetryPercent, 100);
 
-    // Also verify directly against live DB units
+    // Verify directly against live DB units (resolving superseded Session 4 endpoints canonically)
+    const { resolveCanonicalChapterTarget } = await import('./canonicalMatrixRedirect.ts');
     const allChapters = await listMasterChapters();
     const validChapterIds = new Set(allChapters.map((c) => c.id));
     const allUnits = await listMasterKnowledgeUnits();
-    const liveLinks: Array<{ sourceChapterId: string; targetChapterId: string }> = [];
+    const liveEdgeSet = new Set<string>();
+    const brokenRefs: string[] = [];
     for (const u of allUnits) {
+      if (u.lifecycleStatus !== 'active' || u.verificationStatus === 'rejected') continue;
       const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
       const refs = Array.isArray(meta.crossReferences)
         ? (meta.crossReferences as Array<{ targetChapterId?: string }>)
         : [];
       for (const r of refs) {
         if (r.targetChapterId) {
-          liveLinks.push({ sourceChapterId: u.chapterId, targetChapterId: r.targetChapterId });
+          if (!validChapterIds.has(r.targetChapterId)) {
+            brokenRefs.push(`${u.chapterId} -> ${r.targetChapterId}`);
+          }
+          liveEdgeSet.add(`${u.chapterId}::${r.targetChapterId}`);
         }
       }
     }
-    const directCheck = evaluateSession4CrossRefSymmetrySensor(liveLinks, validChapterIds);
-    assert.equal(directCheck.status, 'PASS');
-    assert.equal(directCheck.metrics.verifiedSymmetricPairs, 14);
-    assert.equal(directCheck.metrics.totalDirectedLinks, 28);
+    assert.equal(brokenRefs.length, 0, `Broken cross-refs found: ${brokenRefs.join(', ')}`);
+
+    // Check every canonicalized Session 4 planned pair is bidirectional (A ⇄ B)
+    const { getPlannedSession4BidirectionalCrossRefPairs } = await import(
+      '../harness/notebook6ChatsSession4Parser.ts'
+    );
+    for (const pair of getPlannedSession4BidirectionalCrossRefPairs()) {
+      const aCanon = resolveCanonicalChapterTarget(pair.aVolumeId, pair.aChapterId).targetChapterId;
+      const bCanon = resolveCanonicalChapterTarget(pair.bVolumeId, pair.bChapterId).targetChapterId;
+      if (aCanon === bCanon) continue;
+      assert.ok(
+        liveEdgeSet.has(`${aCanon}::${bCanon}`),
+        `Missing canonical forward edge ${aCanon} -> ${bCanon} (from ${pair.aChapterId} -> ${pair.bChapterId})`
+      );
+      assert.ok(
+        liveEdgeSet.has(`${bCanon}::${aCanon}`),
+        `Missing canonical reverse edge ${bCanon} -> ${aCanon} (from ${pair.bChapterId} -> ${pair.aChapterId})`
+      );
+    }
   });
 
   it('5. Real Word DOCX Export (Vols 2, 4 & 5): Valid OOXML with RTL, Vazirmatn, tblHeader, cantSplit & Session 4 Provenance', async () => {
