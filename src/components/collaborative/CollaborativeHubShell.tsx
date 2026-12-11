@@ -1,28 +1,52 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CloudUpload,
   LayoutGrid,
+  Loader2,
   LogOut,
   Search,
 } from 'lucide-react';
 import type { ApiClient } from '../../lib/apiClient';
 import type { KnowledgeWishlistItem } from '../../lib/collaboration/platformTypes';
-import { ContributeUploadPanel } from './ContributeUploadPanel';
 import { ReferenceLibraryPanel } from './ReferenceLibraryPanel';
-import { DriveBrowserPanel } from './DriveBrowserPanel';
-import { SheetsReportPanel } from './SheetsReportPanel';
-import { UnifiedSearchPanel } from './UnifiedSearchPanel';
-import { CommunityLeaderboardWishlistPanel } from './CommunityLeaderboardWishlistPanel';
-import { OwnerControlPanel } from './OwnerControlPanel';
-import { SequentialVolumePipelinePanel } from './SequentialVolumePipelinePanel';
 import {
   WorkspaceConfirmModal,
   type WorkspaceConfirmRequest,
 } from './WorkspaceConfirmModal';
-import { QuickSearchCommandModal } from './QuickSearchCommandModal';
-import { MoreFeaturesSheet } from './MoreFeaturesSheet';
+
+const ContributeUploadPanel = lazy(() =>
+  import('./ContributeUploadPanel').then((m) => ({ default: m.ContributeUploadPanel }))
+);
+const DriveBrowserPanel = lazy(() =>
+  import('./DriveBrowserPanel').then((m) => ({ default: m.DriveBrowserPanel }))
+);
+const SheetsReportPanel = lazy(() =>
+  import('./SheetsReportPanel').then((m) => ({ default: m.SheetsReportPanel }))
+);
+const UnifiedSearchPanel = lazy(() =>
+  import('./UnifiedSearchPanel').then((m) => ({ default: m.UnifiedSearchPanel }))
+);
+const CommunityLeaderboardWishlistPanel = lazy(() =>
+  import('./CommunityLeaderboardWishlistPanel').then((m) => ({
+    default: m.CommunityLeaderboardWishlistPanel,
+  }))
+);
+const OwnerControlPanel = lazy(() =>
+  import('./OwnerControlPanel').then((m) => ({ default: m.OwnerControlPanel }))
+);
+const SequentialVolumePipelinePanel = lazy(() =>
+  import('./SequentialVolumePipelinePanel').then((m) => ({
+    default: m.SequentialVolumePipelinePanel,
+  }))
+);
+const QuickSearchCommandModal = lazy(() =>
+  import('./QuickSearchCommandModal').then((m) => ({ default: m.QuickSearchCommandModal }))
+);
+const MoreFeaturesSheet = lazy(() =>
+  import('./MoreFeaturesSheet').then((m) => ({ default: m.MoreFeaturesSheet }))
+);
 import {
   computeMoreMenuBadgeCount,
   DEFAULT_HUB_TAB,
@@ -44,6 +68,8 @@ interface Props {
   userPhotoUrl?: string | null;
   isGuest: boolean;
   workspaceAccessToken: string | null;
+  workspaceError?: string | null;
+  workspaceAccountEmail?: string | null;
   canManageEncyclopedia?: boolean;
   onConnectWorkspace: () => Promise<string | null>;
   onSignOut: () => void;
@@ -63,6 +89,13 @@ const SECONDARY_TAB_LABELS: Partial<Record<CollabTabId, string>> = {
   owner: 'پنل کنترل مالک',
 };
 
+const TabPanelFallback: React.FC = () => (
+  <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-[#E2DDD3] dark:border-[#263142] bg-white/80 dark:bg-[#161D27]/80 p-8 text-xs font-medium text-[#5A544C] dark:text-[#94A3B8]">
+    <Loader2 className="ml-2 h-4 w-4 animate-spin text-[#1E3A5F] dark:text-[#7EB3F5]" />
+    در حال بارگذاری بخش...
+  </div>
+);
+
 export const CollaborativeHubShell: React.FC<Props> = ({
   apiClient,
   userDisplayName,
@@ -70,6 +103,8 @@ export const CollaborativeHubShell: React.FC<Props> = ({
   userPhotoUrl = null,
   isGuest,
   workspaceAccessToken,
+  workspaceError = null,
+  workspaceAccountEmail = null,
   canManageEncyclopedia,
   onConnectWorkspace,
   onSignOut,
@@ -377,40 +412,44 @@ export const CollaborativeHubShell: React.FC<Props> = ({
         )}
 
         {activeTab === 'pipeline' && (
-          <SequentialVolumePipelinePanel
-            apiClient={apiClient}
-            onPublishedToLibrary={(volumeId) => {
-              triggerRefresh();
-              setSelectedLibraryTarget({ volumeId, chapterId: null });
-              setActiveTab('library');
-            }}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <SequentialVolumePipelinePanel
+              apiClient={apiClient}
+              onPublishedToLibrary={(volumeId) => {
+                triggerRefresh();
+                setSelectedLibraryTarget({ volumeId, chapterId: null });
+                setActiveTab('library');
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'contribute' && (
-          <ContributeUploadPanel
-            apiClient={apiClient}
-            workspaceAccessToken={workspaceAccessToken}
-            onConnectWorkspace={onConnectWorkspace}
-            workspaceConfig={
-              bootstrap?.workspaceConfig || {
-                driveRootFolderId: null,
-                driveRootFolderName: 'دیتابیس مرجع تخصصی خودرو',
-                sheetsSpreadsheetId: null,
-                sheetsSpreadsheetUrl: null,
-                sheetsTabName: 'گزارش مشارکت‌ها',
+          <Suspense fallback={<TabPanelFallback />}>
+            <ContributeUploadPanel
+              apiClient={apiClient}
+              workspaceAccessToken={workspaceAccessToken}
+              onConnectWorkspace={onConnectWorkspace}
+              workspaceConfig={
+                bootstrap?.workspaceConfig || {
+                  driveRootFolderId: null,
+                  driveRootFolderName: 'دیتابیس مرجع تخصصی خودرو',
+                  sheetsSpreadsheetId: null,
+                  sheetsSpreadsheetUrl: null,
+                  sheetsTabName: 'گزارش مشارکت‌ها',
+                }
               }
-            }
-            activeBounty={activeBounty}
-            onClearBounty={() => setActiveBounty(null)}
-            onContributionCompleted={triggerRefresh}
-            onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
-            onOpenLibraryVolume={(volumeId) => {
-              setSelectedLibraryTarget({ volumeId, chapterId: null });
-              setActiveTab('library');
-            }}
-            isOwner={Boolean(bootstrap?.isOwner)}
-          />
+              activeBounty={activeBounty}
+              onClearBounty={() => setActiveBounty(null)}
+              onContributionCompleted={triggerRefresh}
+              onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
+              onOpenLibraryVolume={(volumeId) => {
+                setSelectedLibraryTarget({ volumeId, chapterId: null });
+                setActiveTab('library');
+              }}
+              isOwner={Boolean(bootstrap?.isOwner)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'library' && (
@@ -431,67 +470,79 @@ export const CollaborativeHubShell: React.FC<Props> = ({
         )}
 
         {activeTab === 'drive' && (
-          <DriveBrowserPanel
-            apiClient={apiClient}
-            workspaceAccessToken={workspaceAccessToken}
-            onConnectWorkspace={onConnectWorkspace}
-            onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
-            onWorkspaceOrganized={triggerRefresh}
-            onOpenLibraryVolume={(volumeId, chapterId) => {
-              setSelectedLibraryTarget({ volumeId, chapterId: chapterId || null });
-              setActiveTab('library');
-            }}
-            isOwner={Boolean(bootstrap?.isOwner)}
-            refreshSignal={refreshSignal}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <DriveBrowserPanel
+              apiClient={apiClient}
+              workspaceAccessToken={workspaceAccessToken}
+              workspaceError={workspaceError}
+              workspaceAccountEmail={workspaceAccountEmail}
+              onConnectWorkspace={onConnectWorkspace}
+              onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
+              onWorkspaceOrganized={triggerRefresh}
+              onOpenLibraryVolume={(volumeId, chapterId) => {
+                setSelectedLibraryTarget({ volumeId, chapterId: chapterId || null });
+                setActiveTab('library');
+              }}
+              isOwner={Boolean(bootstrap?.isOwner)}
+              refreshSignal={refreshSignal}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'sheets' && (
-          <SheetsReportPanel
-            apiClient={apiClient}
-            workspaceAccessToken={workspaceAccessToken}
-            onConnectWorkspace={onConnectWorkspace}
-            driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
-            onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
-            refreshSignal={refreshSignal}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <SheetsReportPanel
+              apiClient={apiClient}
+              workspaceAccessToken={workspaceAccessToken}
+              onConnectWorkspace={onConnectWorkspace}
+              driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
+              onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
+              refreshSignal={refreshSignal}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'search' && (
-          <UnifiedSearchPanel
-            apiClient={apiClient}
-            initialQuery={submittedSearchQuery}
-            workspaceAccessToken={workspaceAccessToken}
-            driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
-            onConnectWorkspace={onConnectWorkspace}
-            onOpenChapter={(volumeId, chapterId, anchorId) => {
-              setSelectedLibraryTarget({ volumeId, chapterId, anchorId: anchorId ?? null });
-              setActiveTab('library');
-            }}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <UnifiedSearchPanel
+              apiClient={apiClient}
+              initialQuery={submittedSearchQuery}
+              workspaceAccessToken={workspaceAccessToken}
+              driveRootFolderId={bootstrap?.workspaceConfig.driveRootFolderId || null}
+              onConnectWorkspace={onConnectWorkspace}
+              onOpenChapter={(volumeId, chapterId, anchorId) => {
+                setSelectedLibraryTarget({ volumeId, chapterId, anchorId: anchorId ?? null });
+                setActiveTab('library');
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'community' && (
-          <CommunityLeaderboardWishlistPanel
-            apiClient={apiClient}
-            isOwner={Boolean(bootstrap?.isOwner)}
-            onFulfillBounty={(item) => {
-              setActiveBounty(item);
-              setActiveTab('contribute');
-            }}
-            refreshSignal={refreshSignal}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <CommunityLeaderboardWishlistPanel
+              apiClient={apiClient}
+              isOwner={Boolean(bootstrap?.isOwner)}
+              onFulfillBounty={(item) => {
+                setActiveBounty(item);
+                setActiveTab('contribute');
+              }}
+              refreshSignal={refreshSignal}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'owner' && bootstrap?.isOwner && (
-          <OwnerControlPanel
-            apiClient={apiClient}
-            workspaceAccessToken={workspaceAccessToken}
-            onConnectWorkspace={onConnectWorkspace}
-            onSettingsUpdated={triggerRefresh}
-            onOpenAdvancedAdminModal={onOpenAdvancedAdminModal}
-            onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
-          />
+          <Suspense fallback={<TabPanelFallback />}>
+            <OwnerControlPanel
+              apiClient={apiClient}
+              workspaceAccessToken={workspaceAccessToken}
+              onConnectWorkspace={onConnectWorkspace}
+              onSettingsUpdated={triggerRefresh}
+              onOpenAdvancedAdminModal={onOpenAdvancedAdminModal}
+              onRequestWorkspaceConfirm={(req) => setConfirmReq(req)}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -566,38 +617,48 @@ export const CollaborativeHubShell: React.FC<Props> = ({
       </nav>
 
       {/* Quick Search Command Modal (Ctrl/Cmd + K) */}
-      <QuickSearchCommandModal
-        open={quickSearchOpen}
-        initialQuery={submittedSearchQuery}
-        apiClient={apiClient}
-        bootstrap={bootstrap}
-        onClose={() => setQuickSearchOpen(false)}
-        onSelectTab={(tab) => setActiveTab(tab)}
-        onOpenFullSearch={(query) => {
-          setSubmittedSearchQuery(query);
-          setActiveTab('search');
-        }}
-        onOpenChapter={(volumeId, chapterId, anchorId) => {
-          setSelectedLibraryTarget({ volumeId, chapterId, anchorId: anchorId ?? null });
-          setActiveTab('library');
-        }}
-      />
+      {quickSearchOpen && (
+        <Suspense fallback={null}>
+          <QuickSearchCommandModal
+            open={quickSearchOpen}
+            initialQuery={submittedSearchQuery}
+            apiClient={apiClient}
+            bootstrap={bootstrap}
+            onClose={() => setQuickSearchOpen(false)}
+            onSelectTab={(tab) => setActiveTab(tab)}
+            onOpenFullSearch={(query) => {
+              setSubmittedSearchQuery(query);
+              setActiveTab('search');
+            }}
+            onOpenChapter={(volumeId, chapterId, anchorId) => {
+              setSelectedLibraryTarget({ volumeId, chapterId, anchorId: anchorId ?? null });
+              setActiveTab('library');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Unified "سایر امکانات" Drawer (Desktop) & Bottom Sheet (Mobile) */}
-      <MoreFeaturesSheet
-        open={moreSheetOpen}
-        activeTab={activeTab}
-        bootstrap={bootstrap}
-        workspaceAccessToken={workspaceAccessToken}
-        hasSkillStudioModal={Boolean(onOpenSkillStudioModal)}
-        hasAdvancedAdminAccess={canManageEncyclopedia}
-        onClose={() => setMoreSheetOpen(false)}
-        onSelectTab={(tab) => setActiveTab(tab)}
-        onConnectWorkspace={onConnectWorkspace}
-        onOpenSkillStudioModal={onOpenSkillStudioModal}
-        onSwitchToPersonalStudio={onSwitchToPersonalStudio}
-        onOpenAdvancedAdminModal={onOpenAdvancedAdminModal}
-      />
+      {moreSheetOpen && (
+        <Suspense fallback={null}>
+          <MoreFeaturesSheet
+            open={moreSheetOpen}
+            activeTab={activeTab}
+            bootstrap={bootstrap}
+            workspaceAccessToken={workspaceAccessToken}
+            workspaceError={workspaceError}
+            workspaceAccountEmail={workspaceAccountEmail}
+            hasSkillStudioModal={Boolean(onOpenSkillStudioModal)}
+            hasAdvancedAdminAccess={canManageEncyclopedia}
+            onClose={() => setMoreSheetOpen(false)}
+            onSelectTab={(tab) => setActiveTab(tab)}
+            onConnectWorkspace={onConnectWorkspace}
+            onOpenSkillStudioModal={onOpenSkillStudioModal}
+            onSwitchToPersonalStudio={onSwitchToPersonalStudio}
+            onOpenAdvancedAdminModal={onOpenAdvancedAdminModal}
+          />
+        </Suspense>
+      )}
 
       {/* Google Workspace Explicit Confirmation Modal */}
       <WorkspaceConfirmModal

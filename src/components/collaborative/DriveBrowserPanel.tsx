@@ -33,7 +33,6 @@ import {
   autoSyncWorkspaceFileToDrive,
   CANONICAL_PROJECT_DRIVE_FOLDERS,
   DOCX_MIME_TYPE,
-  executeDriveOrganizationAndDocxSync,
   findOrCreateDriveFolder,
   isWorkspaceAuthExpiredError,
   listDriveFolderContents,
@@ -41,6 +40,7 @@ import {
   type DriveOrganizationSyncResult,
   type LiveDriveBrowserEntry,
 } from '../../lib/googleWorkspace';
+import type { DriveDocxSyncJobRecord } from '../../lib/collaboration/platformTypes';
 import {
   DriveProjectSummaryModal,
   type ProjectVolumeSummaryItem,
@@ -54,6 +54,8 @@ type StructureAuditPayload = Awaited<
 interface Props {
   apiClient: ApiClient;
   workspaceAccessToken: string | null;
+  workspaceError?: string | null;
+  workspaceAccountEmail?: string | null;
   onConnectWorkspace: () => Promise<string | null>;
   onRequestWorkspaceConfirm?: (req: WorkspaceConfirmRequest) => void;
   onWorkspaceOrganized?: () => void;
@@ -65,6 +67,8 @@ interface Props {
 export const DriveBrowserPanel: React.FC<Props> = ({
   apiClient,
   workspaceAccessToken,
+  workspaceError = null,
+  workspaceAccountEmail = null,
   onConnectWorkspace,
   onRequestWorkspaceConfirm,
   onWorkspaceOrganized,
@@ -86,15 +90,16 @@ export const DriveBrowserPanel: React.FC<Props> = ({
   const [downloadingVolId, setDownloadingVolId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  // Google Drive Organization + Batch .docx Sync state
-  const [syncBusy, setSyncBusy] = useState(false);
-  const [syncProgress, setSyncProgress] = useState<{
-    messageFa: string;
-    step: number;
-    totalSteps: number;
-  } | null>(null);
+  // Google Drive Organization + Batch .docx Background Job state
+  const [startingSync, setStartingSync] = useState(false);
+  const [activeJob, setActiveJob] = useState<DriveDocxSyncJobRecord | null>(null);
   const [syncResult, setSyncResult] = useState<DriveOrganizationSyncResult | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const prevJobStatusRef = useRef<DriveDocxSyncJobRecord['status'] | null>(null);
+  const syncBusy =
+    startingSync ||
+    activeJob?.status === 'queued' ||
+    activeJob?.status === 'running';
 
   // Filters
   const [query, setQuery] = useState('');
@@ -184,12 +189,71 @@ export const DriveBrowserPanel: React.FC<Props> = ({
     }
   };
 
+  const applySyncedJobSnapshot = (job: DriveDocxSyncJobRecord | null) => {
+    const prevStatus = prevJobStatusRef.current;
+    setActiveJob(job);
+    if (!job) {
+      prevJobStatusRef.current = null;
+      return;
+    }
+    prevJobStatusRef.current = job.status;
+
+    if (job.rootFolderId) {
+      setDriveRootFolderId(job.rootFolderId);
+    }
+    if (job.rootFolderName) {
+      setDriveRootFolderName(job.rootFolderName);
+    }
+
+    if (job.status === 'completed' && job.result) {
+      setSyncResult(job.result);
+      setSyncError(null);
+      if (prevStatus === 'queued' || prevStatus === 'running') {
+        void loadIndex();
+        void loadStructureAudit();
+        if (viewMode === 'live_drive' && job.result.rootFolder.id) {
+          setLiveFolderId(job.result.rootFolder.id);
+          setLiveFolderStack([
+            { id: job.result.rootFolder.id, name: job.result.rootFolder.name },
+          ]);
+          void loadLiveDrive(job.result.rootFolder.id);
+        }
+        onWorkspaceOrganized?.();
+      }
+    } else if (job.status === 'failed') {
+      setSyncError(job.errorMessage || job.messageFa);
+    } else if (job.status === 'paused_needs_reauth') {
+      setSyncError(null);
+    }
+  };
+
+  const loadActiveSyncJob = async () => {
+    try {
+      const res = await apiClient.getActiveCollabDriveDocxSyncJob();
+      applySyncedJobSnapshot(res.job);
+    } catch {
+      // Non-fatal if background job endpoint unavailable
+    }
+  };
+
   useEffect(() => {
     setSelectedFolderPath('all');
     void loadIndex();
     void loadStructureAudit();
+    void loadActiveSyncJob();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshSignal, formatFilter, domainFilter]);
+
+  useEffect(() => {
+    if (activeJob?.status !== 'queued' && activeJob?.status !== 'running') {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void loadActiveSyncJob();
+    }, 2000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeJob?.id, activeJob?.status]);
 
   useEffect(() => {
     if (viewMode === 'live_drive' && workspaceAccessToken && liveFolderId) {
@@ -323,82 +387,63 @@ export const DriveBrowserPanel: React.FC<Props> = ({
     const volumes = structureAudit?.volumes || [];
     if (volumes.length === 0) return;
 
-    setSyncBusy(true);
+    setStartingSync(true);
     setSyncError(null);
     setSyncResult(null);
-    setSyncProgress({
-      messageFa: 'در حال آماده‌سازی عملیات ساماندهی و خروجی Word همه جلدها...',
-      step: 1,
-      totalSteps: 3 + volumes.length,
-    });
-
-    const executeWithToken = (activeToken: string) =>
-      executeDriveOrganizationAndDocxSync({
-        accessToken: activeToken,
-        rootFolderId: driveRootFolderId,
-        rootFolderName: driveRootFolderName,
-        volumes: volumes.map((v) => ({
-          id: v.id,
-          volumeNumber: v.volumeNumber,
-          title: v.title,
-          docxFileName: v.docxFileName,
-          googleDocId: v.googleDoc?.googleDocId || null,
-        })),
-        fetchVolumeDocx: (volId) => apiClient.downloadCollabVolumeDocx(volId),
-        onProgress: (messageFa, step, totalSteps) => {
-          setSyncProgress({ messageFa, step, totalSteps });
-        },
-      });
 
     try {
-      let activeToken = token;
-      let result: DriveOrganizationSyncResult;
-      try {
-        result = await executeWithToken(activeToken);
-      } catch (firstErr) {
-        if (isWorkspaceAuthExpiredError(firstErr)) {
-          setSyncProgress({
-            messageFa: 'توکن دسترسی منقضی شده بود؛ در حال تمدید اتصال Google Drive و ادامه کار...',
-            step: 1,
-            totalSteps: 3 + volumes.length,
-          });
-          const refreshed = await onConnectWorkspace();
-          if (!refreshed) {
-            throw firstErr;
-          }
-          activeToken = refreshed;
-          result = await executeWithToken(activeToken);
-        } else {
-          throw firstErr;
-        }
-      }
-
-      setSyncResult(result);
-      setDriveRootFolderId(result.rootFolder.id);
-      setDriveRootFolderName(result.rootFolder.name);
-
-      if (isOwner && result.rootFolder.id && result.rootFolder.id !== driveRootFolderId) {
-        await apiClient
-          .updateCollabOwnerSettings({
-            driveRootFolderId: result.rootFolder.id,
-            driveRootFolderName: result.rootFolder.name,
-          })
-          .catch(() => undefined);
-      }
-
-      if (viewMode === 'live_drive') {
-        setLiveFolderId(result.rootFolder.id);
-        setLiveFolderStack([{ id: result.rootFolder.id, name: result.rootFolder.name }]);
-        await loadLiveDrive(result.rootFolder.id, activeToken);
-      }
-      onWorkspaceOrganized?.();
+      const res = await apiClient.startCollabDriveDocxSyncJob({
+        accessToken: token,
+        rootFolderId: driveRootFolderId,
+        rootFolderName: driveRootFolderName,
+      });
+      prevJobStatusRef.current = res.job.status;
+      setActiveJob(res.job);
+      setActionNotice(
+        'کار خودکار ساخت فایل‌های Word و آپلود در Google Drive روی سرور شروع شد؛ حتی اگر صفحه را ببندید، فرآیند تا پایان ادامه می‌یابد.'
+      );
     } catch (err) {
       setSyncError(
-        err instanceof Error ? err.message : 'خطا در ساماندهی پوشه Google Drive و ساخت فایل‌های Word.'
+        err instanceof Error
+          ? err.message
+          : 'خطا در شروع کار پس‌زمینه ساماندهی Google Drive و ساخت فایل‌های Word.'
       );
     } finally {
-      setSyncBusy(false);
-      setSyncProgress(null);
+      setStartingSync(false);
+    }
+  };
+
+  const handleResumeDriveSyncJob = async () => {
+    if (!activeJob) return;
+    setStartingSync(true);
+    setSyncError(null);
+    try {
+      let token = workspaceAccessToken;
+      if (token) {
+        try {
+          await verifyGoogleWorkspaceConnection({ accessToken: token });
+        } catch (err) {
+          if (isWorkspaceAuthExpiredError(err)) {
+            token = await onConnectWorkspace();
+          }
+        }
+      } else {
+        token = await onConnectWorkspace();
+      }
+      if (!token) return;
+
+      const res = await apiClient.resumeCollabDriveDocxSyncJob(activeJob.id, token);
+      prevJobStatusRef.current = res.job.status;
+      setActiveJob(res.job);
+      setActionNotice(
+        'ادامه خودکار ساخت و آپلود جلدهای باقی‌مانده روی سرور از سر گرفته شد.'
+      );
+    } catch (err) {
+      setSyncError(
+        err instanceof Error ? err.message : 'خطا در ادامه عملیات ساخت و آپلود فایل‌های Word.'
+      );
+    } finally {
+      setStartingSync(false);
     }
   };
 
@@ -424,13 +469,13 @@ export const DriveBrowserPanel: React.FC<Props> = ({
     const confirmReq: WorkspaceConfirmRequest = {
       title: 'مرتب‌سازی پوشه پروژه Google Drive و ساخت/به‌روزرسانی Word (.docx) همه جزوات',
       description:
-        'این عملیات منحصراً داخل پوشه اختصاصی پروژه انجام می‌شود و هیچ دسترسی یا تغییری در فایل‌های شخصی خارج از پوشه پروژه ایجاد نمی‌کند:',
-      actionLabel: 'تأیید، مرتب‌سازی و ساخت Word همه جلدها',
+        'این عملیات منحصراً داخل پوشه اختصاصی پروژه انجام می‌شود و پس از تأیید، به‌صورت کاملاً خودکار در سرور اجرا می‌گردد:',
+      actionLabel: 'تأیید و شروع اجرای خودکار در سرور',
       details: [
         `پوشه ریشه ایزوله: «${driveRootFolderName}»`,
         `پوشه‌بندی ۵ بخشی استاندارد: ${CANONICAL_PROJECT_DRIVE_FOLDERS.wordDocx}، اسناد Docs، پروژه‌های WinOLS، منابع PDF و گزارش‌ها`,
         `ساخت و آپلود/به‌روزرسانی ${volumes.length} فایل Word (.docx) صفحه‌آرایی‌شده (جلد، فهرست، جداول و تصاویر فنی)`,
-        'انتقال فایل‌های پراکنده و اسناد Google Docs متصل به پوشه‌های مرتب پروژه بدون ایجاد نسخه تکراری',
+        'اجرای پیوسته روی سرور: با زدن دکمه تأیید، این پنجره بسته می‌شود و حتی در صورت بستن صفحه یا مرورگر، عملیات تا آپلود آخرین جلد در Google Drive ادامه می‌یابد.',
       ],
       onConfirm: () => runDriveOrganizationFlow(resolvedToken),
     };
@@ -523,11 +568,20 @@ export const DriveBrowserPanel: React.FC<Props> = ({
 
   const handleSwitchToLiveDrive = async () => {
     setViewMode('live_drive');
+    setLiveError(null);
     let token = workspaceAccessToken;
-    if (!token) {
+    if (token) {
+      try {
+        await verifyGoogleWorkspaceConnection({ accessToken: token });
+      } catch (err) {
+        if (isWorkspaceAuthExpiredError(err)) {
+          token = await onConnectWorkspace();
+        }
+      }
+    } else {
       token = await onConnectWorkspace();
-      if (!token) return;
     }
+    if (!token) return;
 
     if (driveRootFolderId) {
       setLiveFolderId(driveRootFolderId);
@@ -550,10 +604,25 @@ export const DriveBrowserPanel: React.FC<Props> = ({
     setCreatingProjectRoot(true);
     setLiveError(null);
     try {
-      const folder = await findOrCreateDriveFolder({
-        accessToken: token,
-        folderName: driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
-      });
+      let folder: { id: string; name: string };
+      try {
+        folder = await findOrCreateDriveFolder({
+          accessToken: token,
+          folderName: driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
+        });
+      } catch (err) {
+        if (isWorkspaceAuthExpiredError(err)) {
+          const refreshed = await onConnectWorkspace();
+          if (!refreshed) throw err;
+          token = refreshed;
+          folder = await findOrCreateDriveFolder({
+            accessToken: token,
+            folderName: driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
+          });
+        } else {
+          throw err;
+        }
+      }
       setDriveRootFolderId(folder.id);
       setDriveRootFolderName(folder.name);
       setLiveFolderId(folder.id);
@@ -596,6 +665,24 @@ export const DriveBrowserPanel: React.FC<Props> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="drive-connection-status-btn"
+            onClick={() => void onConnectWorkspace()}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              workspaceAccessToken
+                ? 'border-[#C5DEC9] dark:border-[#244B34] bg-[#EFF8F1] dark:bg-[#13291D] text-[#14532D] dark:text-[#6EE7B7]'
+                : 'border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] text-[#9A2E1A] dark:text-[#FCA5A5] hover:bg-[#FCE8E6]'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {workspaceAccessToken
+                ? `متصل به Google Drive${workspaceAccountEmail ? ` (${workspaceAccountEmail})` : ''}`
+                : 'اتصال Google Drive برقرار نیست — کلیک برای اتصال'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowSummaryModal(true)}
@@ -669,34 +756,110 @@ export const DriveBrowserPanel: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Live Progress / Notices */}
-        {syncProgress && (
-          <div className="rounded-xl border border-[#C9D8E8] bg-[#F3F7FB] dark:bg-[#152030] p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
+        {/* Live Server Background Job Progress & Resume Controls */}
+        {activeJob && (activeJob.status === 'queued' || activeJob.status === 'running') && (
+          <div
+            data-testid="drive-sync-background-progress"
+            className="rounded-xl border border-[#C9D8E8] dark:border-[#2B4363] bg-[#F3F7FB] dark:bg-[#152030] p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
               <span className="flex items-center gap-2">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {syncProgress.messageFa}
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span>{activeJob.messageFa}</span>
               </span>
-              <span className="font-mono">
-                {syncProgress.step} / {syncProgress.totalSteps}
+              <span className="font-mono tabular-nums">
+                {activeJob.step} / {activeJob.totalSteps}
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DCE6F2] dark:bg-[#172436]">
+
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#DCE6F2] dark:bg-[#1E2E45]">
               <div
-                className="h-full bg-[#1E3A5F] dark:bg-[#2B5B9E] transition-all duration-300"
+                className="h-full bg-[#1E3A5F] dark:bg-[#3B82F6] transition-all duration-300"
                 style={{
-                  width: `${Math.min(100, Math.round((syncProgress.step / Math.max(1, syncProgress.totalSteps)) * 100))}%`,
+                  width: `${Math.min(100, Math.round((activeJob.step / Math.max(1, activeJob.totalSteps)) * 100))}%`,
                 }}
               />
+            </div>
+
+            <div className="flex items-center gap-2 rounded-lg border border-[#BBD0E6] dark:border-[#263C5A] bg-white/80 dark:bg-[#0F1722] px-3 py-2 text-[11px] font-medium text-[#1E3A5F] dark:text-[#93C5FD]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#16A34A]" />
+              <span>
+                فرآیند ساخت فایل‌های Word و آپلود در Google Drive به‌صورت خودکار روی سرور در حال اجراست؛ حتی اگر این صفحه یا مرورگر را ببندید، مراحل تا آخرین جلد ادامه می‌یابد.
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-5">
+              {activeJob.volumes.map((v) => {
+                const statusLabel =
+                  v.status === 'completed'
+                    ? 'آپلود شد'
+                    : v.status === 'uploading_drive'
+                      ? 'در حال آپلود Drive...'
+                      : v.status === 'building_docx'
+                        ? 'در حال ساخت Word...'
+                        : v.status === 'failed'
+                          ? 'خطا'
+                          : 'در صف';
+                const statusBadgeClass =
+                  v.status === 'completed'
+                    ? 'border-[#BFE0C9] bg-[#F1FAF3] dark:bg-[#112A1E] text-[#14532D] dark:text-[#6EE7B7]'
+                    : v.status === 'building_docx' || v.status === 'uploading_drive'
+                      ? 'border-[#93C5FD] bg-[#EFF6FF] dark:bg-[#1A2D46] text-[#1E3A5F] dark:text-[#93C5FD]'
+                      : v.status === 'failed'
+                        ? 'border-[#FCA5A5] bg-[#FDF2F2] dark:bg-[#2D1616] text-[#991B1B] dark:text-[#FCA5A5]'
+                        : 'border-[#DCE3EC] dark:border-[#263142] bg-white/70 dark:bg-[#111824] text-[#5A544C] dark:text-[#8E9BB0]';
+                return (
+                  <div
+                    key={v.volumeId}
+                    className={`flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] ${statusBadgeClass}`}
+                  >
+                    <span className="truncate font-semibold">جلد {v.volumeNumber}</span>
+                    <span className="shrink-0 font-medium">{statusLabel}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
 
-        {syncError && (
-          <div className="rounded-xl border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] px-4 py-3 text-xs text-[#8C2D2D] dark:text-[#FCA5A5]">
-            {syncError}
+        {activeJob && (activeJob.status === 'paused_needs_reauth' || activeJob.status === 'failed') && (
+          <div
+            data-testid="drive-sync-resume-banner"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E9D7B0] dark:border-[#6B501B] bg-[#FCF7EA] dark:bg-[#2A2010] px-4 py-3 text-xs text-[#78350F] dark:text-[#FCD34D]"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FCD34D]" />
+              <div className="space-y-1">
+                <div className="font-bold">{activeJob.messageFa}</div>
+                {activeJob.errorMessage && (
+                  <div className="text-[11px] opacity-90">{activeJob.errorMessage}</div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="resume-drive-docx-job-btn"
+              disabled={startingSync}
+              onClick={() => void handleResumeDriveSyncJob()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1E3A5F] dark:bg-[#2B5B9E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#162C49] disabled:opacity-50 cursor-pointer"
+            >
+              {startingSync ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              <span>تمدید اتصال و ادامه از جلد باقی‌مانده</span>
+            </button>
           </div>
         )}
+
+        {syncError &&
+          activeJob?.status !== 'paused_needs_reauth' &&
+          activeJob?.status !== 'failed' && (
+            <div className="rounded-xl border border-[#E6B8B8] dark:border-[#5C2626] bg-[#FDF2F2] dark:bg-[#2D1616] px-4 py-3 text-xs text-[#8C2D2D] dark:text-[#FCA5A5]">
+              {syncError}
+            </div>
+          )}
 
         {actionNotice && (
           <div className="rounded-xl border border-[#C9D8E8] bg-[#F3F7FB] dark:bg-[#152030] px-4 py-2.5 text-xs font-medium text-[#1E3A5F] dark:text-[#7EB3F5]">
@@ -1333,6 +1496,14 @@ export const DriveBrowserPanel: React.FC<Props> = ({
                   برای مرور و مرتب‌سازی پوشه اختصاصی دیتابیس مرجع خودرو، حساب Google Drive خود را متصل کنید. هیچ فایل نامربوطی از درایو شخصی شما خوانده نخواهد شد.
                 </p>
               </div>
+              {(workspaceError || liveError) && (
+                <div
+                  role="alert"
+                  className="max-w-lg rounded-xl border border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616] px-4 py-2.5 text-xs leading-6 text-[#9A2E1A] dark:text-[#FCA5A5]"
+                >
+                  {workspaceError || liveError}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => void handleSwitchToLiveDrive()}

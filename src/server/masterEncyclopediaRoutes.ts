@@ -62,6 +62,7 @@ import {
   triggerMasterIngestWorkerDrain,
 } from './masterIngestWorker.ts';
 import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
+import { invalidateCollabLibraryCache } from './librarySnapshotService.ts';
 
 /**
  * Configures the background worker to execute the real Delta-Merge Engine on queued jobs.
@@ -102,6 +103,8 @@ export function registerMasterEncyclopediaWorkerProcessor(): void {
       evidenceTier: payload.evidenceTier ?? 'text_or_screenshot_reported',
       actorEmail: payload.actorEmail ?? null,
     });
+
+    invalidateCollabLibraryCache();
 
     return {
       newUnitsCount: res.newUnitsCount,
@@ -448,6 +451,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         return;
       }
       const result = await rollbackIngestBatch(ingestBatchId);
+      invalidateCollabLibraryCache();
       res.json({ ok: true, ingestBatchId, ...result });
     } catch (err) {
       res.status(500).json({
@@ -467,6 +471,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         return;
       }
       const result = await takedownBySourceUploadHash(sourceUploadHash);
+      invalidateCollabLibraryCache();
       res.json({ ok: true, sourceUploadHash, ...result });
     } catch (err) {
       res.status(500).json({
@@ -507,6 +512,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
           lifecycleStatus: 'active',
         });
         await recalculateVolumeAndChapterStats();
+        invalidateCollabLibraryCache();
         res.json({ ok: true, unit: updated });
         return;
       }
@@ -515,6 +521,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
           verificationStatus: 'rejected',
         });
         await recalculateVolumeAndChapterStats();
+        invalidateCollabLibraryCache();
         res.json({ ok: true, unit: updated });
         return;
       }
@@ -523,6 +530,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
           lifecycleStatus: 'deprecated',
         });
         await recalculateVolumeAndChapterStats();
+        invalidateCollabLibraryCache();
         res.json({ ok: true, unit: updated });
         return;
       }
@@ -542,6 +550,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'جلد مورد نظر یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, volume: updated });
     } catch (err) {
       res.status(500).json({
@@ -582,6 +591,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'جلد یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, volume: updated });
     } catch (err) {
       res.status(500).json({
@@ -610,6 +620,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'فصل یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, chapter: updated });
     } catch (err) {
       res.status(500).json({
@@ -634,6 +645,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'فصل یا جلد مقصد یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, chapter: moved });
     } catch (err) {
       res.status(500).json({
@@ -658,6 +670,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'یکی از فصل‌های انتخاب‌شده یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, ...result });
     } catch (err) {
       res.status(500).json({
@@ -707,6 +720,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         res.status(404).json({ error: 'تعارض مورد نظر یافت نشد.' });
         return;
       }
+      invalidateCollabLibraryCache();
       res.json({ ok: true, conflict: resolved });
     } catch (err) {
       res.status(500).json({
@@ -782,6 +796,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         summaryFa: report.summaryFa,
       });
 
+      invalidateCollabLibraryCache();
       res.json({ ok: true, ingestBatchId, sourceUploadHash, ...report });
     } catch (err) {
       res.status(500).json({
@@ -799,6 +814,7 @@ export function createMasterEncyclopediaAdminRouter(): Router {
         return;
       }
       await resetMasterEncyclopedia();
+      invalidateCollabLibraryCache({ resetOfficialIngestion: true });
       res.json({ ok: true, messageFa: 'دایرةالمعارف مرجع به‌طور کامل ریست و خالی شد.' });
     } catch (err) {
       res.status(500).json({

@@ -137,7 +137,7 @@ describe('ECU Remap Encyclopedia (22 Ch + 3 App) & Programmers Textbook (17 Less
     }
 
     const figureKeys = Object.keys(ENCYCLOPEDIA_FIGURE_ASSETS);
-    assert.equal(figureKeys.length, 6);
+    assert.equal(figureKeys.length, 22);
     for (const key of figureKeys) {
       const fig = ENCYCLOPEDIA_FIGURE_ASSETS[key];
       const diskPath = path.resolve(process.cwd(), 'public', fig.src.replace(/^\//, ''));

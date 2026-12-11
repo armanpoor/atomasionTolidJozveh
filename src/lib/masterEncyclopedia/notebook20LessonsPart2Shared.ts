@@ -13,7 +13,7 @@ import {
   type DedupDecisionEntry,
   type FigureBlueprintEntry,
   type SourceVideoRefEntry,
-} from './notebook20LessonsPart1Shared';
+} from './notebook20LessonsPart1Shared.ts';
 
 export const SESSION5B_OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 export const SESSION5B_OWNER_DISPLAY_NAME = 'حسین روستا (Hossein Roosta)';

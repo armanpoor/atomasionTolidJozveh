@@ -10,31 +10,61 @@ import {
   DOCX_MIME_TYPE,
   extractPresentationTextToMarkdown,
   fetchProjectDriveSyncSummary,
+  fetchWithWorkspaceRetry,
+  formatFirebaseWorkspaceAuthErrorFa,
   GOOGLE_WORKSPACE_SCOPES,
   mergeDriveSyncedFileRecords,
   normalizeDriveAutoSyncSettings,
   normalizeDriveExportFileName,
   shouldAutoSyncOnEvent,
+  WorkspaceAuthExpiredError,
 } from './googleWorkspace.ts';
 import type { DriveSyncedFileRecord, ParsedBook } from './bookTypes.ts';
 import type { WinolsExtractionReport } from './winolsMapGuide.ts';
 
-test('GOOGLE_WORKSPACE_SCOPES includes required Drive, Sheets, Docs, and Slides scopes without duplicates', () => {
-  assert.ok(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive'));
-  assert.ok(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive.file'));
-  assert.ok(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/spreadsheets'));
-  assert.ok(
-    GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/spreadsheets.readonly')
-  );
-  assert.ok(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/documents'));
-  assert.ok(
-    GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/documents.readonly')
-  );
-  assert.ok(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/presentations'));
-  assert.ok(
-    GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/presentations.readonly')
-  );
+test('GOOGLE_WORKSPACE_SCOPES requests only the minimal required Drive, Sheets, Docs, and Slides scopes', () => {
+  assert.deepEqual(GOOGLE_WORKSPACE_SCOPES, [
+    'https://www.googleapis.com/auth/drive',
+    'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/spreadsheets',
+    'https://www.googleapis.com/auth/documents',
+    'https://www.googleapis.com/auth/presentations',
+  ]);
+  assert.equal(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive.scripts'), false);
+  assert.equal(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive.install'), false);
+  assert.equal(GOOGLE_WORKSPACE_SCOPES.includes('https://www.googleapis.com/auth/drive.appdata'), false);
   assert.equal(new Set(GOOGLE_WORKSPACE_SCOPES).size, GOOGLE_WORKSPACE_SCOPES.length);
+});
+
+test('fetchWithWorkspaceRetry throws WorkspaceAuthExpiredError on HTTP 403 ACCESS_TOKEN_SCOPE_INSUFFICIENT', async () => {
+  await assert.rejects(
+    () =>
+      fetchWithWorkspaceRetry(
+        'https://www.googleapis.com/drive/v3/files',
+        {},
+        {
+          fetchImpl: async () =>
+            new Response(
+              JSON.stringify({
+                error: {
+                  code: 403,
+                  message: 'Request had insufficient authentication scopes.',
+                  status: 'PERMISSION_DENIED',
+                  details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }],
+                },
+              }),
+              { status: 403, headers: { 'Content-Type': 'application/json' } }
+            ),
+        }
+      ),
+    (err: unknown) => err instanceof WorkspaceAuthExpiredError
+  );
+});
+
+test('formatFirebaseWorkspaceAuthErrorFa produces clear actionable Persian guidance for auth failures', () => {
+  assert.match(formatFirebaseWorkspaceAuthErrorFa({ code: 'auth/popup-blocked' }), /Pop-ups|پنجره/);
+  assert.match(formatFirebaseWorkspaceAuthErrorFa({ code: 'auth/popup-closed-by-user' }), /بسته شد/);
+  assert.match(formatFirebaseWorkspaceAuthErrorFa(new Error('invalid_scope')), /Google Drive/);
 });
 
 test('convertSheetValuesToMarkdown preserves table headers and rows losslessly', () => {

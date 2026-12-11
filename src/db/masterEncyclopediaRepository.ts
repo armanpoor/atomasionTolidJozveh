@@ -100,6 +100,12 @@ async function runWithSqlFallback<T>(
   }
 }
 
+let memStoreVersion = 0;
+
+export function getMasterEncyclopediaStoreVersion(): number {
+  return memStoreVersion;
+}
+
 export function clearInMemoryMasterEncyclopediaStore(): void {
   const store = getMemStore();
   store.volumes.clear();
@@ -110,6 +116,7 @@ export function clearInMemoryMasterEncyclopediaStore(): void {
   store.conflicts.clear();
   store.jobs.clear();
   store.logs.clear();
+  memStoreVersion += 1;
 }
 
 export function countMasterWords(text: string): number {

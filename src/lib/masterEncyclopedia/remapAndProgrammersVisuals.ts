@@ -84,6 +84,447 @@ export const ENCYCLOPEDIA_FIGURE_ASSETS: Record<string, EncyclopediaFigureAsset>
     figureCode: 'FIG-REC-16',
     aspectRatio: '16:9',
   },
+  vol4_fig02_ecu_internal_memory_map: {
+    id: 'vol4_fig02_ecu_internal_memory_map',
+    src: '/assets/encyclopedia/vol4/vol4_fig02_ecu_internal_memory_map.png',
+    altFa: 'نمودار بلوکی معماری داخلی ECU و تفکیک حافظه‌های Flash، EEPROM و RAM با نقشه فایل .bin',
+    captionFa:
+      'شکل ۴-۲: نمودار بلوکی معماری داخلی ECU و تفکیک وظایف حافظه‌های Flash، EEPROM و RAM همراه با نقشه آدرس‌دهی فایل .bin.',
+    figureCode: 'FIG-VOL4-02',
+    aspectRatio: '16:9',
+  },
+  vol4_fig03_5_access_methods: {
+    id: 'vol4_fig03_5_access_methods',
+    src: '/assets/encyclopedia/vol4/vol4_fig03_5_access_methods.png',
+    altFa: 'اینفوگرافیک مقایسه ۵ روش دسترسی به حافظه ECU از نظر ریسک، باز کردن قاب و سطح نفوذ',
+    captionFa:
+      'شکل ۴-۳: مقایسه جامع ۵ روش دسترسی به حافظه ECU (OBD، Bench/GPT، Boot/BSL، BDM/JTAG و ZIF/ISP) با نمایشگر ریسک سخت‌افزاری.',
+    figureCode: 'FIG-VOL4-03',
+    aspectRatio: '16:9',
+  },
+  vol4_fig05_bench_powerbox_wiring_gpt: {
+    id: 'vol4_fig05_bench_powerbox_wiring_gpt',
+    src: '/assets/encyclopedia/vol4/vol4_fig05_bench_powerbox_wiring_gpt.png',
+    altFa: 'نقشه سیم‌کشی و شماتیک اتصال حالت بنچ با پاورباکس، J2534 و خطوط پالس GPT1/GPT2',
+    captionFa:
+      'شکل ۴-۵: دیاگرام سیم‌کشی اتصال Bench با PowerBox و پالس‌های زمانی GPT1/GPT2 بدون نیاز به باز کردن قاب ECU.',
+    figureCode: 'FIG-VOL4-05',
+    aspectRatio: '16:9',
+  },
+  vol4_fig09_brick_recovery_flowchart: {
+    id: 'vol4_fig09_brick_recovery_flowchart',
+    src: '/assets/encyclopedia/vol4/vol4_fig09_brick_recovery_flowchart.png',
+    altFa: 'فلوچارت درخت تصمیم مدیریت بحران و احیای ایسیو بریک‌شده',
+    captionFa:
+      'شکل ۴-۹: الگوریتم سه‌مرحله‌ای مدیریت بحران و پروتکل احیای ایسیو خوابیده/بریک‌شده (از ریکاوری OBD تا مد Boot و پروگرم مستقیم آی‌سی).',
+    figureCode: 'FIG-VOL4-09',
+    aspectRatio: '16:9',
+  },
+  vol4_fig10_psu_current_triage_brick: {
+    id: 'vol4_fig10_psu_current_triage_brick',
+    src: '/assets/encyclopedia/vol4/vol4_fig10_psu_current_triage_brick.png',
+    altFa: 'الگوریتم تشخیص سلامت یا بریک بودن ECU از روی جریان مصرفی منبع تغذیه آزمایشگاهی (PSU)',
+    captionFa:
+      'شکل ۴-۱۰: راهنمای تحلیل جریان مصرفی منبع تغذیه آزمایشگاهی (PSU) جهت تفکیک اتصال کوتاه، قطعی تغذیه، بریک نرم‌افزاری و وضعیت سالم ایسیو.',
+    figureCode: 'FIG-VOL4-10',
+    aspectRatio: '16:9',
+  },
+  vol5_winols_3d_map_anatomy: {
+    id: 'vol5_winols_3d_map_anatomy',
+    src: '/assets/encyclopedia/vol5_winols_3d_map_anatomy.jpg',
+    altFa: 'کالبدشکافی سه‌بعدی جداول کالیبراسیون و مپ‌های سطحی در WinOLS',
+    captionFa:
+      'شکل ۵-۰: نمای ساختار سه‌بعدی سطوح کالیبراسیون در نرم‌افزار WinOLS و تفکیک محورهای RPM، بار موتور و ارتفاع داده.',
+    figureCode: 'FIG-VOL5-00',
+    aspectRatio: '16:9',
+  },
+  vol5_fig01_binary_hex_endian: {
+    id: 'vol5_fig01_binary_hex_endian',
+    src: '/assets/encyclopedia/vol5/vol5_fig01_binary_hex_endian.png',
+    altFa: 'اینفوگرافیک سیستم‌های عددی دهدهی، باینری و هگز و تفاوت ترتیب بایت HiLo و LoHi',
+    captionFa:
+      'شکل ۵-۱: نحوه ذخیره اعداد فیزیکی موتور (مثال 3000 RPM به هگز 0B B8) در حافظه ECU و مقایسه ترتیب بایت HiLo (موتورولا) و LoHi (اینتل).',
+    figureCode: 'FIG-VOL5-01',
+    aspectRatio: '16:9',
+  },
+  vol5_fig02_3d_map_factor_offset: {
+    id: 'vol5_fig02_3d_map_factor_offset',
+    src: '/assets/encyclopedia/vol5/vol5_fig02_3d_map_factor_offset.png',
+    altFa: 'کالبدشکافی ساختار سه‌بعدی جداول کالیبراسیون و فرمول Factor و Offset',
+    captionFa:
+      'شکل ۵-۲: کالبدشکافی ساختار سه‌بعدی جداول ECU و تبدیل مقادیر خام باینری به واحدهای مهندسی با فرمول Physical Value = (Raw x Factor) + Offset.',
+    figureCode: 'FIG-VOL5-02',
+    aspectRatio: '16:9',
+  },
+  vol5_fig03_winols_text_2d_3d_real: {
+    id: 'vol5_fig03_winols_text_2d_3d_real',
+    src: '/assets/encyclopedia/vol5/vol5_fig03_winols_text_2d_3d_real.png',
+    altFa: 'محیط نرم‌افزار WinOLS 2.24 در نمایش هم‌زمان سه نمای Text، 2D و 3D',
+    captionFa:
+      'شکل ۵-۳: نمای سه‌گانه و هم‌گام محیط WinOLS 2.24 — نمایش متنی کدهای هگزادسیمال، شکل‌موج خطی ۲بعدی و سطح سه‌بعدی توپوگرافی مپ.',
+    figureCode: 'FIG-VOL5-03',
+    aspectRatio: '16:9',
+  },
+  vol5_fig04_damos_a2l_parameter_tree_real: {
+    id: 'vol5_fig04_damos_a2l_parameter_tree_real',
+    src: '/assets/encyclopedia/vol5/vol5_fig04_damos_a2l_parameter_tree_real.png',
+    altFa: 'پروژه DAMOS و A2L در WinOLS و درخت شاخه‌ای متغیرهای کالیبراسیون بوش',
+    captionFa:
+      'شکل ۵-۴: پروژه جامع مهندسی DAMOS/A2L در WinOLS — درخت دسته‌بندی مپ‌ها (KFPED، KFMIOP، LAMFA، KFZW، KFLBTS) و پنجره تنظیم ابعاد و فاکتورها.',
+    figureCode: 'FIG-VOL5-04',
+    aspectRatio: '16:9',
+  },
+  vol5_fig05_tnm_ecu_kit_2d_3d_real: {
+    id: 'vol5_fig05_tnm_ecu_kit_2d_3d_real',
+    src: '/assets/encyclopedia/vol5/vol5_fig05_tnm_ecu_kit_2d_3d_real.png',
+    altFa: 'محیط نرم‌افزار TNM ECU Kit در استخراج و کالیبراسیون ۲بعدی و ۳بعدی ایسیوهای ایرانی',
+    captionFa:
+      'شکل ۵-۵: محیط نرم‌افزاری کیت خودرویی TNM — درخت تفکیک خودروها و ایسیوهای ایران‌خودرو و سایپا (زیمنس، کروز CGE، بوش ME7.4.4 و والئو) همراه با نمودار ۲بعدی و مپ ۳بعدی.',
+    figureCode: 'FIG-VOL5-05',
+    aspectRatio: '16:9',
+  },
+  vol5_fig06_siemens_fce6_rosetta_stone: {
+    id: 'vol5_fig06_siemens_fce6_rosetta_stone',
+    src: '/assets/encyclopedia/vol5/vol5_fig06_siemens_fce6_rosetta_stone.png',
+    altFa: 'الگوریتم محوریابی FCE6 زیمنس و جدول سنگ روزتای تطبیقی TNM به WinOLS',
+    captionFa:
+      'شکل ۵-۶: الگوریتم شناسایی محور دور موتور زیمنس با امضای باینری FCE6 و جدول سنگ روزتای تطبیق اسامی مپ‌های TNM با استاندارد بوش/زیمنس در WinOLS.',
+    figureCode: 'FIG-VOL5-06',
+    aspectRatio: '16:9',
+  },
+  vol5_fig07_ecm_titanium_vs_winols_real: {
+    id: 'vol5_fig07_ecm_titanium_vs_winols_real',
+    src: '/assets/encyclopedia/vol5/vol5_fig07_ecm_titanium_vs_winols_real.png',
+    altFa: 'مقایسه نرم‌افزار درایورمحور ECM Titanium در برابر مهندسی باینری دستی WinOLS',
+    captionFa:
+      'شکل ۵-۷: مقایسه تصویری ECM Titanium (درایور خودکار و درصدگیری سریع) با WinOLS (دسترسی مستقیم به بایت‌های خام هگز، کشف مپ‌های پنهان و اصلاح چکسام).',
+    figureCode: 'FIG-VOL5-07',
+    aspectRatio: '16:9',
+  },
+  vol5_fig08_8zones_ignition_advance_map: {
+    id: 'vol5_fig08_8zones_ignition_advance_map',
+    src: '/assets/encyclopedia/vol5/vol5_fig08_8zones_ignition_advance_map.png',
+    altFa: 'نقشه حرارتی سه‌بعدی و کالبدشکافی ۸ ناحیه ترمودینامیکی جدول آوانس جرقه',
+    captionFa:
+      'شکل ۵-۸: نقشه حرارتی سه‌بعدی ۸ ناحیه ترمودینامیکی جدول آوانس جرقه (KFZW) همراه با تعیین حاشیه تغییر امن در نواحی آیدل، کروز، بار جزئی، شتاب‌گیری و اوج گشتاور.',
+    figureCode: 'FIG-VOL5-08',
+    aspectRatio: '16:9',
+  },
+  vol5_fig09_speed_density_vs_torque_based: {
+    id: 'vol5_fig09_speed_density_vs_torque_based',
+    src: '/assets/encyclopedia/vol5/vol5_fig09_speed_density_vs_torque_based.png',
+    altFa: 'دیاگرام مقایسه معماری کنترل موتور Speed-Density در برابر Torque-Based بوش',
+    captionFa:
+      'شکل ۵-۹: مقایسه جامع معماری Speed-Density (زیمنس/والئو بر پایه سنسور MAP و جدول VE) در برابر سیستم گشتاور-محور بوش ME7/ME17 (KFPED -> KFMIOP -> LDRXN -> LAMFA/KFZW).',
+    figureCode: 'FIG-VOL5-09',
+    aspectRatio: '16:9',
+  },
+  vol5_fig10_draper_knock_egt_bts_model: {
+    id: 'vol5_fig10_draper_knock_egt_bts_model',
+    src: '/assets/encyclopedia/vol5/vol5_fig10_draper_knock_egt_bts_model.png',
+    altFa: 'فیزیک تشدید ناک با فرمول دریپر و مدل ریاضی تخمین دمای اگزوز EGT و حفاظت قطعات BTS',
+    captionFa:
+      'شکل ۵-۱۰: فیزیک امواج صوتی ناک سیلندر و محاسبه فرکانس تشدید با فرمول دریپر (~۷.۳ کیلوهرتز برای TU5) در کنار ناظر ریاضی دمای اگزوز (EGT Observer) و فعال‌سازی جداول BTS.',
+    figureCode: 'FIG-VOL5-10',
+    aspectRatio: '16:9',
+  },
+  vol6_transmission_al4_esp: {
+    id: 'vol6_transmission_al4_esp',
+    src: '/assets/encyclopedia/vol6_transmission_al4_esp.jpg',
+    altFa: 'نمای مهندسی یکپارچه هیدرولیک گیربکس اتوماتیک AL4، تورک‌کانورتر، کلاچ TCC و شبکه پایداری ESP',
+    captionFa:
+      'شکل ۶-۰: نمای مرجع یکپارچه مدار هیدرولیک ساعت گیربکس AL4، مبدل گشتاور و پیوند شبکه کنترل پایداری شاسی (ESP).',
+    figureCode: 'FIG-VOL6-00',
+    aspectRatio: '16:9',
+  },
+  vol6_fig01_at_cvt_dct_comparison: {
+    id: 'vol6_fig01_at_cvt_dct_comparison',
+    src: '/assets/encyclopedia/vol6/vol6_fig01_at_cvt_dct_comparison.png',
+    altFa: 'مقایسه ساختاری سه معماری اصلی گیربکس اتوماتیک شامل سیاره‌ای AT، پولی و تسمه فولادی CVT و دوکلاچه DCT',
+    captionFa:
+      'شکل ۶-۱: مقایسه معماری مکانیکی سه نسل اصلی گیربکس‌های اتوماتیک (AT سیاره‌ای، CVT پولی و تسمه فولادی، و دوکلاچه DCT).',
+    figureCode: 'FIG-VOL6-01',
+    aspectRatio: '16:9',
+  },
+  vol6_fig02_torque_converter_cutaway: {
+    id: 'vol6_fig02_torque_converter_cutaway',
+    src: '/assets/encyclopedia/vol6/vol6_fig02_torque_converter_cutaway.jpg',
+    altFa: 'نمای برش‌خورده واقعی مبدل گشتاور هیدرولیکی با نمایش پره‌های پمپ، توربین، استاتور و فنر میراگر کلاچ قفل‌شونده TCC',
+    captionFa:
+      'شکل ۶-۲: کالبدشکافی واقعی مبدل گشتاور (Torque Converter)؛ اجزای هیدرولیکی (پمپ، توربین و استاتور) و مجموعه میراگر کلاچ قفل‌شونده (TCC).',
+    figureCode: 'FIG-VOL6-02',
+    aspectRatio: '4:3',
+  },
+  vol6_fig03_al4_valve_body_solenoids: {
+    id: 'vol6_fig03_al4_valve_body_solenoids',
+    src: '/assets/encyclopedia/vol6/vol6_fig03_al4_valve_body_solenoids.jpg',
+    altFa: 'عکس واقعی کارگاهی از بلوک سوپاپ هیدرولیک (Valve Body) و شیربرقی‌های خطی PWM کنترل فشار گیربکس اتوماتیک',
+    captionFa:
+      'شکل ۶-۳: نمای واقعی کارگاهی بلوک سوپاپ هیدرولیک (ساعت گیربکس) و چیدمان شیربرقی‌های خطی PWM کنترل فشار خط و کلاچ‌ها (مرجع مقایسه با شیربرقی‌های EVM و EVLU در AL4).',
+    figureCode: 'FIG-VOL6-03',
+    aspectRatio: '4:3',
+  },
+  vol6_fig04_at_hydraulic_circuit_slip: {
+    id: 'vol6_fig04_at_hydraulic_circuit_slip',
+    src: '/assets/encyclopedia/vol6/vol6_fig04_at_hydraulic_circuit_slip.png',
+    altFa: 'دیاگرام مدار هیدرولیک گیربکس اتوماتیک از کارتر و اویل‌پمپ تا رگولاتور فشار خط، شیربرقی‌های PWM، کلاچ‌ها و مدار TCC با نقاط تست فشار',
+    captionFa:
+      'شکل ۶-۴: مسیر جریان فشار هیدرولیک (ATF) در گیربکس اتوماتیک، پورت‌های تست فشار گیج و نقاط کلیدی نشتی داخلی منجر به لغزش (Slip) و تقه.',
+    figureCode: 'FIG-VOL6-04',
+    aspectRatio: '16:9',
+  },
+  vol6_fig05_cvt_pulleys_pushbelt_real: {
+    id: 'vol6_fig05_cvt_pulleys_pushbelt_real',
+    src: '/assets/encyclopedia/vol6/vol6_fig05_cvt_pulleys_pushbelt_real.jpg',
+    altFa: 'عکس واقعی کارگاهی پولی‌های مخروطی اولیه و ثانویه و تسمه فولادی فشاری در گیربکس CVT',
+    captionFa:
+      'شکل ۶-۵: نمای واقعی کارگاهی پولی‌های مخروطی اولیه و ثانویه به همراه تسمه فولادی فشاری (Steel Pushbelt) در گیربکس CVT.',
+    figureCode: 'FIG-VOL6-05',
+    aspectRatio: '4:3',
+  },
+  vol6_fig06_dct_mechatronic_cutaway: {
+    id: 'vol6_fig06_dct_mechatronic_cutaway',
+    src: '/assets/encyclopedia/vol6/vol6_fig06_dct_mechatronic_cutaway.jpg',
+    altFa: 'نمای برش‌خورده واقعی گیربکس دوکلاچه DCT با نمایش بسته کلاچ‌های هم‌محور K1/K2 و واحد مکاترونیک جانبی',
+    captionFa:
+      'شکل ۶-۶: نمای برش‌خورده واقعی گیربکس دوکلاچه (DCT)؛ بسته کلاچ‌های چندصفحه‌ای هم‌محور و واحد مکاترونیک/TCU متصل به پوسته.',
+    figureCode: 'FIG-VOL6-06',
+    aspectRatio: '4:3',
+  },
+  vol6_fig07_esp_understeer_oversteer: {
+    id: 'vol6_fig07_esp_understeer_oversteer',
+    src: '/assets/encyclopedia/vol6/vol6_fig07_esp_understeer_oversteer.png',
+    altFa: 'دیاگرام دینامیک خودرو برای اصلاح کم‌فرمانی با ترمز چرخ عقب داخلی و اصلاح بیش‌فرمانی با ترمز چرخ جلوی بیرونی توسط ESP',
+    captionFa:
+      'شکل ۶-۷: منطق دقیق ترمزگیری تکی و انتخابی سامانه ESP در پیچ چپ؛ ترمز چرخ عقب داخلی (RL) برای مهار کم‌فرمانی (Understeer) در برابر ترمز چرخ جلوی بیرونی (FR) برای مهار بیش‌فرمانی (Oversteer).',
+    figureCode: 'FIG-VOL6-07',
+    aspectRatio: '16:9',
+  },
+  vol6_fig08_abs_esp_hcu_real: {
+    id: 'vol6_fig08_abs_esp_hcu_real',
+    src: '/assets/encyclopedia/vol6/vol6_fig08_abs_esp_hcu_real.jpg',
+    altFa: 'عکس واقعی کارگاهی بلوک هیدرولیک ABS/ESP با نمایش منیفولد آلومینیومی، آرمیچر پمپ برگشت و ردیف شیربرقی‌های ورودی و خروجی',
+    captionFa:
+      'شکل ۶-۸: نمای واقعی بلوک کنترل هیدرولیک ترمز (ABS/ESP HCU)؛ بلوک آلومینیومی مجاری، آرمیچر پمپ برگشت فشار قوی و ساقه‌های شیربرقی‌های ورودی/خروجی.',
+    figureCode: 'FIG-VOL6-08',
+    aspectRatio: '4:3',
+  },
+  vol6_fig09_eps_sas_adas_bridge: {
+    id: 'vol6_fig09_eps_sas_adas_bridge',
+    src: '/assets/encyclopedia/vol6/vol6_fig09_eps_sas_adas_bridge.png',
+    altFa: 'دیاگرام معماری فرمان برقی EPS، سنسور نقطه صفر SAS، بلوک ESP و پل ارتباطی CAN-Bus به رادار و دوربین ADAS برای اجرای AEB و LKA',
+    captionFa:
+      'شکل ۶-۹: معماری یکپارچه فرمان برقی (EPS)، سنسور زاویه فرمان (SAS) و بلوک ESP روی گذرگاه CAN-Bus و نحوه دریافت فرامین AEB و LKA از سامانه‌های ADAS (پل جلد ۷) و ترمز احیاکننده (پل جلد ۸).',
+    figureCode: 'FIG-VOL6-09',
+    aspectRatio: '16:9',
+  },
+  vol6_fig10_epb_caliper_service_mode: {
+    id: 'vol6_fig10_epb_caliper_service_mode',
+    src: '/assets/encyclopedia/vol6/vol6_fig10_epb_caliper_service_mode.png',
+    altFa: 'نمای برش‌خورده مکانیکی کالیپر ترمز پارک برقی EPB با موتور DC، چرخ‌دنده سیاره‌ای، شفت مارپیچ و هشدار کارگاهی حالت سرویس دیاگ',
+    captionFa:
+      'شکل ۶-۱۰: کالبدشکافی مکانیکی کالیپر ترمز پارک برقی (EPB Motor-on-Caliper) شامل موتور DC، چرخ‌دنده کاهنده سیاره‌ای، شفت و مهره مارپیچ (Spindle Nut) و مقایسه ایمنی حالت سرویس دیاگ با فشار مکانیکی مخرب.',
+    figureCode: 'FIG-VOL6-10',
+    aspectRatio: '16:9',
+  },
+  vol6_ev_hv_bms_inverter: {
+    id: 'vol6_ev_hv_bms_inverter',
+    src: '/assets/encyclopedia/vol6_ev_hv_bms_inverter.jpg',
+    altFa: 'نقشه جامع سیستم ولتاژ بالای خودروهای هیبریدی و برقی شامل پک باتری، پلاگ سرویس MSD، کنتاکتورهای پیش‌شارژ و اینورتر',
+    captionFa:
+      'شکل ۸-۰: معماری سیستم ولتاژ بالا در خودروهای برقی و هیبریدی (پک باتری · پلاگ سرویس MSD · کنتاکتورهای Pre-charge · اینورتر)',
+    figureCode: 'FIG-VOL8-00',
+    aspectRatio: '16:9',
+  },
+  vol8_fig01_hv_safety_ppe_kit: {
+    id: 'vol8_fig01_hv_safety_ppe_kit',
+    src: '/assets/encyclopedia/vol8/vol8_fig01_hv_safety_ppe_kit.jpg',
+    altFa: 'تجهیزات حفاظت فردی کار روی خودروهای ولتاژ بالا شامل دستکش لاتکس عایق کلاس صفر ۱۰۰۰ ولت، روکش چرمی محافظ، کیف نگهداری و مولتی‌متر رده حفاظتی CAT III',
+    captionFa:
+      'شکل ۸-۱: کیت استاندارد حفاظت فردی (PPE) ولتاژ بالا — دستکش لاتکس کلاس ۰ (IEC 60903 — ۱۰۰۰ ولت)، دستکش چرمی محافظ رویه، کیسه نگهداری و مولتی‌متر ایمنی در کارگاه خودروی برقی',
+    figureCode: 'FIG-VOL8-01',
+    aspectRatio: '4:3',
+  },
+  vol8_fig02_hv_floating_msd_hvil_precharge: {
+    id: 'vol8_fig02_hv_floating_msd_hvil_precharge',
+    src: '/assets/encyclopedia/vol8/vol8_fig02_hv_floating_msd_hvil_precharge.png',
+    altFa: 'دیاگرام شماتیک سیستم ایزوله شناور IT ولتاژ بالا شامل تقسیم پک توسط کلید MSD، حلقه اینترلاک HVIL و سه کنتاکتور جعبه BDU با مقاومت پیش‌شارژ',
+    captionFa:
+      'شکل ۸-۲: کالبدشکافی مدار شناور ایزوله (Floating IT System)، تقسیم ولتاژ با پلاگ MSD، حلقه ۱۲ ولت اینترلاک (HVIL) و مدار پیش‌شارژ خازن DC-Link',
+    figureCode: 'FIG-VOL8-02',
+    aspectRatio: '16:9',
+  },
+  vol8_fig03_orange_msd_service_plug: {
+    id: 'vol8_fig03_orange_msd_service_plug',
+    src: '/assets/encyclopedia/vol8/vol8_fig03_orange_msd_service_plug.jpg',
+    altFa: 'نمای واقعی کلید قطع سرویس دستی نارنجی MSD و برچسب هشدار ولتاژ بالا و کابل‌های خرطومی نارنجی روی پک باتری واقعی خودروی هیبریدی',
+    captionFa:
+      'شکل ۸-۳: نمای واقعی کارگاهی پک باتری ولتاژ بالا با کلید قطع سرویس دستی نارنجی (MSD Service Plug)، برچسب اخطار ایمنی کارخانه و خروجی کابل‌های قدرت Class B',
+    figureCode: 'FIG-VOL8-03',
+    aspectRatio: '4:3',
+  },
+  vol8_fig04_hev_phev_erev_bev_topologies: {
+    id: 'vol8_fig04_hev_phev_erev_bev_topologies',
+    src: '/assets/encyclopedia/vol8/vol8_fig04_hev_phev_erev_bev_topologies.png',
+    altFa: 'نمودار مقایسه پنج توپولوژی قوای محرکه الکتریکی‌شده MHEV 48V، سری/EREV، هیبرید موازی، پلاگین هیبرید DHT و تمام‌برقی BEV به همراه شبکه کنترلرهای VCU/HCU/MCU/BMS',
+    captionFa:
+      'شکل ۸-۴: مقایسه کامل پنج معماری قوای محرکه الکتریکی‌شده (MHEV / Series-EREV / Parallel HEV / PHEV DHT / BEV) و زنجیره توزیع فرمان در شبکه CAN-FD',
+    figureCode: 'FIG-VOL8-04',
+    aspectRatio: '16:9',
+  },
+  vol8_fig05_ev_battery_pack_modules_bms: {
+    id: 'vol8_fig05_ev_battery_pack_modules_bms',
+    src: '/assets/encyclopedia/vol8/vol8_fig05_ev_battery_pack_modules_bms.jpg',
+    altFa: 'نمای واقعی پک باتری لیتیوم‌یون بازشده خودروی برقی شامل ماژول‌های سلولی سری، باس‌بارهای فشارقوی و برد کنترل BMS در پوسته آلومینیومی',
+    captionFa:
+      'شکل ۸-۵: کالبدشکافی واقعی پک باتری ولتاژ بالای خودروی برقی — چیدمان ماژول‌های منشوری، شینه‌های اتصال سری، دسته‌سیم پایش سلول و واحد مرکزی BMS روی سینی آلومینیومی خنک‌شونده',
+    figureCode: 'FIG-VOL8-05',
+    aspectRatio: '4:3',
+  },
+  vol8_fig06_lfp_vs_nmc_curves_balancing: {
+    id: 'vol8_fig06_lfp_vs_nmc_curves_balancing',
+    src: '/assets/encyclopedia/vol8/vol8_fig06_lfp_vs_nmc_curves_balancing.png',
+    altFa: 'مقایسه منحنی ولتاژ در برابر درصد شارژ شیمی NMC در برابر فلات تخت LFP، ساختار سری موازی 100S2P و مدار بالانس پسیو در برابر اکتیو',
+    captionFa:
+      'شکل ۸-۶: مقایسه مهندسی منحنی ولتاژ-SOC شیمی LFP در برابر NMC (چالش فلات تخت LFP)، محاسبه پیکربندی ماژولار 100S2P و تفاوت بالانس پسیو با اکتیو',
+    figureCode: 'FIG-VOL8-06',
+    aspectRatio: '16:9',
+  },
+  vol8_fig07_p0aa6_isolation_fault_tree: {
+    id: 'vol8_fig07_p0aa6_isolation_fault_tree',
+    src: '/assets/encyclopedia/vol8/vol8_fig07_p0aa6_isolation_fault_tree.png',
+    altFa: 'درخت تصمیم‌گیری و فلوچارت مرحله‌به‌مرحله عیب‌یابی کد خطای افت ایزولاسیون P0AA6 با استفاده از مگااهم‌متر ۵۰۰ ولت',
+    captionFa:
+      'شکل ۸-۷: درخت تصمیم‌گیری ایمن عیب‌یابی خطای افت ایزولاسیون P0AA6 (< 500 Ω/V) — از بی‌برق‌سازی ۵ مرحله‌ای تا تفکیک کمپرسور کولر برقی، بخاری PTC، OBC و اینورتر',
+    figureCode: 'FIG-VOL8-07',
+    aspectRatio: '16:9',
+  },
+  vol8_fig08_inverter_igbt_sic_pmsm_regen: {
+    id: 'vol8_fig08_inverter_igbt_sic_pmsm_regen',
+    src: '/assets/encyclopedia/vol8/vol8_fig08_inverter_igbt_sic_pmsm_regen.png',
+    altFa: 'شماتیک اینورتر کششی ۶ سوئیچ سه‌فاز IGBT و SiC، تغذیه موتور سنکرون PMSM، فیدبک سنسور رزولور به MCU و مسیر دوسویه ترمز احیاکننده و iBooster',
+    captionFa:
+      'شکل ۸-۸: معماری الکترونیک قدرت اینورتر کششی سه‌فاز (۶ سوئیچ IGBT / SiC)، کنترل برداری FOC با فیدبک رزولور و هماهنگی ترمز احیاکننده با iBooster / ESP',
+    figureCode: 'FIG-VOL8-08',
+    aspectRatio: '16:9',
+  },
+  vol8_fig09_ev_inverter_ebrake_motor_real: {
+    id: 'vol8_fig09_ev_inverter_ebrake_motor_real',
+    src: '/assets/encyclopedia/vol8/vol8_fig09_ev_inverter_ebrake_motor_real.jpg',
+    altFa: 'نمای برش‌خورده واقعی محور محرک الکتریکی E-Axle شامل موتور برقی PMSM، چرخ‌دنده‌های کاهنده مارپیچ، دیفرانسیل، پره‌های خنک‌کاری مایع و سه ترمینال نارنجی فازهای U و V و W',
+    captionFa:
+      'شکل ۸-۹: نمای برش‌خورده واقعی محور محرک الکتریکی یکپارچه (E-Axle) — استاتور و روتور موتور کششی، گیربکس کاهنده تک‌سرعته، دیفرانسیل و سه ترمینال نارنجی سه‌فاز U/V/W',
+    figureCode: 'FIG-VOL8-09',
+    aspectRatio: '4:3',
+  },
+  vol8_fig10_charging_dcdc_obc_ccs2_gbt_pinout: {
+    id: 'vol8_fig10_charging_dcdc_obc_ccs2_gbt_pinout',
+    src: '/assets/encyclopedia/vol8/vol8_fig10_charging_dcdc_obc_ccs2_gbt_pinout.png',
+    altFa: 'نقشه تبدیل توان شامل مبدل کاهنده DC-DC به باتری ۱۲ ولت، شارژر داخلی OBC و پین‌اوت استاندارد سوکت‌های شارژ Type 2، CCS2 و GB/T DC',
+    captionFa:
+      'شکل ۸-۱۰: مسیرهای مبدل کاهنده DC-DC (جایگزین دینام) و شارژر داخلی OBC در کنار نقشه پین‌اوت دقیق استانداردهای Type 2 AC، CCS2 و GB/T 20234.3 DC',
+    figureCode: 'FIG-VOL8-10',
+    aspectRatio: '16:9',
+  },
+  vol9_dyno_roller_crossover: {
+    id: 'vol9_dyno_roller_crossover',
+    src: '/assets/encyclopedia/vol9_dyno_roller_crossover.jpg',
+    altFa: 'شماتیک مکانیکی غلتک داینومتر اینرسی، انکودر دور نوری، حلقه تلفات Coast-Down و نقطه تقاطع ۵۲۵۲ RPM',
+    captionFa:
+      'شکل ۹-۰: شماتیک مکانیکی غلتک داینومتر اینرسی، انکودر دور، حلقه افت انتقال قدرت (Coast-Down) و تقاطع ۵۲۵۲ RPM (معادل ۷۰۲۴ RPM در واحد PS و ۷۱۲۷ RPM در اسب‌بخار متریک)',
+    figureCode: 'FIG-VOL9-00',
+    aspectRatio: '16:9',
+  },
+  vol9_fig01_chassis_dyno_strapping_real: {
+    id: 'vol9_fig01_chassis_dyno_strapping_real',
+    src: '/assets/encyclopedia/vol9/vol9_fig01_chassis_dyno_strapping_real.jpg',
+    altFa: 'نمای واقعی استقرار خودرو روی غلتک‌های داینومتر شاسی همراه با دمنده بزرگ هوای روبه‌رو، کنسول تله‌متری و محدوده مهار ایمن چرخ‌ها',
+    captionFa:
+      'شکل ۹-۱: نمای واقعی آزمایشگاه داینومتر شاسی — قرارگیری چرخ محرک در گهواره غلتک‌های دوتایی، فن پرقدرت شبیه‌ساز باد جاده روبه‌روی جلوپنجره برای مهار Heat Soak و مانیتور تله‌متری لحظه‌ای',
+    figureCode: 'FIG-VOL9-01',
+    aspectRatio: '4:3',
+  },
+  vol9_fig02_inertia_vs_eddy_current_dyno: {
+    id: 'vol9_fig02_inertia_vs_eddy_current_dyno',
+    src: '/assets/encyclopedia/vol9/vol9_fig02_inertia_vs_eddy_current_dyno.jpg',
+    altFa: 'دیاگرام برش‌خورده مقایسه معماری داینومتر اینرسی تک‌غلتک با انکودر نوری در برابر داینومتر ترمز جریان گردابی دورول با لودسل',
+    captionFa:
+      'شکل ۹-۲: مقایسه مهندسی معماری داینوهای شاسی — داینومتر اینرسی تک‌غلتک (Single Roller) با فلایویل و انکودر نوری (τ = I·α) در برابر داینومتر بارگذار جریان گردابی (Eddy Current) دوغلتکی با لودسل',
+    figureCode: 'FIG-VOL9-02',
+    aspectRatio: '16:9',
+  },
+  vol9_fig03_5252_crossover_coastdown: {
+    id: 'vol9_fig03_5252_crossover_coastdown',
+    src: '/assets/encyclopedia/vol9/vol9_fig03_5252_crossover_coastdown.jpg',
+    altFa: 'نمودار منحنی گشتاور و توان روی داینو با نقطه تقاطع ۵۲۵۲ RPM، معادل ۷۱۲۷/۷۰۲۴ RPM و ناحیه سایه‌دار تلفات Coast-Down بین BHP و WHP',
+    captionFa:
+      'شکل ۹-۳: تقاطع فیزیکی منحنی گشتاور و توان در ۵۲۵۲ RPM (امپریال) و معادل ۷۱۲۷ / ۷۰۲۴ / ۹۵۴۹ RPM در سیستم متریک، به‌همراه تفکیک توان سر میل‌لنگ (BHP) از توان سر چرخ (WHP) با تست Coast-Down',
+    figureCode: 'FIG-VOL9-03',
+    aspectRatio: '16:9',
+  },
+  vol9_fig04_smoothing0_vs_smoothing5: {
+    id: 'vol9_fig04_smoothing0_vs_smoothing5',
+    src: '/assets/encyclopedia/vol9/vol9_fig04_smoothing0_vs_smoothing5.jpg',
+    altFa: 'مقایسه دوپنلی گراف داینو با فیلتر هموارسازی Smoothing 0 که سه افت تیز عیب را نشان می‌دهد در برابر Smoothing 5 که عیوب را پنهان می‌کند',
+    captionFa:
+      'شکل ۹-۴: مقایسه فیلتر هموارسازی — در Smoothing = 0 سه فرورفتگی تیز ناشی از ناک و میس‌فایر کاملاً آشکارند، اما در Smoothing = 5 فیلتر سنگین منحنی را اتو کشیده و امضای خرابی را پنهان می‌سازد',
+    figureCode: 'FIG-VOL9-04',
+    aspectRatio: '16:9',
+  },
+  vol9_fig05_heat_soak_3_runs_iat: {
+    id: 'vol9_fig05_heat_soak_3_runs_iat',
+    src: '/assets/encyclopedia/vol9/vol9_fig05_heat_soak_3_runs_iat.jpg',
+    altFa: 'نمودار دوطبقه هم‌زمان اشباع حرارتی Heat Soak در ۳ ران متوالی شامل افت پلکانی توان WHP در بالا و صعود دمای هوای ورودی IAT در پایین',
+    captionFa:
+      'شکل ۹-۵: امضای اشباع حرارتی (Heat Soak) در سه ران متوالی (Run 1 تا Run 3) — هم‌گام با صعود دمای هوای ورودی (IAT) به بالای ۶۲ درجه سانتی‌گراد، ECU آوانس را ریتارد کرده و توان چرخ ۶ تا ۱۰ درصد افت می‌کند',
+    figureCode: 'FIG-VOL9-05',
+    aspectRatio: '16:9',
+  },
+  vol9_fig06_afr_transport_delay_knock_retard: {
+    id: 'vol9_fig06_afr_transport_delay_knock_retard',
+    src: '/assets/encyclopedia/vol9/vol9_fig06_afr_transport_delay_knock_retard.jpg',
+    altFa: 'تله‌متری سه‌کاناله هم‌زمان گشتاور، ریتارد ناک و تأخیر انتقال گاز اگزوز Transport Delay روی سنسور وایدبند انتهای اگزوز',
+    captionFa:
+      'شکل ۹-۶: کالبدشکافی تأخیر انتقال (Transport Delay) — اسپایک ریتارد ناک و افت گشتاور دقیقاً در ۴۰۰۰ RPM رخ می‌دهند، اما موج رقیق‌شدن AFR در وایدبند انتهای اگزوز به‌دلیل تاخیر زمانی حدود ۳۵۰ میلی‌ثانیه به ۴۶۰۰ RPM شیفت می‌یابد',
+    figureCode: 'FIG-VOL9-06',
+    aspectRatio: '16:9',
+  },
+  vol9_fig07_wideband_lsu49_aem_kit: {
+    id: 'vol9_fig07_wideband_lsu49_aem_kit',
+    src: '/assets/encyclopedia/vol9/vol9_fig07_wideband_lsu49_aem_kit.jpg',
+    altFa: 'نمایشگر دیجیتال وایدبند AEM X-Series مبتنی بر سنسور اکسیژن پهن‌باند Bosch LSU 4.9 برای اندازه‌گیری دقیق AFR و Lambda روی داینو',
+    captionFa:
+      'شکل ۹-۷: نمایشگر مرجع وایدبند AEM X-Series (سازگار با سنسور پهن‌باند Bosch LSU 4.9) — ابزار استاندارد خوانش پیوسته AFR و انتقال خروجی آنالوگ 0–5V یا CAN به سیستم دیتالاگ داینو',
+    figureCode: 'FIG-VOL9-07',
+    aspectRatio: '4:3',
+  },
+  vol9_fig08_plex_knock_monitor_kit: {
+    id: 'vol9_fig08_plex_knock_monitor_kit',
+    src: '/assets/encyclopedia/vol9/vol9_fig08_plex_knock_monitor_kit.jpg',
+    altFa: 'کیت واقعی دستگاه پایش آکوستیک ناک Plex Knock Monitor V3 با نمودار طیف فرکانس FFT و سنسورهای پیزوالکتریک بوش',
+    captionFa:
+      'شکل ۹-۸: کیت حرفه‌ای پایش صوتی کوبش Plex Knock Monitor V3 — نمایشگر طیف فرکانس زنده FFT برای جداسازی فرکانس ناک دریپر (Draper Frequency) همراه با دو سنسور پیزوالکتریک پهن‌باند بوش',
+    figureCode: 'FIG-VOL9-08',
+    aspectRatio: '4:3',
+  },
+  vol9_fig09_golden_visual_fault_signatures: {
+    id: 'vol9_fig09_golden_visual_fault_signatures',
+    src: '/assets/encyclopedia/vol9/vol9_fig09_golden_visual_fault_signatures.jpg',
+    altFa: 'جدول تصویری کلید طلایی تشخیص ۴ امضای عیوب روی گراف داینو شامل سقوط سوپاپ، میس‌فایر جرقه، لغزش کلاچ/CVT و مداخله گشتاور دریچه برقی',
+    captionFa:
+      'شکل ۹-۹: کلید طلایی بصری تشخیص ۴ خانواده خطا روی منحنی داینو — ۱) سقوط عمودی Valve Float، ۲) دندانه‌های تیز Ignition Misfire، ۳) افزایش بی‌ثمر دور در لغزش کلاچ/TCC/CVT، ۴) فلات صاف ETC Torque Intervention',
+    figureCode: 'FIG-VOL9-09',
+    aspectRatio: '16:9',
+  },
+  vol9_fig10_dragy_gps_telemetry: {
+    id: 'vol9_fig10_dragy_gps_telemetry',
+    src: '/assets/encyclopedia/vol9/vol9_fig10_dragy_gps_telemetry.jpg',
+    altFa: 'تجهیز تله‌متری ماهواره‌ای باکس Dragy GPS برای ثبت شتاب واقعی جاده و اعتبارسنجی شیب مجاز ±1%',
+    captionFa:
+      'شکل ۹-۱۰: باکس تله‌متری ماهواره‌ای پرسرعت Dragy GPS — ابزار ممیزی شتاب واقعی در جاده (۰–۱۰۰ و ۱۰۰–۲۰۰ km/h) با شرط اعتبار شیب مجاز ±1% (Valid Slope) جهت تطبیق نتایج داینو با جاده',
+    figureCode: 'FIG-VOL9-10',
+    aspectRatio: '4:3',
+  },
 };
 
 // ============================================================================

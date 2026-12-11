@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -42,15 +42,32 @@ import {
   DeepReviewPanel,
   DeepReviewProgressState,
 } from './components/DeepReviewPanel';
-import { WinolsMapWorkbench } from './components/WinolsMapWorkbench';
-import { AiProviderModal } from './components/AiProviderModal';
-import { ProjectChangeLogModal } from './components/ProjectChangeLogModal';
-import { GoogleWorkspaceModal } from './components/GoogleWorkspaceModal';
-import { PrintPreviewModal } from './components/PrintPreviewModal';
-import { MasterEncyclopediaAdminModal } from './components/MasterEncyclopediaAdminModal';
-import { SkillStudioModal } from './components/admin/SkillStudioModal';
 import { AdaptiveProjectProfileBanner } from './components/AdaptiveProjectProfileBanner';
 import { CollaborativeHubShell } from './components/collaborative/CollaborativeHubShell';
+
+const WinolsMapWorkbench = lazy(() =>
+  import('./components/WinolsMapWorkbench').then((m) => ({ default: m.WinolsMapWorkbench }))
+);
+const AiProviderModal = lazy(() =>
+  import('./components/AiProviderModal').then((m) => ({ default: m.AiProviderModal }))
+);
+const ProjectChangeLogModal = lazy(() =>
+  import('./components/ProjectChangeLogModal').then((m) => ({ default: m.ProjectChangeLogModal }))
+);
+const GoogleWorkspaceModal = lazy(() =>
+  import('./components/GoogleWorkspaceModal').then((m) => ({ default: m.GoogleWorkspaceModal }))
+);
+const PrintPreviewModal = lazy(() =>
+  import('./components/PrintPreviewModal').then((m) => ({ default: m.PrintPreviewModal }))
+);
+const MasterEncyclopediaAdminModal = lazy(() =>
+  import('./components/MasterEncyclopediaAdminModal').then((m) => ({
+    default: m.MasterEncyclopediaAdminModal,
+  }))
+);
+const SkillStudioModal = lazy(() =>
+  import('./components/admin/SkillStudioModal').then((m) => ({ default: m.SkillStudioModal }))
+);
 import {
   buildStudioToolMenuItems,
   type StudioToolMenuActionId,
@@ -166,6 +183,8 @@ export default function App() {
     loading: authLoading,
     signingIn,
     workspaceAccessToken,
+    workspaceAccountEmail,
+    workspaceError,
     hasWorkspaceAccess,
     signInWithGoogle,
     connectGoogleWorkspace,
@@ -2616,6 +2635,8 @@ export default function App() {
           userPhotoUrl={user.photoURL || null}
           isGuest={isGuest}
           workspaceAccessToken={workspaceAccessToken}
+          workspaceError={workspaceError}
+          workspaceAccountEmail={workspaceAccountEmail}
           canManageEncyclopedia={canManageEncyclopedia}
           onConnectWorkspace={connectGoogleWorkspace}
           onSignOut={() => void signOut()}
@@ -2631,19 +2652,25 @@ export default function App() {
           }}
           onOpenSkillStudioModal={() => setSkillStudioOpen(true)}
         />
-        {canManageEncyclopedia && (
-          <MasterEncyclopediaAdminModal
-            open={encyclopediaAdminOpen}
-            onClose={() => setEncyclopediaAdminOpen(false)}
-            api={api}
-            workspaceAccessToken={workspaceAccessToken}
-            onConnectWorkspace={connectGoogleWorkspace}
-          />
+        {canManageEncyclopedia && encyclopediaAdminOpen && (
+          <Suspense fallback={null}>
+            <MasterEncyclopediaAdminModal
+              open={encyclopediaAdminOpen}
+              onClose={() => setEncyclopediaAdminOpen(false)}
+              api={api}
+              workspaceAccessToken={workspaceAccessToken}
+              onConnectWorkspace={connectGoogleWorkspace}
+            />
+          </Suspense>
         )}
-        <SkillStudioModal
-          isOpen={skillStudioOpen}
-          onClose={() => setSkillStudioOpen(false)}
-        />
+        {skillStudioOpen && (
+          <Suspense fallback={null}>
+            <SkillStudioModal
+              isOpen={skillStudioOpen}
+              onClose={() => setSkillStudioOpen(false)}
+            />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -3682,29 +3709,31 @@ export default function App() {
                 )}
 
                 {winolsWorkbenchOpen && (
-                  <WinolsMapWorkbench
-                    projectTitle={bundle?.project.title || activeBook.title}
-                    report={winolsGuideReport}
-                    auditReport={bundle?.auditReport ?? null}
-                    book={activeBook}
-                    outlineNodes={bundle?.outlineNodes ?? []}
-                    enrichingGoogle={enrichingFullGoogle}
-                    onEnrichAllWithGoogle={handleEnrichFullDocumentWithGoogle}
-                    onLogActivity={handleLogProjectActivity}
-                    onClose={() => setWinolsWorkbenchOpen(false)}
-                    hasWinolsAppendixChapter={activeBook.chapters.some(
-                      (c) => c.id === 'ch_winols_quick_guide'
-                    )}
-                    onJumpToWinolsAppendix={() => {
-                      const chapter = activeBook.chapters.find(
+                  <Suspense fallback={null}>
+                    <WinolsMapWorkbench
+                      projectTitle={bundle?.project.title || activeBook.title}
+                      report={winolsGuideReport}
+                      auditReport={bundle?.auditReport ?? null}
+                      book={activeBook}
+                      outlineNodes={bundle?.outlineNodes ?? []}
+                      enrichingGoogle={enrichingFullGoogle}
+                      onEnrichAllWithGoogle={handleEnrichFullDocumentWithGoogle}
+                      onLogActivity={handleLogProjectActivity}
+                      onClose={() => setWinolsWorkbenchOpen(false)}
+                      hasWinolsAppendixChapter={activeBook.chapters.some(
                         (c) => c.id === 'ch_winols_quick_guide'
-                      );
-                      if (chapter) {
-                        setSelectedView({ kind: 'chapter', chapterNumber: chapter.chapterNumber });
-                        setWinolsWorkbenchOpen(false);
-                      }
-                    }}
-                  />
+                      )}
+                      onJumpToWinolsAppendix={() => {
+                        const chapter = activeBook.chapters.find(
+                          (c) => c.id === 'ch_winols_quick_guide'
+                        );
+                        if (chapter) {
+                          setSelectedView({ kind: 'chapter', chapterNumber: chapter.chapterNumber });
+                          setWinolsWorkbenchOpen(false);
+                        }
+                      }}
+                    />
+                  </Suspense>
                 )}
 
                 <DeepReviewPanel
@@ -3804,90 +3833,111 @@ export default function App() {
         />
       </div>
 
-      <AiProviderModal
-        open={providerModalOpen}
-        onClose={() => setProviderModalOpen(false)}
-        providerConfig={providerConfig}
-        aiModel={config.aiModel}
-        probeData={quotaProbe}
-        probing={probingQuota}
-        onSaveProviderConfig={handleSaveProviderConfig}
-        onRunLiveProbe={handleRunLiveProbe}
-        onProbeModels={(payload) => api.probeProviderModels(payload)}
-      />
-
-      <ProjectChangeLogModal
-        open={changeLogOpen}
-        projectTitle={bundle?.project.title || 'پروژه فعال'}
-        revisions={revisions}
-        driveSyncedFiles={driveSyncedFiles}
-        loading={loadingRevisions}
-        error={revisionsError}
-        rollingBackId={rollingBackId}
-        savingCheckpoint={savingCheckpoint}
-        onClose={() => setChangeLogOpen(false)}
-        onRefresh={() => void refreshProjectRevisions(activeProjectId)}
-        onRollback={handleRollbackRevision}
-        onCreateCheckpoint={handleCreateManualCheckpoint}
-        onOpenDriveSettings={() => {
-          setChangeLogOpen(false);
-          setGoogleWorkspaceInitialTab('settings');
-          setGoogleWorkspaceModalOpen(true);
-        }}
-      />
-
-      {canManageEncyclopedia && (
-        <MasterEncyclopediaAdminModal
-          open={encyclopediaAdminOpen}
-          onClose={() => setEncyclopediaAdminOpen(false)}
-          api={api}
-          workspaceAccessToken={workspaceAccessToken}
-          onConnectWorkspace={connectGoogleWorkspace}
-        />
+      {providerModalOpen && (
+        <Suspense fallback={null}>
+          <AiProviderModal
+            open={providerModalOpen}
+            onClose={() => setProviderModalOpen(false)}
+            providerConfig={providerConfig}
+            aiModel={config.aiModel}
+            probeData={quotaProbe}
+            probing={probingQuota}
+            onSaveProviderConfig={handleSaveProviderConfig}
+            onRunLiveProbe={handleRunLiveProbe}
+            onProbeModels={(payload) => api.probeProviderModels(payload)}
+          />
+        </Suspense>
       )}
 
-      <GoogleWorkspaceModal
-        open={googleWorkspaceModalOpen}
-        initialTab={googleWorkspaceInitialTab}
-        workspaceAccessToken={workspaceAccessToken}
-        connectingWorkspace={signingIn}
-        workflowMode={workflowMode}
-        book={activeBook}
-        auditReport={bundle?.auditReport ?? null}
-        conflicts={bundle?.conflicts ?? []}
-        winolsReport={winolsGuideReport}
-        config={config}
-        driveAutoSyncSettings={config.driveAutoSync}
-        lastSyncedAt={driveSyncStatus.lastSyncedAt}
-        onConnectWorkspace={connectGoogleWorkspace}
-        onImportFiles={handleImportWorkspaceFiles}
-        onSaveDriveAutoSyncSettings={handleSaveDriveAutoSyncSettings}
-        onDriveFileSaved={(rec) =>
-          recordDriveSyncSuccess(
-            rec,
-            rec.updated
-              ? `فایل «${rec.fileName}» در Google Drive به‌روزرسانی شد.`
-              : `فایل «${rec.fileName}» در Google Drive ذخیره شد.`
-          )
-        }
-        onClose={() => setGoogleWorkspaceModalOpen(false)}
-      />
+      {changeLogOpen && (
+        <Suspense fallback={null}>
+          <ProjectChangeLogModal
+            open={changeLogOpen}
+            projectTitle={bundle?.project.title || 'پروژه فعال'}
+            revisions={revisions}
+            driveSyncedFiles={driveSyncedFiles}
+            loading={loadingRevisions}
+            error={revisionsError}
+            rollingBackId={rollingBackId}
+            savingCheckpoint={savingCheckpoint}
+            onClose={() => setChangeLogOpen(false)}
+            onRefresh={() => void refreshProjectRevisions(activeProjectId)}
+            onRollback={handleRollbackRevision}
+            onCreateCheckpoint={handleCreateManualCheckpoint}
+            onOpenDriveSettings={() => {
+              setChangeLogOpen(false);
+              setGoogleWorkspaceInitialTab('settings');
+              setGoogleWorkspaceModalOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {canManageEncyclopedia && encyclopediaAdminOpen && (
+        <Suspense fallback={null}>
+          <MasterEncyclopediaAdminModal
+            open={encyclopediaAdminOpen}
+            onClose={() => setEncyclopediaAdminOpen(false)}
+            api={api}
+            workspaceAccessToken={workspaceAccessToken}
+            onConnectWorkspace={connectGoogleWorkspace}
+          />
+        </Suspense>
+      )}
+
+      {googleWorkspaceModalOpen && (
+        <Suspense fallback={null}>
+          <GoogleWorkspaceModal
+            open={googleWorkspaceModalOpen}
+            initialTab={googleWorkspaceInitialTab}
+            workspaceAccessToken={workspaceAccessToken}
+            workspaceError={workspaceError}
+            connectingWorkspace={signingIn}
+            workflowMode={workflowMode}
+            book={activeBook}
+            auditReport={bundle?.auditReport ?? null}
+            conflicts={bundle?.conflicts ?? []}
+            winolsReport={winolsGuideReport}
+            config={config}
+            driveAutoSyncSettings={config.driveAutoSync}
+            lastSyncedAt={driveSyncStatus.lastSyncedAt}
+            onConnectWorkspace={connectGoogleWorkspace}
+            onImportFiles={handleImportWorkspaceFiles}
+            onSaveDriveAutoSyncSettings={handleSaveDriveAutoSyncSettings}
+            onDriveFileSaved={(rec) =>
+              recordDriveSyncSuccess(
+                rec,
+                rec.updated
+                  ? `فایل «${rec.fileName}» در Google Drive به‌روزرسانی شد.`
+                  : `فایل «${rec.fileName}» در Google Drive ذخیره شد.`
+              )
+            }
+            onClose={() => setGoogleWorkspaceModalOpen(false)}
+          />
+        </Suspense>
+      )}
       </div>
 
-      {activeBook && (
-        <PrintPreviewModal
-          open={printPreviewOpen}
-          book={activeBook}
-          config={config}
-          activeChapterNumber={activeChapterNumber}
-          onClose={() => setPrintPreviewOpen(false)}
-        />
+      {activeBook && printPreviewOpen && (
+        <Suspense fallback={null}>
+          <PrintPreviewModal
+            open={printPreviewOpen}
+            book={activeBook}
+            config={config}
+            activeChapterNumber={activeChapterNumber}
+            onClose={() => setPrintPreviewOpen(false)}
+          />
+        </Suspense>
       )}
 
-      <SkillStudioModal
-        isOpen={skillStudioOpen}
-        onClose={() => setSkillStudioOpen(false)}
-      />
+      {skillStudioOpen && (
+        <Suspense fallback={null}>
+          <SkillStudioModal
+            isOpen={skillStudioOpen}
+            onClose={() => setSkillStudioOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

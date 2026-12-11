@@ -12,6 +12,7 @@ import {
   listMasterKnowledgeUnits,
   listMasterVolumes,
   recalculateVolumeAndChapterStats,
+  updateMasterKnowledgeUnit,
 } from '../../db/masterEncyclopediaRepository.ts';
 import { ensureStarterReferenceVolumes } from '../../db/collaborationRepository.ts';
 import { ensureOfficialDynoEncyclopediaIngested } from './dynoEncyclopediaIngestor.ts';
@@ -46,6 +47,11 @@ import {
   buildTu5HornetStage1AfrDynoPayload,
   buildBrickRecoveryFlowchartPayload,
 } from './remapAndProgrammersVisuals.ts';
+import {
+  getProgrammerLessonLeadIn,
+  getProgrammerLessonCapstone,
+  getProgrammerLessonExtraFigures,
+} from './remapAndProgrammersLessonEnrichment.ts';
 
 export const OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 export const OWNER_DISPLAY_NAME = 'حسین روستا (Hossein Roosta)';
@@ -462,10 +468,17 @@ export function parseProgrammers17LessonsCorpus(rawMarkdown: string): {
       visuals.push(buildProgrammerComparisonMatrixPayload());
     }
 
+    const leadIn = getProgrammerLessonLeadIn(num);
+    const capstone = getProgrammerLessonCapstone(num);
+    const extraFigs = getProgrammerLessonExtraFigures(num);
+    figures.push(...extraFigs);
+
+    const fullBody = [leadIn, lesson.body, capstone].filter(Boolean).join('\n\n');
+
     const units = chunkChapterTextLosslessly({
       chapterId,
       chapterTitle: lesson.title,
-      bodyText: lesson.body,
+      bodyText: fullBody,
       sourceFile: BOOK2_FILENAME,
       maxCharsPerChunk: 5200,
       figureAssets: figures.length > 0 ? figures : undefined,
@@ -951,8 +964,6 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
       }
 
       for (const unit of ch.units) {
-        if (existingUnitIds.has(unit.unitId)) continue;
-
         const normalizedCrossRefs = unit.crossReferences
           ? rewriteCrossReferencesToCanonical(
               unit.crossReferences.map((r) => ({
@@ -968,6 +979,29 @@ export async function ensureRemapAndProgrammersEncyclopediaIngested(): Promise<R
               reasonFa: r.descriptionFa || r.reasonFa,
             }))
           : undefined;
+
+        if (existingUnitIds.has(unit.unitId)) {
+          const existingUnit = existingUnits.find((u) => u.id === unit.unitId);
+          if (existingUnit && existingUnit.normalizedHash !== unit.sha256) {
+            await updateMasterKnowledgeUnit(unit.unitId, {
+              cleanText: unit.cleanText,
+              normalizedHash: unit.sha256,
+              wordCount: unit.wordCount,
+              technicalMetadataJson: {
+                ...((existingUnit.technicalMetadataJson || {}) as Record<string, unknown>),
+                title: unit.title,
+                contributorDisplayName: OWNER_DISPLAY_NAME,
+                contributorEmail: OWNER_EMAIL,
+                sha256: unit.sha256,
+                visualPayloads: unit.visualPayloads,
+                figureAssets: unit.figureAssets,
+                crossReferences: normalizedCrossRefs,
+                zeroTruncationVerified: true,
+              },
+            });
+          }
+          continue;
+        }
 
         const createdUnit = await createMasterKnowledgeUnit({
           id: unit.unitId,

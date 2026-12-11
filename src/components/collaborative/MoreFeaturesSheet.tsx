@@ -25,6 +25,8 @@ interface MoreFeaturesSheetProps {
   activeTab: CollabTabId;
   bootstrap: HubBootstrapSummary | null;
   workspaceAccessToken: string | null;
+  workspaceError?: string | null;
+  workspaceAccountEmail?: string | null;
   hasSkillStudioModal: boolean;
   hasAdvancedAdminAccess?: boolean;
   onClose: () => void;
@@ -65,6 +67,8 @@ export const MoreFeaturesSheet: React.FC<MoreFeaturesSheetProps> = ({
   activeTab,
   bootstrap,
   workspaceAccessToken,
+  workspaceError = null,
+  workspaceAccountEmail = null,
   hasSkillStudioModal,
   hasAdvancedAdminAccess,
   onClose,
@@ -165,6 +169,14 @@ export const MoreFeaturesSheet: React.FC<MoreFeaturesSheetProps> = ({
 
         {/* Categorized Sections */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+          {workspaceError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616] px-3.5 py-2.5 text-[11px] leading-5 text-[#9A2E1A] dark:text-[#FCA5A5]"
+            >
+              {workspaceError}
+            </div>
+          )}
           {sections
             .filter((section) => section.visible)
             .map((section) => (
@@ -221,7 +233,7 @@ export const MoreFeaturesSheet: React.FC<MoreFeaturesSheetProps> = ({
                                 <span className="truncate text-xs font-bold text-[#1A1816] dark:text-[#E8ECF2]">
                                   {isWorkspaceRow
                                     ? workspaceAccessToken
-                                      ? 'Google Workspace متصل است'
+                                      ? `Google Workspace متصل است${workspaceAccountEmail ? ` (${workspaceAccountEmail})` : ''}`
                                       : 'اتصال Google Workspace'
                                     : item.label}
                                 </span>

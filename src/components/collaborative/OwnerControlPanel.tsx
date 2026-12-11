@@ -19,6 +19,8 @@ import {
 import {
   ensureContributionLogSpreadsheet,
   findOrCreateDriveFolder,
+  isWorkspaceAuthExpiredError,
+  verifyGoogleWorkspaceConnection,
 } from '../../lib/googleWorkspace';
 import type { WorkspaceConfirmRequest } from './WorkspaceConfirmModal';
 
@@ -102,10 +104,18 @@ export const OwnerControlPanel: React.FC<Props> = ({
   const handleProvisionWorkspaceFoldersAndSheet = async () => {
     if (!settings) return;
     let token = workspaceAccessToken;
-    if (!token) {
+    if (token) {
+      try {
+        await verifyGoogleWorkspaceConnection({ accessToken: token });
+      } catch (err) {
+        if (isWorkspaceAuthExpiredError(err)) {
+          token = await onConnectWorkspace();
+        }
+      }
+    } else {
       token = await onConnectWorkspace();
-      if (!token) return;
     }
+    if (!token) return;
     const resolvedToken = token;
 
     onRequestWorkspaceConfirm({
@@ -122,12 +132,28 @@ export const OwnerControlPanel: React.FC<Props> = ({
         setStatusMsg(null);
         setErrorMsg(null);
         try {
-          const folder = await findOrCreateDriveFolder({
-            accessToken: resolvedToken,
-            folderName: settings.driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
-          });
+          let activeToken = resolvedToken;
+          let folder: { id: string; name: string };
+          try {
+            folder = await findOrCreateDriveFolder({
+              accessToken: activeToken,
+              folderName: settings.driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
+            });
+          } catch (firstErr) {
+            if (isWorkspaceAuthExpiredError(firstErr)) {
+              const refreshed = await onConnectWorkspace();
+              if (!refreshed) throw firstErr;
+              activeToken = refreshed;
+              folder = await findOrCreateDriveFolder({
+                accessToken: activeToken,
+                folderName: settings.driveRootFolderName || 'دیتابیس مرجع تخصصی خودرو',
+              });
+            } else {
+              throw firstErr;
+            }
+          }
           const sheet = await ensureContributionLogSpreadsheet({
-            accessToken: resolvedToken,
+            accessToken: activeToken,
             existingSpreadsheetId: settings.sheetsSpreadsheetId,
             parentFolderId: folder.id,
             tabName: settings.sheetsTabName,

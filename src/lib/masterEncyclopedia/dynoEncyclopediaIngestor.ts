@@ -40,6 +40,10 @@ import {
   buildDynoFoundationTopBox,
   formalizeDyno2LessonMarkdown,
 } from './trilogyFormalizer.ts';
+import {
+  applyVol9PedagogyToUnitTexts,
+  getVol9ChapterFigureAssets,
+} from './vol9DynoPedagogyContent.ts';
 
 export const OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 export const OWNER_NAME = 'حسین روستا (hossein.roosta.90@gmail.com)';
@@ -1076,6 +1080,35 @@ export function parseDynoCorpusWithLock(
       totalVisualWidgets += 1;
     }
 
+    // Zero-loss Volume 9 pedagogical enrichment & figureAssets attachment for Foundation chapters
+    if (units.length > 0) {
+      const firstUnit = units[0];
+      const lastUnit = units[units.length - 1];
+      const ped = applyVol9PedagogyToUnitTexts({
+        chapterId: chId,
+        firstUnitText: firstUnit.cleanText,
+        lastUnitText: lastUnit.cleanText,
+        isSingleUnit: units.length === 1,
+      });
+      if (ped.changed) {
+        firstUnit.cleanText = ped.firstUnitText;
+        firstUnit.sha256 = computeSha256Hex(firstUnit.cleanText);
+        if (units.length > 1) {
+          lastUnit.cleanText = ped.lastUnitText;
+          lastUnit.sha256 = computeSha256Hex(lastUnit.cleanText);
+        }
+      }
+      const extraFigs = getVol9ChapterFigureAssets(chId);
+      if (extraFigs.length > 0) {
+        const existingFigs = Array.isArray(firstUnit.figureAssets) ? firstUnit.figureAssets : [];
+        const seenSrc = new Set(existingFigs.map((f) => String((f as Record<string, unknown>).src || '')));
+        firstUnit.figureAssets = [
+          ...existingFigs,
+          ...extraFigs.filter((f) => !seenSrc.has(f.src)),
+        ];
+      }
+    }
+
     // Attach cross references (↗)
     for (const u of units) {
       u.crossReferences.push(
@@ -1155,6 +1188,35 @@ export function parseDynoCorpusWithLock(
     } else if (lessonNumber === 20 && units[0]) {
       units[0].visualPayloads.push(buildCheryKmcWinolsLdrxnMapPayload());
       totalVisualWidgets += 1;
+    }
+
+    // Zero-loss Volume 9 pedagogical enrichment & figureAssets attachment for Lessons 1..16
+    if (!isVol10 && units.length > 0) {
+      const firstUnit = units[0];
+      const lastUnit = units[units.length - 1];
+      const ped = applyVol9PedagogyToUnitTexts({
+        chapterId: chId,
+        firstUnitText: firstUnit.cleanText,
+        lastUnitText: lastUnit.cleanText,
+        isSingleUnit: units.length === 1,
+      });
+      if (ped.changed) {
+        firstUnit.cleanText = ped.firstUnitText;
+        firstUnit.sha256 = computeSha256Hex(firstUnit.cleanText);
+        if (units.length > 1) {
+          lastUnit.cleanText = ped.lastUnitText;
+          lastUnit.sha256 = computeSha256Hex(lastUnit.cleanText);
+        }
+      }
+      const extraFigs = getVol9ChapterFigureAssets(chId);
+      if (extraFigs.length > 0) {
+        const existingFigs = Array.isArray(firstUnit.figureAssets) ? firstUnit.figureAssets : [];
+        const seenSrc = new Set(existingFigs.map((f) => String((f as Record<string, unknown>).src || '')));
+        firstUnit.figureAssets = [
+          ...existingFigs,
+          ...extraFigs.filter((f) => !seenSrc.has(f.src)),
+        ];
+      }
     }
 
     // Attach cross-references (↗)
@@ -1383,13 +1445,16 @@ export async function ensureOfficialDynoEncyclopediaIngested(): Promise<DynoInge
 
         if (existingUnit) {
           const prevMeta = (existingUnit.technicalMetadataJson || {}) as Record<string, unknown>;
+          const prevFigsLen = Array.isArray(prevMeta.figureAssets) ? prevMeta.figureAssets.length : 0;
+          const nextFigsLen = (unit.figureAssets || []).length;
           const needsRefresh =
             existingUnit.cleanText !== unit.cleanText ||
             existingUnit.chapterId !== chap.id ||
             existingUnit.volumeId !== chap.volumeId ||
             prevMeta.title !== unit.title ||
             prevMeta.continuedFrom !== unit.continuedFrom ||
-            prevMeta.continuesTo !== unit.continuesTo;
+            prevMeta.continuesTo !== unit.continuesTo ||
+            prevFigsLen !== nextFigsLen;
           if (needsRefresh) {
             await updateMasterKnowledgeUnit(unit.id, {
               volumeId: chap.volumeId,

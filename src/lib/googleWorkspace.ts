@@ -12,24 +12,10 @@ import type { WinolsExtractionReport } from './winolsMapGuide.ts';
 
 export const GOOGLE_WORKSPACE_SCOPES: readonly string[] = [
   'https://www.googleapis.com/auth/drive',
-  'https://www.googleapis.com/auth/drive.activity',
-  'https://www.googleapis.com/auth/drive.activity.readonly',
-  'https://www.googleapis.com/auth/drive.appdata',
-  'https://www.googleapis.com/auth/drive.apps.readonly',
   'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/drive.install',
-  'https://www.googleapis.com/auth/drive.meet.readonly',
-  'https://www.googleapis.com/auth/drive.metadata',
-  'https://www.googleapis.com/auth/drive.metadata.readonly',
-  'https://www.googleapis.com/auth/drive.photos.readonly',
-  'https://www.googleapis.com/auth/drive.readonly',
-  'https://www.googleapis.com/auth/drive.scripts',
   'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/spreadsheets.readonly',
   'https://www.googleapis.com/auth/documents',
-  'https://www.googleapis.com/auth/documents.readonly',
   'https://www.googleapis.com/auth/presentations',
-  'https://www.googleapis.com/auth/presentations.readonly',
 ];
 
 export const GOOGLE_DOC_MIME = 'application/vnd.google-apps.document';
@@ -75,8 +61,45 @@ export function isWorkspaceAuthExpiredError(err: unknown): boolean {
   return (
     msg.includes('invalid authentication credentials') ||
     msg.includes('unauthenticated') ||
+    msg.includes('insufficient authentication scopes') ||
+    msg.includes('access_token_scope_insufficient') ||
+    msg.includes('insufficientpermissions') ||
     msg.includes('منقضی شده')
   );
+}
+
+export function formatFirebaseWorkspaceAuthErrorFa(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err || '');
+  const lowerMsg = rawMessage.toLowerCase();
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'پنجره اتصال به گوگل پیش از تکمیل ورود بسته شد. لطفاً دوباره روی دکمه اتصال کلیک کرده و فرآیند ورود را کامل کنید.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'مرورگر پنجره اتصال به گوگل را مسدود کرده است. لطفاً اجازه باز شدن پنجره‌ها (Pop-ups) را فعال کنید و در مرورگر Brave سپر Shields را موقتاً غیرفعال نمایید.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'دامنه فعلی';
+    return `دامنه «${host}» در فهرست Authorized Domains پروژه Firebase Authentication ثبت نشده است. لطفاً اپلیکیشن را از دامنه مجاز باز کنید یا دامنه را در تنظیمات Firebase Auth اضافه نمایید.`;
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'ارائه‌دهنده ورود Google در Firebase Authentication فعال نشده است. لطفاً از فعال بودن Google Provider اطمینان حاصل کنید.';
+  }
+  if (code === 'auth/network-request-failed' || isLikelyNetworkFetchError(err)) {
+    return 'خطای ارتباط شبکه هنگام اتصال به گوگل. وضعیت اینترنت، VPN یا مسدودکننده تبلیغات/Shields را بررسی و دوباره تلاش کنید.';
+  }
+  if (
+    lowerMsg.includes('invalid_scope') ||
+    lowerMsg.includes('access_denied') ||
+    lowerMsg.includes('insufficient')
+  ) {
+    return 'مجوز دسترسی کامل به Google Drive در پنجره تأیید گوگل اعطا نشد. لطفاً هنگام ورود همه تیک‌های دسترسی Google Drive، Docs و Sheets را فعال بگذارید.';
+  }
+  return rawMessage || 'اتصال به Google Drive / Workspace با خطا مواجه شد.';
 }
 
 export function isLikelyNetworkFetchError(err: unknown): boolean {
@@ -146,6 +169,23 @@ export async function fetchWithWorkspaceRetry(
             ? `توکن اتصال Google Workspace منقضی یا نامعتبر شده است (${msg}). لطفاً دوباره متصل شوید.`
             : undefined
         );
+      }
+
+      if (res.status === 403) {
+        const bodyPreview = await res
+          .clone()
+          .text()
+          .catch(() => '');
+        const lowerBody = bodyPreview.toLowerCase();
+        if (
+          lowerBody.includes('access_token_scope_insufficient') ||
+          lowerBody.includes('insufficientpermissions') ||
+          lowerBody.includes('insufficient authentication scopes')
+        ) {
+          throw new WorkspaceAuthExpiredError(
+            'مجوزهای Google Drive روی توکن فعلی ناقص است. لطفاً دوباره به گوگل متصل شوید و تیک دسترسی Google Drive را تأیید کنید.'
+          );
+        }
       }
 
       const retryableStatus =

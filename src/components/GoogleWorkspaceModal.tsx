@@ -58,6 +58,7 @@ interface GoogleWorkspaceModalProps {
   open: boolean;
   initialTab?: 'import' | 'export' | 'settings';
   workspaceAccessToken: string | null;
+  workspaceError?: string | null;
   connectingWorkspace: boolean;
   workflowMode: WorkflowMode;
   book: ParsedBook | null;
@@ -107,6 +108,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
   open,
   initialTab = 'import',
   workspaceAccessToken,
+  workspaceError = null,
   connectingWorkspace,
   workflowMode,
   book,
@@ -654,10 +656,10 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {errorMsg && (
+          {(errorMsg || workspaceError) && (
             <div className="flex items-start gap-2 rounded-xl border border-[#F2B8B5] dark:border-[#5C2626] bg-[#FEF3F2] dark:bg-[#2D1616] px-3.5 py-2.5 text-xs text-[#9A2E1A] dark:text-[#FCA5A5]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span className="leading-6">{errorMsg}</span>
+              <span className="leading-6">{errorMsg || workspaceError}</span>
             </div>
           )}
 

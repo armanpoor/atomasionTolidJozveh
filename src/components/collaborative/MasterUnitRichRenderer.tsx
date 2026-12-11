@@ -340,7 +340,7 @@ const EditorialCalloutCard: React.FC<{ rawContent: string; theme: CalloutTheme }
   const Icon = theme.Icon;
   // Split into readable paragraphs if Pandoc joined sentences with double spaces
   const paragraphs = rawContent
-    .split(/\s{2,}(?=[آ-یA-Za-z💡⛔❓⚙️🔄🔴📘⚠️])|\n+/)
+    .split(/\s{2,}(?=[آ-یA-Za-z0-9۰-۹💡⛔❓⚙️🔄🔴📘⚠️])|\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
 

@@ -18,6 +18,8 @@ import { CONTRIBUTION_SHEET_HEADERS } from '../../lib/collaboration/platformType
 import {
   appendContributionRowsToSheet,
   ensureContributionLogSpreadsheet,
+  isWorkspaceAuthExpiredError,
+  verifyGoogleWorkspaceConnection,
 } from '../../lib/googleWorkspace';
 import type { WorkspaceConfirmRequest } from './WorkspaceConfirmModal';
 import { countSheetsActiveFilters } from './secondaryPanelsLogic';
@@ -134,10 +136,18 @@ export const SheetsReportPanel: React.FC<Props> = ({
   const handleSyncAllPendingToGoogleSheets = async () => {
     if (!report) return;
     let token = workspaceAccessToken;
-    if (!token) {
+    if (token) {
+      try {
+        await verifyGoogleWorkspaceConnection({ accessToken: token });
+      } catch (err) {
+        if (isWorkspaceAuthExpiredError(err)) {
+          token = await onConnectWorkspace();
+        }
+      }
+    } else {
       token = await onConnectWorkspace();
-      if (!token) return;
     }
+    if (!token) return;
     const resolvedToken = token;
     const pendingRows = report.rows.filter((r) => !r.sheetSynced && r.canSyncRow !== false);
 
@@ -156,20 +166,39 @@ export const SheetsReportPanel: React.FC<Props> = ({
         setSyncBusy(true);
         setSyncNotice(null);
         try {
-          const sheetInfo = await ensureContributionLogSpreadsheet({
-            accessToken: resolvedToken,
-            existingSpreadsheetId: report.spreadsheet.spreadsheetId,
-            parentFolderId: driveRootFolderId,
-            tabName: report.spreadsheet.tabName,
-            headers: CONTRIBUTION_SHEET_HEADERS,
-          });
+          let activeToken = resolvedToken;
+          let sheetInfo: Awaited<ReturnType<typeof ensureContributionLogSpreadsheet>>;
+          try {
+            sheetInfo = await ensureContributionLogSpreadsheet({
+              accessToken: activeToken,
+              existingSpreadsheetId: report.spreadsheet.spreadsheetId,
+              parentFolderId: driveRootFolderId,
+              tabName: report.spreadsheet.tabName,
+              headers: CONTRIBUTION_SHEET_HEADERS,
+            });
+          } catch (firstErr) {
+            if (isWorkspaceAuthExpiredError(firstErr)) {
+              const refreshed = await onConnectWorkspace();
+              if (!refreshed) throw firstErr;
+              activeToken = refreshed;
+              sheetInfo = await ensureContributionLogSpreadsheet({
+                accessToken: activeToken,
+                existingSpreadsheetId: report.spreadsheet.spreadsheetId,
+                parentFolderId: driveRootFolderId,
+                tabName: report.spreadsheet.tabName,
+                headers: CONTRIBUTION_SHEET_HEADERS,
+              });
+            } else {
+              throw firstErr;
+            }
+          }
 
           let markedCount = 0;
           let failedCount = 0;
 
           if (pendingRows.length > 0) {
             await appendContributionRowsToSheet({
-              accessToken: resolvedToken,
+              accessToken: activeToken,
               spreadsheetId: sheetInfo.spreadsheetId,
               tabName: sheetInfo.tabName,
               rows: pendingRows.map((r) => r.cells),

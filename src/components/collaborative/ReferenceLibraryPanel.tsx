@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,22 +41,29 @@ import {
   verifyGoogleWorkspaceConnection,
 } from '../../lib/googleWorkspace';
 import type { WorkspaceConfirmRequest } from './WorkspaceConfirmModal';
-import {
-  AdaptiveVisualRenderer,
-  type VisualRenderPayload,
-} from '../visual/AdaptiveVisualRenderer';
+import type { VisualRenderPayload } from '../visual/AdaptiveVisualRenderer';
 import type {
   CalibrationComparisonPair,
   EncyclopediaFigureAsset,
 } from '../../lib/masterEncyclopedia/remapAndProgrammersVisuals';
 import { MasterUnitRichRenderer } from './MasterUnitRichRenderer';
-import { WorkshopToolsDrawer, type WorkshopDrawerTab } from './WorkshopToolsDrawer';
+import type { WorkshopDrawerTab } from './WorkshopToolsDrawer';
 import { GlossarySearchPanel } from './GlossarySearchPanel';
 import { CalibrationBeforeAfterCard } from './CalibrationBeforeAfterCard';
-import {
-  TechnicalFigureCard,
-  TechnicalImageLightbox,
-} from './TechnicalImageLightbox';
+import { TechnicalFigureCard } from './TechnicalImageLightbox';
+
+const AdaptiveVisualRenderer = lazy(() =>
+  import('../visual/AdaptiveVisualRenderer').then((m) => ({ default: m.AdaptiveVisualRenderer }))
+);
+const WorkshopToolsDrawer = lazy(() =>
+  import('./WorkshopToolsDrawer').then((m) => ({ default: m.WorkshopToolsDrawer }))
+);
+const TechnicalImageLightbox = lazy(() =>
+  import('./TechnicalImageLightbox').then((m) => ({ default: m.TechnicalImageLightbox }))
+);
+const EngineeringToolsPanel = lazy(() =>
+  import('./EngineeringToolsPanel').then((m) => ({ default: m.EngineeringToolsPanel }))
+);
 import { WinolsIgnition8ZonesWidget } from './WinolsIgnition8ZonesWidget';
 import { Session4VisualDiagnosisWidget } from './Session4VisualDiagnosisWidget';
 import { Session4CngTopologyWidget } from './Session4CngTopologyWidget';
@@ -94,7 +101,6 @@ import {
   type ReaderPreferences,
 } from './readingPreferences';
 import { ReaderSettingsPopover } from './ReaderSettingsPopover';
-import { EngineeringToolsPanel } from './EngineeringToolsPanel';
 import {
   ChapterMetadataTabs,
   type ChapterMetadataTabId,
@@ -129,6 +135,9 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
 }) => {
   const [data, setData] = useState<LibraryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingChapterId, setLoadingChapterId] = useState<string | null>(null);
+  const [chapterLoadError, setChapterLoadError] = useState<string | null>(null);
+  const inflightChapterIdsRef = useRef<Set<string>>(new Set());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
@@ -259,8 +268,14 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
   const loadLibrary = async () => {
     setLoading(true);
     setErrorMsg(null);
+    setChapterLoadError(null);
+    inflightChapterIdsRef.current.clear();
     try {
-      const res = await apiClient.getCollabLibrary();
+      const res = await apiClient.getCollabLibrary({
+        mode: 'index',
+        volumeId: selectedVolumeId || initialVolumeId || null,
+        chapterId: selectedChapterId || initialChapterId || null,
+      });
       setData(res);
       if (res.volumes.length > 0) {
         const incomingVol = selectedVolumeId || initialVolumeId || '';
@@ -339,6 +354,62 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
       null
     );
   }, [activeVolume, selectedChapterId]);
+
+  const loadChapterContentOnDemand = async (chapterId: string) => {
+    if (inflightChapterIdsRef.current.has(chapterId)) {
+      setLoadingChapterId(chapterId);
+      return;
+    }
+    inflightChapterIdsRef.current.add(chapterId);
+    setLoadingChapterId(chapterId);
+    setChapterLoadError(null);
+    try {
+      const chData = await apiClient.getCollabLibraryChapter(chapterId);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          volumes: prev.volumes.map((vol) => {
+            if (!vol.chapters.some((c) => c.id === chapterId || c.id === chData.chapterId)) {
+              return vol;
+            }
+            return {
+              ...vol,
+              chapters: vol.chapters.map((c) =>
+                c.id === chapterId || c.id === chData.chapterId
+                  ? {
+                      ...c,
+                      units: chData.units,
+                      unitsCount: chData.unitsCount,
+                      wordCount: chData.wordCount,
+                      unitsLoaded: true,
+                      sourceOriginIds: chData.sourceOriginIds,
+                      contributors: chData.contributors,
+                      recentBatches: chData.recentBatches,
+                    }
+                  : c
+              ),
+            };
+          }),
+        };
+      });
+    } catch (err) {
+      setChapterLoadError(
+        err instanceof Error ? err.message : 'خطا در بارگذاری متن این فصل. لطفاً دوباره تلاش کنید.'
+      );
+    } finally {
+      inflightChapterIdsRef.current.delete(chapterId);
+      setLoadingChapterId((curr) => (curr === chapterId ? null : curr));
+    }
+  };
+
+  useEffect(() => {
+    if (!activeChapter || activeChapter.unitsLoaded !== false) {
+      return;
+    }
+    void loadChapterContentOnDemand(activeChapter.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChapter?.id, activeChapter?.unitsLoaded]);
 
   const chapterHeadings = useMemo(
     () => (activeChapter ? extractChapterHeadings(activeChapter.units) : []),
@@ -698,11 +769,27 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
             parentId: rootFolder.id,
           });
 
+          const unloadedChapters = activeVolume.chapters.filter((ch) => ch.unitsLoaded === false);
+          let hydratedVolume = activeVolume;
+          if (unloadedChapters.length > 0) {
+            const loadedList = await Promise.all(
+              unloadedChapters.map((ch) => apiClient.getCollabLibraryChapter(ch.id))
+            );
+            const loadedById = new Map(loadedList.map((item) => [item.chapterId, item]));
+            hydratedVolume = {
+              ...activeVolume,
+              chapters: activeVolume.chapters.map((ch) => {
+                const fetched = loadedById.get(ch.id);
+                return fetched ? { ...ch, units: fetched.units, unitsLoaded: true } : ch;
+              }),
+            };
+          }
+
           const synced = await syncReferenceVolumeToGoogleDoc({
             accessToken: resolvedToken,
-            volumeTitle: activeVolume.title,
-            markdownContent: buildVolumeMarkdownForDoc(activeVolume),
-            existingDocId: activeVolume.googleDoc?.googleDocId,
+            volumeTitle: hydratedVolume.title,
+            markdownContent: buildVolumeMarkdownForDoc(hydratedVolume),
+            existingDocId: hydratedVolume.googleDoc?.googleDocId,
             parentFolderId: docsBucketFolder.id,
           });
           await apiClient.linkCollabVolumeGoogleDoc(activeVolume.id, {
@@ -1587,7 +1674,35 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
                 </div>
 
                 {/* Main Book Prose Flow */}
-                {activeChapter.units.length === 0 ? (
+                {activeChapter.unitsLoaded === false || loadingChapterId === activeChapter.id ? (
+                  chapterLoadError ? (
+                    <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 p-6 text-center text-sm text-rose-800 dark:text-rose-200 space-y-3">
+                      <p>{chapterLoadError}</p>
+                      <button
+                        type="button"
+                        onClick={() => void loadChapterContentOnDemand(activeChapter.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A5F] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#162C49] cursor-pointer"
+                      >
+                        تلاش مجدد بارگذاری فصل
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      data-testid="chapter-content-loading"
+                      className="rounded-xl border border-[#E4DFD4] dark:border-[#243247] bg-[#FAF9F6] dark:bg-[#0D1117] p-8 space-y-4"
+                    >
+                      <div className="flex items-center justify-center gap-2 text-sm font-semibold text-[#1E3A5F] dark:text-[#7EB3F5]">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>در حال بارگذاری محتوای فصل «{activeChapter.title}»...</span>
+                      </div>
+                      <div className="space-y-2.5 animate-pulse">
+                        <div className="h-3.5 w-3/4 rounded bg-[#E7E2D7] dark:bg-[#1F2A3A]" />
+                        <div className="h-3.5 w-full rounded bg-[#E7E2D7] dark:bg-[#1F2A3A]" />
+                        <div className="h-3.5 w-5/6 rounded bg-[#E7E2D7] dark:bg-[#1F2A3A]" />
+                      </div>
+                    </div>
+                  )
+                ) : activeChapter.units.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#D8D2C5] dark:border-[#334155] bg-[#FAF9F6] dark:bg-[#0D1117] p-8 text-center text-sm text-[#6B645B] dark:text-[#8E9BB0]">
                     این فصل هنوز از صفر ایجاد شده و آماده دریافت اولین مشارکت‌های تخصصی تیم است.
                     با آپلود فایل‌های متنی، PDF، صوتی یا WinOLS مرتبط، محتوای این فصل به‌صورت خودکار
@@ -1756,9 +1871,18 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
 
                           {Array.isArray(meta.visualPayloads) && meta.visualPayloads.length > 0 && (
                             <div className="mt-5 space-y-4">
-                              {(meta.visualPayloads as VisualRenderPayload[]).map((vp, vIdx) => (
-                                <AdaptiveVisualRenderer key={vIdx} payload={vp} />
-                              ))}
+                              <Suspense
+                                fallback={
+                                  <div className="flex items-center justify-center rounded-xl border border-[#E4DFD4] dark:border-[#243247] p-4 text-xs text-[#6B645B]">
+                                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                    در حال بارگذاری نمودار تخصصی...
+                                  </div>
+                                }
+                              >
+                                {(meta.visualPayloads as VisualRenderPayload[]).map((vp, vIdx) => (
+                                  <AdaptiveVisualRenderer key={vIdx} payload={vp} />
+                                ))}
+                              </Suspense>
                             </div>
                           )}
 
@@ -1990,37 +2114,49 @@ export const ReferenceLibraryPanel: React.FC<Props> = ({
       )}
 
       {/* Categorized Engineering Tools & Historical Matrix Modal/Drawer */}
-      <EngineeringToolsPanel
-        open={toolsPanelOpen}
-        onClose={() => setToolsPanelOpen(false)}
-        apiClient={apiClient}
-        activeVolumeId={activeVolume?.id}
-        activeQuickS4Tool={activeQuickS4Tool}
-        onSelectQuickS4Tool={setActiveQuickS4Tool}
-        onOpenWorkshopTab={(tab) => {
-          setWorkshopDrawerTab(tab);
-          setWorkshopDrawerOpen(true);
-        }}
-        onJumpGlossary={() =>
-          handleNavigateCrossReference('vol-master-10-remap-tuning-winols', 'ch-remap-app-1')
-        }
-        onRefreshLibrary={() => void loadLibrary()}
-        onNavigateCrossReference={handleNavigateCrossReference}
-      />
+      {toolsPanelOpen && (
+        <Suspense fallback={null}>
+          <EngineeringToolsPanel
+            open={toolsPanelOpen}
+            onClose={() => setToolsPanelOpen(false)}
+            apiClient={apiClient}
+            activeVolumeId={activeVolume?.id}
+            activeQuickS4Tool={activeQuickS4Tool}
+            onSelectQuickS4Tool={setActiveQuickS4Tool}
+            onOpenWorkshopTab={(tab) => {
+              setWorkshopDrawerTab(tab);
+              setWorkshopDrawerOpen(true);
+            }}
+            onJumpGlossary={() =>
+              handleNavigateCrossReference('vol-master-10-remap-tuning-winols', 'ch-remap-app-1')
+            }
+            onRefreshLibrary={() => void loadLibrary()}
+            onNavigateCrossReference={handleNavigateCrossReference}
+          />
+        </Suspense>
+      )}
 
       {/* Workshop Cheat-Sheet & Calibration Calculator Drawer */}
-      <WorkshopToolsDrawer
-        open={workshopDrawerOpen}
-        initialTab={workshopDrawerTab}
-        onClose={() => setWorkshopDrawerOpen(false)}
-        onNavigateToChapter={(volId, chId) => handleNavigateCrossReference(volId, chId)}
-      />
+      {workshopDrawerOpen && (
+        <Suspense fallback={null}>
+          <WorkshopToolsDrawer
+            open={workshopDrawerOpen}
+            initialTab={workshopDrawerTab}
+            onClose={() => setWorkshopDrawerOpen(false)}
+            onNavigateToChapter={(volId, chId) => handleNavigateCrossReference(volId, chId)}
+          />
+        </Suspense>
+      )}
 
       {/* Local Technical Image Lightbox */}
-      <TechnicalImageLightbox
-        figure={lightboxFigure}
-        onClose={() => setLightboxFigure(null)}
-      />
+      {lightboxFigure && (
+        <Suspense fallback={null}>
+          <TechnicalImageLightbox
+            figure={lightboxFigure}
+            onClose={() => setLightboxFigure(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

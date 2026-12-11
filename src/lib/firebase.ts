@@ -44,10 +44,10 @@ const configuredDatabaseId = (
 ).firestoreDatabaseId?.trim();
 
 function createFirestoreDb(): Firestore {
-  // Use auto-detect long polling so modern fast WebChannel streams connect in < 300ms,
-  // while automatically falling back to long-polling only if corporate VPNs/proxies block WebSockets.
+  // Use force long polling so Firestore connects immediately (< 300ms) without waiting
+  // for a 10-second WebChannel streaming probe timeout in iframes, proxies, or restricted networks.
   const settings: FirestoreSettings = {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
     ignoreUndefinedProperties: true,
   };
   try {
@@ -172,7 +172,17 @@ async function testConnection() {
       error instanceof Error &&
       error.message.includes('the client is offline')
     ) {
-      console.error('Please check your Firebase configuration.');
+      await delayMs(1500);
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (retryError) {
+        if (
+          retryError instanceof Error &&
+          retryError.message.includes('the client is offline')
+        ) {
+          console.error('Please check your Firebase configuration.');
+        }
+      }
     }
   }
 }

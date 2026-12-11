@@ -942,6 +942,17 @@ export function getPlannedEcu14BidirectionalCrossRefPairs(): Array<{
       bLabelFa: 'جلد ۱۰ · مدیریت گشتاور و محدودکننده‌های Torque در کالیبراسیون WinOLS',
       bToARelationFa: 'تفکیک دقیق خودروهای DCT خشک و تر بازار ایران، سقف گشتاور ایمن و پروتکل‌های رید/رایت TCU.',
     },
+    // Lesson 13 (DCT dry/wet) ⇄ Vol 6 Ch 1 (PSA AL4 / CVT / DCT solenoids)
+    {
+      aVolumeId: 'vol-ref-06-transmission-chassis-ev',
+      aChapterId: 'ch-ecu14-l13',
+      aLabelFa: 'جلد ۶ · درس ۱۳: TCU گیربکس‌های دوکلاچه DCT خشک و تر (6DCT250، 7DCT300، DF727/733، 7DCT380/400)',
+      aToBRelationFa: 'پیوند ساختار کلاچ‌های هم‌محور K1/K2، شیربرقی‌های PWM و مدار هیدرولیک گیربکس با مبانی فصل ۱.',
+      bVolumeId: 'vol-ref-06-transmission-chassis-ev',
+      bChapterId: 'vol-ref-06-transmission-chassis-ev-ch-1',
+      bLabelFa: 'جلد ۶ · فصل ۱: شیربرقی‌های PWM گیربکس AL4 / CVT / DCT و کالیبراسیون ESP',
+      bToARelationFa: 'تبارشناسی و کالبدشکافی TCU گیربکس‌های دوکلاچه DCT خشک و تر (6DCT250، 7DCT300، DF727، 7DCT380/400).',
+    },
     // Lesson 14 (HCU/VCU/BMS) ⇄ Vol 8 Ch 1 (HV safety)
     {
       aVolumeId: 'vol-ref-08-hybrid-ev',

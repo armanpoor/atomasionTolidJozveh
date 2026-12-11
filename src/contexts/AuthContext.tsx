@@ -19,6 +19,10 @@ import {
   googleAuthProvider,
   googleWorkspaceAuthProvider,
 } from '../lib/firebase';
+import {
+  formatFirebaseWorkspaceAuthErrorFa,
+  verifyGoogleWorkspaceConnection,
+} from '../lib/googleWorkspace';
 
 export interface AppSessionUser {
   uid: string;
@@ -35,10 +39,13 @@ interface AuthContextValue {
   signingIn: boolean;
   enteringGuest: boolean;
   authError: string | null;
+  workspaceError: string | null;
+  workspaceAccountEmail: string | null;
   workspaceAccessToken: string | null;
   hasWorkspaceAccess: boolean;
   signInWithGoogle: () => Promise<void>;
   connectGoogleWorkspace: () => Promise<string | null>;
+  clearWorkspaceError: () => void;
   enterGuestMode: () => Promise<void>;
   signOut: () => Promise<void>;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
@@ -68,7 +75,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [signingIn, setSigningIn] = useState(false);
   const [enteringGuest, setEnteringGuest] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [workspaceAccountEmail, setWorkspaceAccountEmail] = useState<string | null>(null);
   const autoGuestAttemptedRef = useRef(false);
+
+  const clearWorkspaceError = useCallback(() => {
+    setWorkspaceError(null);
+  }, []);
 
   const enterGuestMode = useCallback(async () => {
     setEnteringGuest(true);
@@ -141,6 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         workspaceTokenRef.current = null;
         setWorkspaceAccessToken(null);
+        setWorkspaceAccountEmail(null);
         setLoading(false);
         if (!autoGuestAttemptedRef.current && typeof window !== 'undefined') {
           const params = new URLSearchParams(window.location.search);
@@ -160,28 +174,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = useCallback(async () => {
     setSigningIn(true);
     setAuthError(null);
+    setWorkspaceError(null);
     try {
       await signInWithPopup(auth, googleAuthProvider);
       workspaceTokenRef.current = null;
       setWorkspaceAccessToken(null);
+      setWorkspaceAccountEmail(null);
       guestTokenRef.current = null;
       setGuestUser(null);
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('پنجره ورود با گوگل بسته شد. لطفاً دوباره تلاش کنید.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('مرورگر پنجره ورود را مسدود کرد. اجازه باز شدن پنجره (Popup) را فعال کنید و در مرورگر Brave سپر Shields را برای این صفحه خاموش کنید.');
-      } else if (code === 'auth/unauthorized-domain') {
-        const host = typeof window !== 'undefined' ? window.location.hostname : '';
-        setAuthError(
-          `دامنه فعلی (${host}) در فهرست Authorized Domains پروژه Firebase مجاز نشده است. لطفاً صفحه را رفرش کنید یا دامنه را در Firebase Authentication اضافه نمایید.`
-        );
-      } else {
-        setAuthError(
-          err instanceof Error ? err.message : 'ورود با حساب گوگل با خطا مواجه شد.'
-        );
-      }
+      setAuthError(formatFirebaseWorkspaceAuthErrorFa(err));
     } finally {
       setSigningIn(false);
     }
@@ -190,32 +192,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const connectGoogleWorkspace = useCallback(async (): Promise<string | null> => {
     setSigningIn(true);
     setAuthError(null);
+    setWorkspaceError(null);
     try {
       const result = await signInWithPopup(auth, googleWorkspaceAuthProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       const accessToken = credential?.accessToken ?? null;
       if (!accessToken) {
-        throw new Error('توکن دسترسی به Google Drive و Sheets دریافت نشد. لطفاً دوباره وارد شوید.');
+        throw new Error(
+          'توکن دسترسی به Google Drive و Sheets دریافت نشد. لطفاً دوباره وارد شوید و دسترسی‌های درخواست‌شده را تأیید کنید.'
+        );
       }
+
+      // Immediately verify the token actually carries usable Google Drive permissions
+      try {
+        const verified = await verifyGoogleWorkspaceConnection({ accessToken });
+        setWorkspaceAccountEmail(verified.email || result.user?.email || null);
+      } catch (verifyErr) {
+        workspaceTokenRef.current = null;
+        setWorkspaceAccessToken(null);
+        setWorkspaceAccountEmail(null);
+        const verifyMsg = formatFirebaseWorkspaceAuthErrorFa(verifyErr);
+        setAuthError(verifyMsg);
+        setWorkspaceError(verifyMsg);
+        return null;
+      }
+
       workspaceTokenRef.current = accessToken;
       setWorkspaceAccessToken(accessToken);
       guestTokenRef.current = null;
       setGuestUser(null);
       return accessToken;
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('پنجره اتصال به گوگل بسته شد.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('مرورگر پنجره اتصال به گوگل را مسدود کرد.');
-      } else if (code === 'auth/unauthorized-domain') {
-        const host = typeof window !== 'undefined' ? window.location.hostname : '';
-        setAuthError(`دامنه فعلی (${host}) در Firebase Authentication مجاز نشده است.`);
-      } else {
-        setAuthError(
-          err instanceof Error ? err.message : 'اتصال به Google Workspace با خطا مواجه شد.'
-        );
-      }
+      const message = formatFirebaseWorkspaceAuthErrorFa(err);
+      setAuthError(message);
+      setWorkspaceError(message);
       return null;
     } finally {
       setSigningIn(false);
@@ -224,6 +234,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     setAuthError(null);
+    setWorkspaceError(null);
+    setWorkspaceAccountEmail(null);
     workspaceTokenRef.current = null;
     setWorkspaceAccessToken(null);
     if (guestTokenRef.current || guestUser) {
@@ -286,10 +298,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signingIn,
         enteringGuest,
         authError,
+        workspaceError,
+        workspaceAccountEmail,
         workspaceAccessToken,
         hasWorkspaceAccess: Boolean(workspaceAccessToken),
         signInWithGoogle,
         connectGoogleWorkspace,
+        clearWorkspaceError,
         enterGuestMode,
         signOut,
         getIdToken,

@@ -52,6 +52,7 @@ import {
 } from '../lib/harness/volumePipelineEngine.ts';
 import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
 import { runTenVolumeGrandIntegrityAudit } from '../lib/masterEncyclopedia/tenVolumeGrandAudit.ts';
+import { invalidateCollabLibraryCache } from './librarySnapshotService.ts';
 import type {
   SemanticBlock,
   SemanticSectionIR,
@@ -820,6 +821,7 @@ export async function publishVerifiedVolumeToMasterLibrary(
   }
 
   await recalculateVolumeAndChapterStats();
+  invalidateCollabLibraryCache();
   return publishedChapters;
 }
 

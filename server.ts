@@ -35,6 +35,7 @@ import { createCollaborationRouter } from './src/server/collaborationRoutes.ts';
 import { createVolumePipelineRouter } from './src/server/volumePipelineRoutes.ts';
 import { requirePersonalOutputEnabled } from './src/middleware/personalOutputGuard.ts';
 import { checkGuestUploadRateLimit } from './src/lib/masterEncyclopedia/automotiveGatekeeper.ts';
+import { createGzipApiMiddleware } from './src/server/compressionMiddleware.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -165,6 +166,7 @@ const ANALYSIS_RESPONSE_SCHEMA = {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '30mb' }));
+  app.use('/api', createGzipApiMiddleware());
 
   app.post('/api/auth/guest', async (req, res) => {
     try {
@@ -372,6 +374,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    app.use(createGzipApiMiddleware());
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
@@ -425,6 +428,10 @@ async function startServer() {
           './src/server/volumePipelineRoutes.ts'
         );
         await ensureInitialVol1Prepared();
+        const { getCachedCollabLibrarySnapshot } = await import(
+          './src/server/librarySnapshotService.ts'
+        );
+        await getCachedCollabLibrarySnapshot();
         return true;
       },
       false

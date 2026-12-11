@@ -64,6 +64,7 @@ import type {
   AccessLevel,
   AiTokenUsageLedger,
   ChapterCommentItem,
+  DriveDocxSyncJobRecord,
   KnowledgeWishlistItem,
   LeaderboardEntry,
   PlatformSettingsRecord,
@@ -1450,7 +1451,16 @@ export class ApiClient {
     );
   }
 
-  getCollabLibrary() {
+  getCollabLibrary(options?: {
+    mode?: 'index' | 'full';
+    volumeId?: string | null;
+    chapterId?: string | null;
+  }) {
+    const params = new URLSearchParams();
+    if (options?.mode) params.set('mode', options.mode);
+    if (options?.volumeId) params.set('volumeId', options.volumeId);
+    if (options?.chapterId) params.set('chapterId', options.chapterId);
+    const qs = params.toString();
     return this.request<{
       volumes: Array<{
         id: string;
@@ -1474,6 +1484,7 @@ export class ApiClient {
           sourceOriginIds?: string[];
           wordCount: number;
           unitsCount: number;
+          unitsLoaded?: boolean;
           units: Array<{
             id: string;
             blockType: string;
@@ -1506,9 +1517,50 @@ export class ApiClient {
       canUseDocs: boolean;
       isOwner: boolean;
       totalContributions: number;
+      activeChapterId?: string | null;
+      indexMode?: boolean;
       redirectMap?: Record<string, CanonicalRedirectEntry>;
       canonicalVolumes?: Record<string, CanonicalVolumeSpec>;
-    }>('/api/collab/library');
+    }>(`/api/collab/library${qs ? `?${qs}` : ''}`);
+  }
+
+  getCollabLibraryChapter(chapterId: string) {
+    return this.request<{
+      chapterId: string;
+      volumeId: string;
+      title: string;
+      shortSummary: string | null;
+      sourceOriginIds: string[];
+      wordCount: number;
+      unitsCount: number;
+      unitsLoaded: boolean;
+      units: Array<{
+        id: string;
+        blockType: string;
+        cleanText: string;
+        domainTag: string;
+        canonicalEntityId: string | null;
+        evidenceTier: string;
+        verificationStatus: string;
+        corroborationCount: number;
+        ingestBatchId: string;
+        createdAt: string;
+        technicalMetadataJson: Record<string, unknown> | null;
+      }>;
+      contributors: Array<{
+        displayName: string;
+        email: string;
+        count: number;
+        lastBatchId: string;
+      }>;
+      recentBatches: Array<{
+        ingestBatchId: string;
+        sourceFileName: string;
+        contributorName: string;
+        createdAt: string;
+        unitsCount: number;
+      }>;
+    }>(`/api/collab/library/chapters/${encodeURIComponent(chapterId)}`);
   }
 
   async fetchCollabPdfBlobUrl(assetId: string): Promise<string> {
@@ -1997,6 +2049,48 @@ export class ApiClient {
       driveRootFolderId: string | null;
       driveRootFolderName: string;
     }>(`/api/collab/drive-index${suffix}`);
+  }
+
+  getActiveCollabDriveDocxSyncJob() {
+    return this.request<{
+      ok: boolean;
+      job: DriveDocxSyncJobRecord | null;
+    }>('/api/collab/drive/docx-sync-jobs/active');
+  }
+
+  startCollabDriveDocxSyncJob(payload: {
+    accessToken: string;
+    rootFolderId?: string | null;
+    rootFolderName?: string;
+  }) {
+    return this.request<{
+      ok: boolean;
+      startedNew: boolean;
+      job: DriveDocxSyncJobRecord;
+    }>('/api/collab/drive/docx-sync-jobs', {
+      method: 'POST',
+      headers: {
+        'X-Google-Workspace-Token': payload.accessToken,
+      },
+      body: JSON.stringify({
+        rootFolderId: payload.rootFolderId ?? null,
+        rootFolderName: payload.rootFolderName,
+      }),
+    });
+  }
+
+  resumeCollabDriveDocxSyncJob(jobId: string, accessToken: string) {
+    return this.request<{
+      ok: boolean;
+      resumed: boolean;
+      job: DriveDocxSyncJobRecord;
+    }>(`/api/collab/drive/docx-sync-jobs/${encodeURIComponent(jobId)}/resume`, {
+      method: 'POST',
+      headers: {
+        'X-Google-Workspace-Token': accessToken,
+      },
+      body: JSON.stringify({}),
+    });
   }
 
   getCollabSheetsReport() {

@@ -56,6 +56,34 @@ import {
 } from './remapAndProgrammersIngestor.ts';
 import { getCanonicalKLineVsP2pSourceForReconcile } from './combustionKnockEgtNetworkIngestor.ts';
 import { runNotebook20LessonsPart1Parser } from '../harness/notebook20LessonsPart1Parser.ts';
+import {
+  getVol4HistLeadInMarkdown,
+  getVol4HistCapstoneMarkdown,
+  getVol4HistFigures,
+  getVol4HistAnchors,
+} from './volume4LineageEnrichment.ts';
+import {
+  getVol5LeadInMarkdown,
+  getVol5CapstoneMarkdown,
+  getVol5Figures,
+  getVol5Anchors,
+} from './volume5PedagogicalEnrichment.ts';
+import {
+  getVol6TcuLeadInMarkdown,
+  getVol6TcuCapstoneMarkdown,
+  getVol6TcuFigures,
+  getVol6TcuAnchors,
+} from './vol6TransmissionChassisContent.ts';
+import {
+  getVol8Ecu14LeadInMarkdown,
+  getVol8Ecu14CapstoneMarkdown,
+  getVol8Ecu14Figures,
+  getVol8Ecu14Anchors,
+} from './vol8HybridEvContent.ts';
+import {
+  applyVol9PedagogyToUnitTexts,
+  getVol9ChapterFigureAssets,
+} from './vol9DynoPedagogyContent.ts';
 
 const RECONCILER_OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 const RECONCILER_OWNER_NAME = 'حسین روستا (Hossein Roosta)';
@@ -1213,22 +1241,27 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
   for (const spec of vol4Specs) {
     const activeSources = spec.sources.filter((s) => s.markdown.trim().length > 0);
     const existingTarget = chapterMap.get(spec.id);
+    const existingUnits = existingTarget ? getUnitsForChapter(existingTarget.id) : [];
+    const isEnriched = existingUnits.some(
+      (u) =>
+        u.cleanText.includes('hossein.roosta.90@gmail.com') &&
+        u.cleanText.includes('vol4-hist')
+    );
 
-    if (activeSources.length === 0 && existingTarget) {
-      // Already unified and legacy sources already removed; keep idempotent!
+    if (activeSources.length === 0 && existingTarget && isEnriched) {
+      // Already unified and enriched; keep idempotent!
       continue;
     }
 
     const sourcesForUnion: SectionedMergeSource[] = [];
     const extraMetas: AggregatedChapterMetadata[] = [...spec.extraMetas];
-    if (existingTarget) {
-      const existingUnits = getUnitsForChapter(existingTarget.id);
+    if (existingTarget && isEnriched) {
       const existingMeta = aggregateUnitMetadata(existingUnits);
       const missingSources = activeSources.filter(
         (s) => !existingMeta.sourceOriginIds.includes(s.sourceChapterId)
       );
       if (missingSources.length === 0) {
-        // Already contains every source origin ID — remove only stale duplicate chapters if re-ingested
+        // Already contains every source origin ID and enriched
         for (const oldId of spec.supersededFullChapterIds) {
           if (chapterMap.has(oldId)) {
             await deleteMasterChapter(oldId);
@@ -1243,6 +1276,19 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
         markdown: getChapterFullMarkdown(existingUnits),
       });
       extraMetas.push(existingMeta);
+      sourcesForUnion.push(...missingSources);
+    } else if (existingTarget && !isEnriched) {
+      // Existing chapter needs pedagogical enrichment!
+      const existingMeta = aggregateUnitMetadata(existingUnits);
+      sourcesForUnion.push({
+        sourceChapterId: existingTarget.id,
+        sourceLabelFa: 'محتوای پایه ادغام‌شده',
+        markdown: getChapterFullMarkdown(existingUnits),
+      });
+      extraMetas.push(existingMeta);
+      const missingSources = activeSources.filter(
+        (s) => !existingMeta.sourceOriginIds.includes(s.sourceChapterId)
+      );
       sourcesForUnion.push(...missingSources);
     } else {
       sourcesForUnion.push(...activeSources);
@@ -1264,9 +1310,24 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
       extraMetas
     );
     meta.sourceOriginIds = Array.from(new Set([...meta.sourceOriginIds, ...combinedOriginIds]));
+
+    const leadInMd = getVol4HistLeadInMarkdown(spec.id);
+    const capstoneMd = getVol4HistCapstoneMarkdown(spec.id);
+    const extraFigures = getVol4HistFigures(spec.id);
+    const extraAnchors = getVol4HistAnchors(spec.id);
+
     meta.canonicalAnchors = Array.from(
-      new Set([...meta.canonicalAnchors, ...merged.preservedAnchors])
+      new Set([...meta.canonicalAnchors, ...merged.preservedAnchors, ...extraAnchors])
     );
+    if (extraFigures.length > 0) {
+      meta.figureAssets = Array.from(new Set([...meta.figureAssets, ...extraFigures]));
+    }
+
+    const fullPedagogicalMarkdown = [
+      leadInMd,
+      merged.mergedMarkdown,
+      capstoneMd,
+    ].filter(Boolean).join('\n\n');
 
     await replaceChapterUnitsAtomically({
       chapterId: spec.id,
@@ -1276,7 +1337,7 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
       shortSummary: spec.shortSummary,
       orderIndex: spec.orderIndex,
       pedagogicalRank: 2,
-      markdown: merged.mergedMarkdown,
+      markdown: fullPedagogicalMarkdown,
       meta,
     });
     unifiedVol4ChaptersBuilt += 1;
@@ -1989,6 +2050,36 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
       toId: 'ch-adv-04-egt-bts-heatsoak',
       relationFa: '↗ پیوند به مبانی ترمودینامیکی EGT و حفاظت قطعات KFLBTS در جلد ۵',
     },
+    {
+      fromId: 'vol-ref-08-hybrid-ev-ch-4',
+      toId: 'vol9_l1',
+      relationFa: '↗ پل پیش‌نیازی از گشتاور دور صفر و ناحیه تضعیف میدان موتور برقی (جلد ۸) به آناتومی گراف داینو (جلد ۹)',
+    },
+    {
+      fromId: 'vol-ref-08-hybrid-ev-ch-4',
+      toId: 'vol10_l17',
+      relationFa: '↗ پل پیش‌نیازی مرزبندی کالیبراسیون مجاز VCU/HCU در برابر ممنوعیت دستکاری BMS (جلد ۱۰)',
+    },
+    {
+      fromId: 'vol-ref-08-hybrid-ev-ch-4',
+      toId: 'ch-ecu14-l14',
+      relationFa: '↗ ورود مستقیم به تبارشناسی کنترلرهای VCU / HCU / MCU / BMS بازار ایران و جهان (فصل ۵ جلد ۸)',
+    },
+    {
+      fromId: 'ch-ecu14-l14',
+      toId: 'vol-ref-08-hybrid-ev-ch-2',
+      relationFa: '↗ بازگشت به توپولوژی‌های پنج‌گانه MHEV / HEV / PHEV / EREV / BEV در فصل ۲ جلد ۸',
+    },
+    {
+      fromId: 'ch-ecu14-l14',
+      toId: 'vol9_l1',
+      relationFa: '↗ پیوند عملی کنترلرهای هیبرید/برقی به تفسیر نمودار توان و گشتاور روی داینو در جلد ۹',
+    },
+    {
+      fromId: 'ch-ecu14-l14',
+      toId: 'vol10_l17',
+      relationFa: '↗ پیوند مستقیم مرزبندی کالیبراسیون VCU/HCU و خطوط قرمز ایمنی BMS به جلد ۱۰',
+    },
   ];
 
   // Ensure reciprocal alignment entries exist directly on primary units
@@ -2218,7 +2309,11 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
     'ch-adv-03-knock-lspi-draper',
     'ch-adv-04-egt-bts-heatsoak',
   ];
-  const latestChaptersForOrder = await listMasterChapters();
+  chapters = await listMasterChapters();
+  chapterMap = new Map(chapters.map((c) => [c.id, c]));
+  allUnits = await listMasterKnowledgeUnits();
+
+  const latestChaptersForOrder = chapters;
   for (let idx = 0; idx < vol5UnifiedSequence.length; idx++) {
     const cid = vol5UnifiedSequence[idx];
     const ch = latestChaptersForOrder.find((c) => c.id === cid && c.volumeId === VOL_05);
@@ -2226,10 +2321,216 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
     if (ch && ch.orderIndex !== targetOrder) {
       await updateMasterChapter(ch.id, { orderIndex: targetOrder });
     }
+
+    if (ch) {
+      const chUnits = sortUnitsForChapter(getUnitsForChapter(cid));
+      const isEnriched = chUnits.some(
+        (u) =>
+          u.cleanText.includes('hossein.roosta.90@gmail.com') &&
+          u.cleanText.includes(`vol5-${cid}-enriched`)
+      );
+
+      if (!isEnriched && chUnits.length > 0) {
+        const leadInMd = getVol5LeadInMarkdown(cid);
+        const capstoneMd = getVol5CapstoneMarkdown(cid);
+        const extraFigures = getVol5Figures(cid);
+        const extraAnchors = getVol5Anchors(cid);
+
+        const fullExistingMarkdown = getChapterFullMarkdown(chUnits);
+        const enrichedMarkdown = [
+          leadInMd,
+          fullExistingMarkdown,
+          capstoneMd,
+        ].filter(Boolean).join('\n\n');
+
+        const meta = aggregateUnitMetadata(chUnits);
+        meta.sourceOriginIds = Array.from(new Set([...meta.sourceOriginIds, cid]));
+        meta.canonicalAnchors = Array.from(new Set([...meta.canonicalAnchors, ...extraAnchors]));
+        if (extraFigures.length > 0) {
+          meta.figureAssets = Array.from(new Set([...meta.figureAssets, ...extraFigures]));
+        }
+
+        await replaceChapterUnitsAtomically({
+          chapterId: cid,
+          volumeId: VOL_05,
+          domainTag: 'remap_foundations',
+          title: ch.title,
+          shortSummary: ch.shortSummary || '',
+          orderIndex: targetOrder,
+          pedagogicalRank: ch.pedagogicalRank || 2,
+          markdown: enrichedMarkdown,
+          meta,
+        });
+      }
+    }
+  }
+
+  // Refresh units after Volume 5 enrichment
+  allUnits = await listMasterKnowledgeUnits();
+
+  // --------------------------------------------------------------------------
+  // 8c. Volume 6 Contiguous 1..5 Chapter Sequence & Zero-Loss TCU Bridges
+  //     (Preserves 100% of ch-ecu14-l12 & ch-ecu14-l13 genealogy verbatim)
+  // --------------------------------------------------------------------------
+  const vol6UnifiedSequence: string[] = [
+    'vol-ref-06-transmission-chassis-ev-ch-1',
+    'vol-ref-06-transmission-chassis-ev-ch-troubleshoot',
+    'vol-ref-06-transmission-chassis-ev-ch-chassis',
+    'ch-ecu14-l12',
+    'ch-ecu14-l13',
+  ];
+  chapters = await listMasterChapters();
+  for (let idx = 0; idx < vol6UnifiedSequence.length; idx++) {
+    const cid = vol6UnifiedSequence[idx];
+    const ch = chapters.find((c) => c.id === cid && c.volumeId === VOL_06);
+    const targetOrder = idx + 1;
+    if (ch && ch.orderIndex !== targetOrder) {
+      await updateMasterChapter(ch.id, { orderIndex: targetOrder });
+    }
+
+    if (ch && (cid === 'ch-ecu14-l12' || cid === 'ch-ecu14-l13')) {
+      const chUnits = sortUnitsForChapter(
+        allUnits.filter(
+          (u) =>
+            u.chapterId === cid &&
+            u.lifecycleStatus === 'active' &&
+            u.verificationStatus !== 'rejected'
+        )
+      );
+      const marker = `vol6-${cid}-enriched`;
+      const isEnriched = chUnits.some(
+        (u) =>
+          u.cleanText.includes('hossein.roosta.90@gmail.com') &&
+          u.cleanText.includes(marker)
+      );
+
+      if (!isEnriched && chUnits.length > 0) {
+        const primary = chUnits[0];
+        const leadInMd = getVol6TcuLeadInMarkdown(cid);
+        const capstoneMd = getVol6TcuCapstoneMarkdown(cid);
+        const extraFigures = getVol6TcuFigures(cid);
+        const extraAnchors = getVol6TcuAnchors(cid);
+
+        const enrichedPrimaryText = [leadInMd, primary.cleanText.trim(), capstoneMd]
+          .filter(Boolean)
+          .join('\n\n');
+        const nextHash = sha256Hex(enrichedPrimaryText);
+        const prevMeta = (primary.technicalMetadataJson || {}) as Record<string, unknown>;
+        const existingFigs = Array.isArray(prevMeta.figureAssets)
+          ? (prevMeta.figureAssets as Array<Record<string, unknown>>)
+          : [];
+        const mergedFigs = uniqueByJson(
+          [...existingFigs, ...extraFigures],
+          (f) => String((f as Record<string, unknown>).src || JSON.stringify(f))
+        );
+        const existingAnchors = Array.isArray(prevMeta.canonicalAnchors)
+          ? (prevMeta.canonicalAnchors.filter((x): x is string => typeof x === 'string') as string[])
+          : [];
+        const mergedAnchors = Array.from(new Set([...existingAnchors, ...extraAnchors]));
+
+        await updateMasterKnowledgeUnit(primary.id, {
+          cleanText: enrichedPrimaryText,
+          normalizedHash: nextHash,
+          wordCount: countMasterWords(enrichedPrimaryText),
+          technicalMetadataJson: {
+            ...prevMeta,
+            contributorEmail: RECONCILER_OWNER_EMAIL,
+            contributorDisplayName: RECONCILER_OWNER_NAME,
+            submittedByRole: 'owner',
+            sha256: nextHash,
+            figureAssets: mergedFigs,
+            canonicalAnchors: mergedAnchors,
+            anchorIds: mergedAnchors,
+          },
+        });
+        primary.cleanText = enrichedPrimaryText;
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 8d. Volume 8 Contiguous 1..5 Chapter Sequence & Zero-Loss Lesson 14 Bridges
+  //     (Preserves 100% of ch-ecu14-l14 Hybrid/EV platform genealogy verbatim)
+  // --------------------------------------------------------------------------
+  const vol8UnifiedSequence: string[] = [
+    'vol-ref-08-hybrid-ev-ch-1',
+    'vol-ref-08-hybrid-ev-ch-2',
+    'vol-ref-08-hybrid-ev-ch-3',
+    'vol-ref-08-hybrid-ev-ch-4',
+    'ch-ecu14-l14',
+  ];
+  chapters = await listMasterChapters();
+  for (let idx = 0; idx < vol8UnifiedSequence.length; idx++) {
+    const cid = vol8UnifiedSequence[idx];
+    const ch = chapters.find((c) => c.id === cid && c.volumeId === VOL_08);
+    const targetOrder = idx + 1;
+    if (ch && ch.orderIndex !== targetOrder) {
+      await updateMasterChapter(ch.id, { orderIndex: targetOrder });
+    }
+
+    if (ch && cid === 'ch-ecu14-l14') {
+      const chUnits = sortUnitsForChapter(
+        allUnits.filter(
+          (u) =>
+            u.chapterId === cid &&
+            u.lifecycleStatus === 'active' &&
+            u.verificationStatus !== 'rejected'
+        )
+      );
+      const marker = 'vol8-ch-ecu14-l14-enriched';
+      const isEnriched = chUnits.some(
+        (u) =>
+          u.cleanText.includes('hossein.roosta.90@gmail.com') &&
+          u.cleanText.includes(marker)
+      );
+
+      if (!isEnriched && chUnits.length > 0) {
+        const primary = chUnits[0];
+        const leadInMd = getVol8Ecu14LeadInMarkdown(cid);
+        const capstoneMd = getVol8Ecu14CapstoneMarkdown(cid);
+        const extraFigures = getVol8Ecu14Figures(cid);
+        const extraAnchors = getVol8Ecu14Anchors(cid);
+
+        const enrichedPrimaryText = [leadInMd, primary.cleanText.trim(), capstoneMd]
+          .filter(Boolean)
+          .join('\n\n');
+        const nextHash = sha256Hex(enrichedPrimaryText);
+        const prevMeta = (primary.technicalMetadataJson || {}) as Record<string, unknown>;
+        const existingFigs = Array.isArray(prevMeta.figureAssets)
+          ? (prevMeta.figureAssets as Array<Record<string, unknown>>)
+          : [];
+        const mergedFigs = uniqueByJson(
+          [...existingFigs, ...extraFigures],
+          (f) => String((f as Record<string, unknown>).src || JSON.stringify(f))
+        );
+        const existingAnchors = Array.isArray(prevMeta.canonicalAnchors)
+          ? (prevMeta.canonicalAnchors.filter((x): x is string => typeof x === 'string') as string[])
+          : [];
+        const mergedAnchors = Array.from(new Set([...existingAnchors, ...extraAnchors]));
+
+        await updateMasterKnowledgeUnit(primary.id, {
+          cleanText: enrichedPrimaryText,
+          normalizedHash: nextHash,
+          wordCount: countMasterWords(enrichedPrimaryText),
+          technicalMetadataJson: {
+            ...prevMeta,
+            contributorEmail: RECONCILER_OWNER_EMAIL,
+            contributorDisplayName: RECONCILER_OWNER_NAME,
+            submittedByRole: 'owner',
+            sha256: nextHash,
+            figureAssets: mergedFigs,
+            canonicalAnchors: mergedAnchors,
+            anchorIds: mergedAnchors,
+          },
+        });
+        primary.cleanText = enrichedPrimaryText;
+      }
+    }
   }
 
   const latestUnitsForHygiene = await listMasterKnowledgeUnits();
-  // Ensure ch-s5b-dyno-wideband-dragy-7runs in Vol 9 also opens with a plain-language monitor effect box
+  // Ensure ch-s5b-dyno-wideband-dragy-7runs in Vol 9 has full 60-sec lead-in, safety box,
+  // Standardized 7-Run Validation Report (Run 1–7), 4 visual figures, Ch21 quiz & owner attribution
   const s5bDynoUnits = sortUnitsForChapter(
     latestUnitsForHygiene.filter(
       (u) =>
@@ -2238,25 +2539,65 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
         u.verificationStatus !== 'rejected'
     )
   );
-  if (s5bDynoUnits.length > 0 && !s5bDynoUnits[0].cleanText.includes('[پیش‌نیاز و زبان ساده]')) {
-    const s5bTopBox = [
-      '> **[پیش‌نیاز و زبان ساده]**',
-      '> - **پیش‌نیاز مطالعه:** تسلط بر تحلیل گراف گشتاور/توان، AFR وایدبند، تأخیر انتقال (Transport Delay) و اشباع حرارتی (Heat Soak) از درس‌های ۱ تا ۱۶ جلد ۹.',
-      '> - **تأثیر ملموس روی عدد و گراف مانیتور داینو (به زبان ساده):** در ۷ ران عملی روی ایسیو بوش ME7.4.4، هر تغییر در جدول جرقه یا سوخت بدون پایش هم‌زمان وایدبند AFR و زمان شتاب‌گیری Dragy می‌تواند به‌جای رشد واقعی توان، افت ناشی از Heat Soak یا ریتارد ناک را روی مانیتور داینو پنهان کند.',
-    ].join('\n');
-    const updatedText = `${s5bTopBox}\n\n${s5bDynoUnits[0].cleanText}`;
-    const nextHash = sha256Hex(updatedText);
-    const prevMeta = (s5bDynoUnits[0].technicalMetadataJson || {}) as Record<string, unknown>;
-    await updateMasterKnowledgeUnit(s5bDynoUnits[0].id, {
-      cleanText: updatedText,
-      normalizedHash: nextHash,
-      wordCount: countMasterWords(updatedText),
-      technicalMetadataJson: {
-        ...prevMeta,
-        sha256: nextHash,
-      },
+  if (s5bDynoUnits.length > 0) {
+    const primaryS5b = s5bDynoUnits[0];
+    const lastS5b = s5bDynoUnits[s5bDynoUnits.length - 1];
+    const pedS5b = applyVol9PedagogyToUnitTexts({
+      chapterId: 'ch-s5b-dyno-wideband-dragy-7runs',
+      firstUnitText: primaryS5b.cleanText,
+      lastUnitText: lastS5b.cleanText,
+      isSingleUnit: s5bDynoUnits.length === 1,
     });
-    s5bDynoUnits[0].cleanText = updatedText;
+    const extraS5bFigs = getVol9ChapterFigureAssets('ch-s5b-dyno-wideband-dragy-7runs');
+    const prevPrimaryMeta = (primaryS5b.technicalMetadataJson || {}) as Record<string, unknown>;
+    const existingS5bFigs = Array.isArray(prevPrimaryMeta.figureAssets)
+      ? (prevPrimaryMeta.figureAssets as Array<Record<string, unknown>>)
+      : [];
+    const seenS5bSrc = new Set(existingS5bFigs.map((f) => String(f.src || '')));
+    const missingS5bFigs = extraS5bFigs.filter((f) => !seenS5bSrc.has(f.src));
+
+    if (pedS5b.changed || missingS5bFigs.length > 0) {
+      const nextPrimaryText = pedS5b.firstUnitText;
+      const nextPrimaryHash = sha256Hex(nextPrimaryText);
+      const mergedS5bFigs = [...existingS5bFigs, ...missingS5bFigs];
+      const nextPrimaryMeta: Record<string, unknown> = {
+        ...prevPrimaryMeta,
+        contributorEmail: RECONCILER_OWNER_EMAIL,
+        contributorDisplayName: RECONCILER_OWNER_NAME,
+        submittedByRole: 'owner',
+        figureAssets: mergedS5bFigs,
+        sha256: nextPrimaryHash,
+      };
+      await updateMasterKnowledgeUnit(primaryS5b.id, {
+        cleanText: nextPrimaryText,
+        normalizedHash: nextPrimaryHash,
+        wordCount: countMasterWords(nextPrimaryText),
+        technicalMetadataJson: nextPrimaryMeta,
+      });
+      primaryS5b.cleanText = nextPrimaryText;
+      primaryS5b.technicalMetadataJson = nextPrimaryMeta;
+
+      if (s5bDynoUnits.length > 1 && lastS5b.cleanText !== pedS5b.lastUnitText) {
+        const nextLastText = pedS5b.lastUnitText;
+        const nextLastHash = sha256Hex(nextLastText);
+        const prevLastMeta = (lastS5b.technicalMetadataJson || {}) as Record<string, unknown>;
+        const nextLastMeta: Record<string, unknown> = {
+          ...prevLastMeta,
+          contributorEmail: RECONCILER_OWNER_EMAIL,
+          contributorDisplayName: RECONCILER_OWNER_NAME,
+          submittedByRole: 'owner',
+          sha256: nextLastHash,
+        };
+        await updateMasterKnowledgeUnit(lastS5b.id, {
+          cleanText: nextLastText,
+          normalizedHash: nextLastHash,
+          wordCount: countMasterWords(nextLastText),
+          technicalMetadataJson: nextLastMeta,
+        });
+        lastS5b.cleanText = nextLastText;
+        lastS5b.technicalMetadataJson = nextLastMeta;
+      }
+    }
   }
 
   for (const u of latestUnitsForHygiene) {

@@ -1,6 +1,81 @@
 import type { AutomotiveDomainId } from '../masterEncyclopedia/automotiveDomainEngine.ts';
+import type {
+  CanonicalDriveBucketKey,
+  DriveOrganizationSyncResult,
+  DriveTidyingMovePlan,
+} from '../googleWorkspace.ts';
 
 export type AccessLevel = 'open_all' | 'email_only' | 'owner_only';
+
+export type DriveDocxSyncJobStatus =
+  | 'queued'
+  | 'running'
+  | 'paused_needs_reauth'
+  | 'completed'
+  | 'failed';
+
+export type DriveDocxSyncJobPhase =
+  | 'queued'
+  | 'verifying_drive'
+  | 'creating_folders'
+  | 'tidying_files'
+  | 'syncing_volumes'
+  | 'completed'
+  | 'paused_needs_reauth'
+  | 'failed';
+
+export type DriveDocxSyncVolumeStepStatus =
+  | 'pending'
+  | 'building_docx'
+  | 'uploading_drive'
+  | 'completed'
+  | 'failed';
+
+export interface DriveDocxSyncVolumeItemState {
+  volumeId: string;
+  volumeNumber: number;
+  title: string;
+  docxFileName: string;
+  googleDocId: string | null;
+  status: DriveDocxSyncVolumeStepStatus;
+  fileId?: string;
+  webViewLink?: string;
+  sizeBytes?: number;
+  updated?: boolean;
+  error?: string;
+  completedAt?: string;
+}
+
+export interface DriveDocxSyncJobRecord {
+  id: string;
+  actorUid: string;
+  actorEmail: string;
+  isOwnerJob: boolean;
+  status: DriveDocxSyncJobStatus;
+  phase: DriveDocxSyncJobPhase;
+  messageFa: string;
+  step: number;
+  totalSteps: number;
+  rootFolderId: string | null;
+  rootFolderName: string;
+  foldersReady: Record<CanonicalDriveBucketKey, { id: string; name: string }> | null;
+  folderPrepDone: boolean;
+  filesMovedCount: number;
+  movedFiles: DriveTidyingMovePlan[];
+  googleDocsMovedCount: number;
+  duplicatesFound: Array<{ name: string; count: number; fileIds: string[] }>;
+  totalFilesScannedBeforeSync: number;
+  existingDocxByName: Record<
+    string,
+    { id: string; name: string; webViewLink: string; parentId: string }
+  >;
+  volumes: DriveDocxSyncVolumeItemState[];
+  result: DriveOrganizationSyncResult | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  finishedAt: string | null;
+}
 
 export type ContributionStatus = 'added' | 'partial_merge' | 'duplicate' | 'rejected';
 
@@ -328,26 +403,26 @@ export const STARTER_REFERENCE_VOLUMES: StarterReferenceVolumeSpec[] = [
     automotiveDomain: 'body_hvac',
     mappedDomains: ['body_hvac'],
     description:
-      'الکترونیک بدنه (BSI/BCM/FN)، شبکه تک‌سیمه LIN، تهویه مطبوع دیجیتال HVAC، ایمنی غیرفعال SRS Airbag و ریست Crash Data، و کالیبراسیون استاتیک/دینامیک رادار و دوربین ADAS.',
+      'الکترونیک بدنه (BSI/BCM/FN)، شبکه تک‌سیمه LIN، سیستم Keyless/PEPS و تست دزدی برق، تهویه مطبوع دیجیتال HVAC و کمپرسور برقی HV، ایمنی غیرفعال SRS Airbag، پاکسازی قانونی Crash Data و کالیبراسیون استاتیک/دینامیک ADAS.',
     starterChapters: [
       {
-        title: 'نودهای الکترونیکی بدنه (BSI / BCM / FN) و پروتکل شبکه محلی LIN',
-        shortSummary: 'معماری مالتی‌پلکس بدنه، نودهای جلو و کابین، ساختار پروتکل Master-Slave در شبکه تک‌سیمه LIN.',
+        title: 'نودهای الکترونیکی بدنه (BSI / BCM / FN)، شبکه تک‌سیمه LIN، Keyless و تست دزدی برق',
+        shortSummary: 'معماری مالتی‌پلکس بدنه، پروتکل LIN ISO 17987، ورود بدون کلید PEPS (125 kHz / 433 MHz) و تست جریان خواب.',
         pedagogicalRank: 1,
       },
       {
-        title: 'سیستم تهویه مطبوع دیجیتال (HVAC)، چرخه تبرید و ارتباطات سنسور فشار با ECU موتور',
-        shortSummary: 'گازهای R134a/R1234yf، سنسور فشار خط، لاجیک درخواست کولر به موتور، افزایش دور آرام و قطع WOT.',
+        title: 'سیستم تهویه مطبوع (HVAC)، مبردهای R134a/R1234yf، سنسور PT و کمپرسور برقی HV',
+        shortSummary: 'ترمودینامیک چرخه تبرید، گیج منیفولد، سنسور فشار PT و قطع WOT، به‌همراه پل کمپرسور برقی POE و پمپ حرارتی جلد ۸.',
         pedagogicalRank: 2,
       },
       {
-        title: 'سیستم ایمنی فعال و غیرفعال کیسه هوا (SRS Airbag) و رویه پاکسازی Crash Data روی میز کار',
-        shortSummary: 'اسکوئیب‌ها، مقاومت استاندارد مدار، پیش‌کشنده‌ها، ایمنی کار و خواندن/نوشتن حافظه جهت ریست تصادف.',
+        title: 'ایمنی کیسه هوا (SRS Airbag)، شبیه‌ساز ۲.۲ اهم، پاکسازی قانونی Crash Data و قطع HV',
+        shortSummary: 'اسکوئیب، Clock Spring و Shorting Bar، خطوط قرمز ایمنی جان، پروگرام بنچ و فرمان Pyrofuse جلد ۸.',
         pedagogicalRank: 3,
       },
       {
-        title: 'مبانی سامانه‌های پیشرفته کمکی راننده (ADAS) و روش‌های کالیبراسیون رادار و دوربین',
-        shortSummary: 'رادار ۷۷ گیگاهرتز ACC، دوربین چندمنظوره جلو AEB/LKA، تارگت‌های شطرنجی، رفلکتور و کالیبراسیون جاده‌ای.',
+        title: 'سامانه‌های پیشرفته کمک‌راننده (ADAS SAE 0–5) و کالیبراسیون استاتیک و دینامیک',
+        shortSummary: 'سطوح SAE، رادار ۷۷/۲۴ گیگاهرتز و دوربین MPC/لیدار، پیوند ESP/EPS و کالیبراسیون لیزری Thrust Line.',
         pedagogicalRank: 4,
       },
     ],

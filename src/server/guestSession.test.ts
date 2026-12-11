@@ -4,7 +4,7 @@ import {
   isGuestBearerToken,
   issueGuestSession,
   verifyGuestToken,
-} from './guestSession';
+} from './guestSession.ts';
 
 test('issues a signed guest session token and verifies it with valid payload', () => {
   const now = 1_800_000_000_000;

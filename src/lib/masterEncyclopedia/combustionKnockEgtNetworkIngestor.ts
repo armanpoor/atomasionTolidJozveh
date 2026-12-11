@@ -1077,7 +1077,7 @@ let cachedCombustionScorecard: CombustionKnockEgtIngestionScorecard | null = nul
 export function resetCombustionIngestMemoCache(): void {
   cachedCombustionScorecard = null;
   inFlightCombustionIngest = null;
-  cachedAllOfficialPromise = null;
+  invalidateAllOfficialEncyclopediaCache();
 }
 
 /**
@@ -1706,7 +1706,13 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
 // 6. UNIFIED IDEMPOTENT BACKEND AGGREGATOR
 // ============================================================================
 
-let cachedAllOfficialPromise: Promise<void> | null = null;
+let inFlightAllOfficialPromise: Promise<void> | null = null;
+let completedAllOfficialIngest = false;
+
+export function invalidateAllOfficialEncyclopediaCache(): void {
+  completedAllOfficialIngest = false;
+  inFlightAllOfficialPromise = null;
+}
 
 /**
  * Single authoritative, 100% idempotent aggregator that ensures ALL official encyclopedia volumes,
@@ -1716,11 +1722,14 @@ let cachedAllOfficialPromise: Promise<void> | null = null;
  * `/library/volumes/:volumeId/docx`, `/search`, and `/api/admin/encyclopedia/overview`).
  */
 export async function ensureAllOfficialEncyclopediaIngested(): Promise<void> {
-  if (cachedAllOfficialPromise) {
-    return cachedAllOfficialPromise;
+  if (completedAllOfficialIngest) {
+    return;
+  }
+  if (inFlightAllOfficialPromise) {
+    return inFlightAllOfficialPromise;
   }
 
-  cachedAllOfficialPromise = (async () => {
+  inFlightAllOfficialPromise = (async () => {
     await ensureStarterReferenceVolumes();
 
     const [
@@ -1758,11 +1767,12 @@ export async function ensureAllOfficialEncyclopediaIngested(): Promise<void> {
 
     const { reconcileAllVolumesToCanonicalMatrix } = await import('./canonicalReconciler.ts');
     await reconcileAllVolumesToCanonicalMatrix();
+    completedAllOfficialIngest = true;
   })();
 
   try {
-    await cachedAllOfficialPromise;
+    await inFlightAllOfficialPromise;
   } finally {
-    cachedAllOfficialPromise = null;
+    inFlightAllOfficialPromise = null;
   }
 }

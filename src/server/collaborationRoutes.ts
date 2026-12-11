@@ -65,6 +65,13 @@ import {
 } from '../lib/masterEncyclopedia/canonicalMatrixRedirect.ts';
 import { ensureAllOfficialEncyclopediaIngested } from '../lib/masterEncyclopedia/combustionKnockEgtNetworkIngestor.ts';
 import {
+  buildLibraryPayloadFromSnapshot,
+  buildSingleChapterPayloadFromSnapshot,
+  buildStructureAuditPayloadFromSnapshot,
+  getCachedCollabLibrarySnapshot,
+  invalidateCollabLibraryCache,
+} from './librarySnapshotService.ts';
+import {
   getIranEcu14UnionMergeScorecard,
   getIranEcuHistoricalMatrixEntries,
 } from '../lib/masterEncyclopedia/iranEcuHistory14LessonsIngestor.ts';
@@ -135,6 +142,10 @@ import {
   resolveAudioRouteFromRequest,
   transcribeAudioUnified,
 } from './aiProvider.ts';
+import {
+  getDefaultDriveDocxSyncJobManager,
+  sanitizeGoogleWorkspaceToken,
+} from './driveDocxSyncJobService.ts';
 
 const MAX_INLINE_PDF_BYTES = 5 * 1024 * 1024; // 5 MB inline PDF viewer cap
 const MAX_BASE64_PAYLOAD_CHARS = 28 * 1024 * 1024; // ~21 MB decoded payload cap
@@ -898,6 +909,8 @@ export function createCollaborationRouter(): Router {
             })
           : deltaResult.projectHealthReport ?? null;
 
+      invalidateCollabLibraryCache();
+
       res.status(201).json({
         ok: true,
         contribution: record,
@@ -992,173 +1005,73 @@ export function createCollaborationRouter(): Router {
         return;
       }
 
-      await ensureAllOfficialEncyclopediaIngested();
+      const modeParam = String(req.query.mode || 'full').trim().toLowerCase();
+      const mode: 'index' | 'full' = modeParam === 'index' ? 'index' : 'full';
+      const volumeId =
+        typeof req.query.volumeId === 'string' && req.query.volumeId.trim()
+          ? req.query.volumeId.trim()
+          : null;
+      const chapterId =
+        typeof req.query.chapterId === 'string' && req.query.chapterId.trim()
+          ? req.query.chapterId.trim()
+          : null;
 
-      const [volumes, chapters, units, assets, contributions] = await Promise.all([
-        listMasterVolumes(),
-        listMasterChapters(),
-        listMasterKnowledgeUnits(),
-        listTeamUploadedAssets(200),
-        listTeamContributions(300),
-      ]);
-
+      const snapshot = await getCachedCollabLibrarySnapshot();
       const isGuestViewer = Boolean(user.isGuest) && !isOwner;
-      const activeUnits = units.filter(
-        (u) => u.lifecycleStatus === 'active' && u.verificationStatus !== 'rejected'
-      );
-
-      // Group units and contributor attribution per chapter
-      const unitsByChapter = new Map<string, typeof activeUnits>();
-      for (const u of activeUnits) {
-        const list = unitsByChapter.get(u.chapterId) || [];
-        list.push(u);
-        unitsByChapter.set(u.chapterId, list);
-      }
-
-      const maskAssetForViewer = <T extends { uploaderEmail: string }>(asset: T): T => ({
-        ...asset,
-        uploaderEmail: maskEmailForViewer(asset.uploaderEmail, isGuestViewer),
-      });
-
-      const volumesPayload = volumes
-        .sort((a, b) => a.volumeNumber - b.volumeNumber)
-        .map((vol) => {
-          const volChapters = chapters
-            .filter((c) => c.volumeId === vol.id)
-            .sort((a, b) => a.orderIndex - b.orderIndex)
-            .map((ch) => {
-              const chUnits = (unitsByChapter.get(ch.id) || []).sort(
-                (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-              );
-              const contributorsMap = new Map<
-                string,
-                { displayName: string; email: string; count: number; lastBatchId: string }
-              >();
-              const batchesSet = new Map<
-                string,
-                { ingestBatchId: string; sourceFileName: string; contributorName: string; createdAt: string; unitsCount: number }
-              >();
-
-              for (const u of chUnits) {
-                const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-                const rawEmail = String(meta.contributorEmail || 'team@reference');
-                const maskedEmail = maskEmailForViewer(rawEmail, isGuestViewer);
-                const cName = String(meta.contributorDisplayName || maskedEmail);
-                const prev = contributorsMap.get(rawEmail);
-                contributorsMap.set(rawEmail, {
-                  displayName: cName,
-                  email: maskedEmail,
-                  count: (prev?.count || 0) + 1,
-                  lastBatchId: u.ingestBatchId,
-                });
-
-                const existingBatch = batchesSet.get(u.ingestBatchId);
-                const createdIso =
-                  u.createdAt instanceof Date ? u.createdAt.toISOString() : String(u.createdAt);
-                batchesSet.set(u.ingestBatchId, {
-                  ingestBatchId: u.ingestBatchId,
-                  sourceFileName: String(meta.sourceFileName || 'منبع مرجع'),
-                  contributorName: cName,
-                  createdAt: createdIso,
-                  unitsCount: (existingBatch?.unitsCount || 0) + 1,
-                });
-              }
-
-              const liveChapterWordCount = chUnits.reduce(
-                (sum, u) =>
-                  sum +
-                  (u.wordCount ||
-                    u.cleanText
-                      .trim()
-                      .split(/\s+/)
-                      .filter(Boolean).length),
-                0
-              );
-
-              const originIdsSet = new Set<string>();
-              for (const u of chUnits) {
-                const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-                if (Array.isArray(meta.sourceOriginIds)) {
-                  for (const oid of meta.sourceOriginIds) {
-                    if (typeof oid === 'string' && oid.trim()) {
-                      originIdsSet.add(oid.trim());
-                    }
-                  }
-                }
-              }
-              for (const entry of Object.values(CANONICAL_CHAPTER_REDIRECT_MAP)) {
-                if (
-                  entry.canonicalChapterId === ch.id ||
-                  entry.secondaryTargets?.some((st) => st.chapterId === ch.id)
-                ) {
-                  originIdsSet.add(entry.legacyChapterId);
-                }
-              }
-
-              return {
-                ...ch,
-                sourceOriginIds: Array.from(originIdsSet),
-                wordCount: Math.max(ch.wordCount || 0, liveChapterWordCount),
-                units: chUnits.map((u) => {
-                  const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-                  const maskedMeta =
-                    typeof meta.contributorEmail === 'string'
-                      ? {
-                          ...meta,
-                          contributorEmail: maskEmailForViewer(
-                            meta.contributorEmail,
-                            isGuestViewer
-                          ),
-                        }
-                      : meta;
-                  return {
-                    ...u,
-                    technicalMetadataJson: maskedMeta,
-                    createdAt:
-                      u.createdAt instanceof Date ? u.createdAt.toISOString() : String(u.createdAt),
-                  };
-                }),
-                unitsCount: chUnits.length,
-                contributors: Array.from(contributorsMap.values()),
-                recentBatches: Array.from(batchesSet.values()).slice(-10).reverse(),
-              };
-            });
-
-          const volPdfs = assets
-            .filter((a) => a.fileCategory === 'pdf' && a.volumeId === vol.id)
-            .map(maskAssetForViewer);
-
-          const liveVolumeWordCount = volChapters.reduce(
-            (sum, c) => sum + (c.wordCount || 0),
-            0
-          );
-
-          return {
-            ...vol,
-            wordCount: Math.max(vol.wordCount || 0, liveVolumeWordCount),
-            domainLabelFa: getAutomotiveDomainDefinition(vol.automotiveDomain as never).titleFa,
-            googleDoc: settings.volumeDocs[vol.id] || null,
-            chapters: volChapters,
-            pdfAssets: volPdfs,
-          };
-        });
-
-      const allPdfAssets = assets
-        .filter((a) => a.fileCategory === 'pdf')
-        .map(maskAssetForViewer);
-
-      res.json({
-        volumes: volumesPayload,
-        pdfAssets: allPdfAssets,
-        canUseDocs: canAccessResource(settings.accessDocs, user, isOwner),
+      const payload = buildLibraryPayloadFromSnapshot(snapshot, {
         isOwner,
-        totalContributions: contributions.length,
-        redirectMap: CANONICAL_CHAPTER_REDIRECT_MAP,
-        canonicalVolumes: CANONICAL_VOLUMES_MAP,
+        isGuestViewer,
+        canUseDocs: canAccessResource(settings.accessDocs, user, isOwner),
+        settings,
+        mode,
+        volumeId,
+        chapterId,
       });
+
+      res.json(payload);
     } catch (err) {
       console.error('[CollabRoutes] GET /library error:', err);
       res.status(500).json({ error: 'خطا در بارگذاری کتابخانه مرجع.' });
+    }
+  });
+
+  // On-demand single chapter payload for fast index-mode reference browsing
+  router.get('/library/chapters/:chapterId', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessLibrary, user, isOwner)) {
+        res.status(403).json({
+          error: 'دسترسی به کتابخانه مرجع بر اساس تنظیمات مالک برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      const chapterId = String(req.params.chapterId || '').trim();
+      if (!chapterId) {
+        res.status(400).json({ error: 'شناسه فصل الزامی است.' });
+        return;
+      }
+
+      const snapshot = await getCachedCollabLibrarySnapshot();
+      const isGuestViewer = Boolean(user.isGuest) && !isOwner;
+      const chapterPayload = buildSingleChapterPayloadFromSnapshot(snapshot, {
+        chapterId,
+        isGuestViewer,
+      });
+
+      if (!chapterPayload) {
+        res.status(404).json({ error: 'فصل مورد نظر در کتابخانه مرجع یافت نشد.' });
+        return;
+      }
+
+      res.json(chapterPayload);
+    } catch (err) {
+      console.error('[CollabRoutes] GET /library/chapters/:chapterId error:', err);
+      res.status(500).json({ error: 'خطا در بارگذاری محتوای فصل انتخاب‌شده.' });
     }
   });
 
@@ -1177,30 +1090,8 @@ export function createCollaborationRouter(): Router {
         return;
       }
 
-      await ensureAllOfficialEncyclopediaIngested();
-
-      const [volumes, chapters, units] = await Promise.all([
-        listMasterVolumes(),
-        listMasterChapters(),
-        listMasterKnowledgeUnits(),
-      ]);
-
-      const report = auditAllEncyclopediaVolumesStructure({ volumes, chapters, units });
-      const enrichedVolumes = report.volumes.map((v) => ({
-        ...v,
-        googleDoc: settings.volumeDocs[v.id] || null,
-      }));
-
-      res.json({
-        audit: {
-          ...report,
-          volumes: enrichedVolumes,
-        },
-        redirectMap: CANONICAL_CHAPTER_REDIRECT_MAP,
-        canonicalVolumes: CANONICAL_VOLUMES_MAP,
-        driveRootFolderId: settings.driveRootFolderId,
-        driveRootFolderName: settings.driveRootFolderName,
-      });
+      const snapshot = await getCachedCollabLibrarySnapshot();
+      res.json(buildStructureAuditPayloadFromSnapshot(snapshot, settings));
     } catch (err) {
       console.error('[CollabRoutes] GET /library/structure-audit error:', err);
       res.status(500).json({ error: 'خطا در ممیزی ساختار جامع جزوات مرجع.' });
@@ -1642,6 +1533,8 @@ export function createCollaborationRouter(): Router {
         };
       }
 
+      invalidateCollabLibraryCache();
+
       res.json({
         ok: true,
         googleDoc: nextDocs[volumeId],
@@ -1771,6 +1664,7 @@ export function createCollaborationRouter(): Router {
         return;
       }
       const result = await rollbackIngestBatch(batchId);
+      invalidateCollabLibraryCache();
       res.json({
         ok: true,
         ...result,
@@ -2095,6 +1989,157 @@ export function createCollaborationRouter(): Router {
     } catch (err) {
       console.error('[CollabRoutes] GET /drive-index error:', err);
       res.status(500).json({ error: 'خطا در بارگذاری فهرست فایل‌های درایو.' });
+    }
+  });
+
+  // Autonomous background Word (.docx) generation + Google Drive organization/upload jobs
+  router.get('/drive/docx-sync-jobs/active', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessDrive, user, isOwner)) {
+        res.status(403).json({
+          error:
+            'دسترسی به همگام‌سازی Google Drive بر اساس تنظیمات مالک برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      const job = getDefaultDriveDocxSyncJobManager().getLatestJobForUser({
+        actorUid: user.uid,
+        isOwner,
+      });
+      res.json({ ok: true, job });
+    } catch (err) {
+      console.error('[CollabRoutes] GET /drive/docx-sync-jobs/active error:', err);
+      res.status(500).json({ error: 'خطا در دریافت وضعیت اجرای خودکار Google Drive.' });
+    }
+  });
+
+  router.post('/drive/docx-sync-jobs', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessDrive, user, isOwner)) {
+        res.status(403).json({
+          error:
+            'دسترسی به همگام‌سازی Google Drive بر اساس تنظیمات مالک برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        rootFolderId?: string | null;
+        rootFolderName?: string;
+        workspaceAccessToken?: string;
+      };
+      const accessToken = sanitizeGoogleWorkspaceToken(
+        req.get('x-google-workspace-token') || body.workspaceAccessToken
+      );
+      if (!accessToken) {
+        res.status(400).json({
+          error: 'توکن معتبر Google Drive دریافت نشد. لطفاً ابتدا اتصال Google Workspace را برقرار کنید.',
+        });
+        return;
+      }
+
+      let rootFolderId: string | null | undefined = undefined;
+      if (body.rootFolderId !== undefined && body.rootFolderId !== null && String(body.rootFolderId).trim() !== '') {
+        const trimmedRoot = String(body.rootFolderId).trim();
+        if (!isValidGoogleResourceId(trimmedRoot)) {
+          res.status(400).json({ error: 'شناسه پوشه ریشه Google Drive معتبر نیست.' });
+          return;
+        }
+        rootFolderId = trimmedRoot;
+      }
+
+      const rootFolderName =
+        typeof body.rootFolderName === 'string' && body.rootFolderName.trim()
+          ? body.rootFolderName.trim().slice(0, 120)
+          : undefined;
+
+      const identity = resolveUploaderIdentity(user);
+      const { job, startedNew } = await getDefaultDriveDocxSyncJobManager().startJob({
+        actorUid: identity.uploaderUid,
+        actorEmail: identity.uploaderEmail,
+        isOwnerJob: isOwner,
+        accessToken,
+        rootFolderId,
+        rootFolderName,
+      });
+
+      res.status(202).json({ ok: true, startedNew, job });
+    } catch (err) {
+      console.error('[CollabRoutes] POST /drive/docx-sync-jobs error:', err);
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'خطا در شروع کار پس‌زمینه ساخت و آپلود فایل‌های Word.',
+      });
+    }
+  });
+
+  router.post('/drive/docx-sync-jobs/:jobId/resume', async (req: Request, res: Response) => {
+    try {
+      const user = (req as AuthRequest).user!;
+      const isOwner = isAdminUser(user);
+      const settings = await getPlatformSettings();
+
+      if (!canAccessResource(settings.accessDrive, user, isOwner)) {
+        res.status(403).json({
+          error:
+            'دسترسی به همگام‌سازی Google Drive بر اساس تنظیمات مالک برای سطح کاربری شما محدود شده است.',
+          code: 'RESOURCE_ACCESS_RESTRICTED',
+        });
+        return;
+      }
+
+      const jobId = String(req.params.jobId || '').trim();
+      if (!/^[A-Za-z0-9_-]{4,64}$/.test(jobId)) {
+        res.status(400).json({ error: 'شناسه کار نامعتبر است.' });
+        return;
+      }
+
+      const body = (req.body || {}) as { workspaceAccessToken?: string };
+      const accessToken = sanitizeGoogleWorkspaceToken(
+        req.get('x-google-workspace-token') || body.workspaceAccessToken
+      );
+      if (!accessToken) {
+        res.status(400).json({
+          error: 'توکن معتبر Google Drive برای ادامه عملیات ارسال نشد.',
+        });
+        return;
+      }
+
+      const { job, resumed } = await getDefaultDriveDocxSyncJobManager().resumeJob({
+        jobId,
+        actorUid: user.uid,
+        isOwner,
+        accessToken,
+      });
+
+      res.status(202).json({ ok: true, resumed, job });
+    } catch (err) {
+      const statusCode =
+        err && typeof err === 'object' && 'statusCode' in err
+          ? Number((err as { statusCode?: number }).statusCode || 500)
+          : err instanceof Error && err.message.includes('یافت نشد')
+            ? 404
+            : 500;
+      console.error('[CollabRoutes] POST /drive/docx-sync-jobs/:jobId/resume error:', err);
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'خطا در ازسرگیری کار ساخت و آپلود فایل‌های Word.',
+      });
     }
   });
 
