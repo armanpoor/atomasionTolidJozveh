@@ -23,6 +23,7 @@ import {
   VOL4_UNIFIED_HISTORY_CHAPTER_IDS,
   resolveCanonicalChapterTarget,
 } from './canonicalMatrixRedirect.ts';
+import { VOL1_EXPECTED_CHAPTER_IDS } from './vol1TenChapterArchitecture.ts';
 import {
   reconcileAllVolumesToCanonicalMatrix,
   type CanonicalReconcileReport,
@@ -326,9 +327,9 @@ export async function runMatrixIntegrityAudit(): Promise<MatrixIntegrityAuditRep
       regex: /10\.4\s*kbps/i,
     },
     {
-      marker: 'Mechanical Compression Test in Vol 1 Ch 1',
+      marker: 'Mechanical Compression Test in Vol 1 Ch 3',
       expectedVolumeId: 'vol-ref-01-engine-mechanics',
-      expectedChapterId: 'vol-ref-01-engine-mechanics-ch-1',
+      expectedChapterId: 'vol-ref-01-engine-mechanics-ch-3',
       regex: /تست\s*کمپرس|Wet\s*Compression/i,
     },
     {
@@ -488,6 +489,8 @@ export async function runMatrixIntegrityAudit(): Promise<MatrixIntegrityAuditRep
     'ch-siemens-hw-evolution',
     'ch-nb5-immo-multiplex',
     'ch-s5a-mechanical-fuel-basemap',
+    'ch-comb-01-wot-afr-lambda-flame',
+    'ch-s5a-torque-chain-knock-plugs',
     'ch-net-03-kline-vs-p2p',
     'vol-ref-06-transmission-chassis-ev-ch-2',
   ];
@@ -535,7 +538,32 @@ export async function runMatrixIntegrityAudit(): Promise<MatrixIntegrityAuditRep
     }
   }
 
-  // 8. Reconciler 2nd-run idempotency
+  // 8. Volume 1 10-chapter architecture & zero-loss word count
+  const vol1Chapters = chapters.filter((c) => c.volumeId === 'vol-ref-01-engine-mechanics');
+  if (vol1Chapters.length !== 10) {
+    invariantViolations.push(`Volume 1 must contain exactly 10 chapters, found ${vol1Chapters.length}`);
+  }
+  const vol1Ids = vol1Chapters.map((c) => c.id).sort();
+  const expectedVol1Ids = [...VOL1_EXPECTED_CHAPTER_IDS].sort();
+  if (JSON.stringify(vol1Ids) !== JSON.stringify(expectedVol1Ids)) {
+    invariantViolations.push(`Volume 1 chapter IDs mismatch: expected ${expectedVol1Ids.join(', ')}, got ${vol1Ids.join(', ')}`);
+  }
+  const vol1OrderIndices = vol1Chapters.map((c) => c.orderIndex).sort((a, b) => a - b);
+  if (JSON.stringify(vol1OrderIndices) !== JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])) {
+    invariantViolations.push(`Volume 1 orderIndices must be contiguous 1..10, got ${vol1OrderIndices.join(', ')}`);
+  }
+  if (vol1OrderIndices.includes(14)) {
+    invariantViolations.push(`Volume 1 contains forbidden orderIndex 14`);
+  }
+  const vol1TotalWords = vol1Chapters.reduce(
+    (sum, c) => sum + countWords(chapterTextMap.get(c.id) || ''),
+    0
+  );
+  if (vol1TotalWords < 30490) {
+    invariantViolations.push(`Volume 1 word count (${vol1TotalWords}) is below zero-loss baseline (30,490)`);
+  }
+
+  // 9. Reconciler 2nd-run idempotency
   const secondChanges =
     idempotencySecondRun.volumesSynced +
     idempotencySecondRun.unifiedVol4ChaptersBuilt +

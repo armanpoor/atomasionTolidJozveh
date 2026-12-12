@@ -30,18 +30,16 @@ import {
   extractChapterHeadings,
   extractHeadingExplicitAnchor,
 } from '../../components/collaborative/readingPreferences.ts';
+import {
+  validateVol1VisualManifest,
+  VOL1_EXPECTED_CHAPTER_IDS,
+} from './vol1TenChapterArchitecture.ts';
 
 const VOL_01_ID = 'vol-ref-01-engine-mechanics';
 const OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 const PREVIOUS_VOL1_BASELINE_WORDS = 30_490;
 
-const EXPECTED_VOL1_CHAPTER_IDS = [
-  'vol-ref-01-engine-mechanics-ch-1',
-  'vol-ref-01-engine-mechanics-ch-2',
-  'vol-ref-01-engine-mechanics-ch-3',
-  'ch-comb-01-wot-afr-lambda-flame',
-  'ch-s5a-torque-chain-knock-plugs',
-] as const;
+const EXPECTED_VOL1_CHAPTER_IDS = VOL1_EXPECTED_CHAPTER_IDS;
 
 const EXPECTED_VOL1_ASSETS = [
   '/assets/encyclopedia/vol1_engine_timing_gdi.jpg',
@@ -55,6 +53,89 @@ const EXPECTED_VOL1_ASSETS = [
   '/assets/encyclopedia/vol1/vol1_fig08_cooling_intercooler.jpg',
   '/assets/encyclopedia/vol1/vol1_fig09_wot_afr_flame.jpg',
   '/assets/encyclopedia/vol1/vol1_fig10_ptheta_sparkplug.jpg',
+] as const;
+
+const EXPECTED_VOL1_CH2_ASSETS = [
+  '/assets/encyclopedia/vol1/vol1_fig03_timing_compression.jpg',
+  '/assets/encyclopedia/vol1_engine_timing_gdi.jpg',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_01.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_02.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_03.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_04.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_05.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_06.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch2_gen_07.png',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_01.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_02.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_03.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_04.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_05.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_06.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_07.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_08.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_09.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_10.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_11.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_12.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_13.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_14.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_15.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_16.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_17.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch2_web_18.jpg',
+] as const;
+
+const EXPECTED_VOL1_CH3_ASSETS = [
+  '/assets/encyclopedia/vol1/vol1_fig04_compression_chamber.jpg',
+  '/assets/encyclopedia/vol1/generated/vol1_ch3_gen_01.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch3_gen_02.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch3_gen_03.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch3_gen_04.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch3_gen_05.png',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_01.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_02.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_03.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_04.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_05.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_06.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_07.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_08.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_09.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_10.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_11.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_12.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_13.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_14.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_15.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_16.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch3_web_17.jpg',
+] as const;
+
+const EXPECTED_VOL1_CH4_ASSETS = [
+  '/assets/encyclopedia/vol1/vol1_fig05_hpfp_gdi_rail.jpg',
+  '/assets/encyclopedia/vol1/vol1_fig06_fuel_pfi_gdi.jpg',
+  '/assets/encyclopedia/vol1/generated/vol1_ch4_gen_01.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch4_gen_02.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch4_gen_03.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch4_gen_04.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch4_gen_05.png',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_01.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_02.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_03.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_04.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_05.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_06.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_07.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_08.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_09.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_10.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_11.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_12.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_13.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_14.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_15.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_16.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch4_web_17.jpg',
 ] as const;
 
 function countWords(text: string): number {
@@ -80,18 +161,21 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
     const allChapters = await listMasterChapters(VOL_01_ID);
     assert.equal(
       allChapters.length,
-      EXPECTED_VOL1_CHAPTER_IDS.length,
-      `Expected exact ${EXPECTED_VOL1_CHAPTER_IDS.length} chapters in Volume 1, got ${allChapters.length}`
+      10,
+      `Expected exact 10 chapters in Volume 1, got ${allChapters.length}`
     );
     const chapterIds = new Set(allChapters.map((c) => c.id));
     for (const expectedId of EXPECTED_VOL1_CHAPTER_IDS) {
       assert.ok(chapterIds.has(expectedId), `Missing expected Volume 1 chapter: ${expectedId}`);
     }
+    const orderIndices = allChapters.map((c) => c.orderIndex).sort((a, b) => a - b);
+    assert.deepEqual(orderIndices, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.equal(orderIndices.includes(14), false, 'OrderIndex 14 must not exist in Volume 1');
 
     const vol1Units = (await listMasterKnowledgeUnits({ volumeId: VOL_01_ID })).filter(
       (u) => u.lifecycleStatus === 'active' && u.verificationStatus !== 'rejected'
     );
-    assert.ok(vol1Units.length >= 5);
+    assert.ok(vol1Units.length >= 10);
 
     // 1. Word count must be strictly greater than baseline 30,490 words
     const chapterTextMap = new Map<string, string>();
@@ -128,20 +212,56 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
       'TGDI',
       '\\sqrt',
       'WOT',
-      'KFLBTS',
-      'LAMFA',
       '7127',
       'MBT',
       'NGK',
       'Bosch',
       'Denso',
       '14°',
+      'SCR',
+      'DCR',
+      'LSA',
     ]) {
       assert.ok(
         combinedVol1Text.includes(marker),
         `Zero-Loss mandatory marker missing from Volume 1: ${marker}`
       );
     }
+
+    // Verify WinOLS eviction: zero WinOLS / LAMFA in Vol 1, preserved in Vol 5
+    assert.equal(/WinOLS/i.test(combinedVol1Text), false, 'WinOLS must be completely evicted from Volume 1');
+    assert.equal(/LAMFA/i.test(combinedVol1Text), false, 'LAMFA must be completely evicted from Volume 1');
+
+    const vol5Units = await listMasterKnowledgeUnits({ volumeId: 'vol-ref-05-advanced-remap-winols' });
+    const vol5Text = vol5Units.map((u) => u.cleanText).join('\n\n');
+    assert.ok(vol5Text.includes('WinOLS'), 'WinOLS content must be safely housed in Volume 5');
+    assert.ok(vol5Text.includes('LAMFA'), 'LAMFA content must be safely housed in Volume 5');
+
+    // Verify zero cross-references point to ch-remap-18 from Volume 1
+    for (const u of vol1Units) {
+      const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+      const refs = (Array.isArray(meta.crossReferences) ? meta.crossReferences : []) as Array<Record<string, unknown>>;
+      for (const r of refs) {
+        assert.notEqual(r.targetChapterId, 'ch-remap-18', `Unit ${u.id} links to ch-remap-18 in Volume 1`);
+      }
+    }
+
+    // Verify Visual Manifest validity
+    const manifestResult = validateVol1VisualManifest();
+    assert.equal(manifestResult.valid, true, `Visual manifest invalid: ${manifestResult.errors.join('; ')}`);
+    assert.equal(manifestResult.totalAssets, 240);
+    assert.equal(manifestResult.legacyVerifiedCount, 11);
+    assert.equal(manifestResult.webVerifiedCount, 70);
+    assert.equal(manifestResult.webPendingCount, 94);
+    assert.equal(manifestResult.generatedVerifiedCount, 23);
+    assert.equal(manifestResult.generatedPendingCount, 27);
+    assert.equal(manifestResult.svgPendingCount, 15);
+    assert.equal(manifestResult.tableQuotaTotal, 60);
+    assert.ok(manifestResult.maxColumnsA4 <= 6);
+
+    // Verify anti-hedging rules
+    assert.equal(/احتمالاً/.test(combinedVol1Text), false, 'Volume 1 must not contain hedging adverb احتمالا');
+    assert.equal(/قاعدتاً/.test(combinedVol1Text), false, 'Volume 1 must not contain hedging adverb قاعدتا');
 
     // 3. Author metadata on ALL Volume 1 units
     for (const unit of vol1Units) {
@@ -219,7 +339,16 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
       }
     }
 
-    for (const webSrc of EXPECTED_VOL1_ASSETS) {
+    const allExpectedVol1Assets = Array.from(
+      new Set([
+        ...EXPECTED_VOL1_ASSETS,
+        ...EXPECTED_VOL1_CH2_ASSETS,
+        ...EXPECTED_VOL1_CH3_ASSETS,
+        ...EXPECTED_VOL1_CH4_ASSETS,
+      ])
+    );
+
+    for (const webSrc of allExpectedVol1Assets) {
       const diskPath = path.resolve(process.cwd(), 'public', webSrc.replace(/^\/+/, ''));
       assert.ok(fs.existsSync(diskPath), `Missing image asset on disk: ${diskPath}`);
       const buf = fs.readFileSync(diskPath);
@@ -238,6 +367,142 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
         `Image missing from compiled Volume 1 DOCX word/media/*: ${webSrc}`
       );
     }
+
+    // 6b. Chapter 2 Session 3 specific gates: 27 figures, >=6 A4 tables (<=6 cols), >=2 worked examples, 5 Bloom Qs
+    const ch2Text = chapterTextMap.get('vol-ref-01-engine-mechanics-ch-2') || '';
+    const ch2FigureAssetSrcs = new Set<string>();
+    for (const unit of vol1Units.filter((u) => u.chapterId === 'vol-ref-01-engine-mechanics-ch-2')) {
+      const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
+      if (Array.isArray(meta.figureAssets)) {
+        for (const fa of meta.figureAssets as Array<Record<string, unknown>>) {
+          if (typeof fa.src === 'string') ch2FigureAssetSrcs.add(fa.src.trim());
+        }
+      }
+    }
+    for (const ch2Src of EXPECTED_VOL1_CH2_ASSETS) {
+      assert.ok(ch2Text.includes(`](${ch2Src})`), `Ch2 inline Markdown missing ${ch2Src}`);
+      assert.ok(ch2FigureAssetSrcs.has(ch2Src), `Ch2 figureAssets missing ${ch2Src}`);
+    }
+    const ch2TableSeparators = ch2Text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(l));
+    assert.ok(
+      ch2TableSeparators.length >= 6,
+      `Expected >= 6 A4 tables in Chapter 2, got ${ch2TableSeparators.length}`
+    );
+    for (const sep of ch2TableSeparators) {
+      const cols = sep.split('|').slice(1, -1).length;
+      assert.ok(cols >= 2 && cols <= 6, `Ch2 A4 table column count out of bounds [2..6]: ${cols}`);
+    }
+    assert.ok(
+      (ch2Text.match(/مثال عددی/g) || []).length >= 2,
+      'Chapter 2 must include at least 2 worked numerical examples'
+    );
+    assert.equal(
+      (ch2Text.match(/\*\*پرسش\s+[۰-۹0-9]+/g) || []).length,
+      5,
+      'Chapter 2 must include exact 5 Bloom self-assessment questions'
+    );
+
+    // 6c. Chapter 3 Session 4 specific gates: 23 figures (17 web + 5 gen + 1 legacy), >=7 A4 tables (<=6 cols), >=2 worked examples, 5 Bloom Qs, cumulative Ch1-3 tables >= 19
+    const ch3Text = chapterTextMap.get('vol-ref-01-engine-mechanics-ch-3') || '';
+    const ch3FigureAssetSrcs = new Set<string>();
+    for (const unit of vol1Units.filter((u) => u.chapterId === 'vol-ref-01-engine-mechanics-ch-3')) {
+      const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
+      if (Array.isArray(meta.figureAssets)) {
+        for (const fa of meta.figureAssets as Array<Record<string, unknown>>) {
+          if (typeof fa.src === 'string') ch3FigureAssetSrcs.add(fa.src.trim());
+        }
+      }
+    }
+    for (const ch3Src of EXPECTED_VOL1_CH3_ASSETS) {
+      assert.ok(ch3Text.includes(`](${ch3Src})`), `Ch3 inline Markdown missing ${ch3Src}`);
+      assert.ok(ch3FigureAssetSrcs.has(ch3Src), `Ch3 figureAssets missing ${ch3Src}`);
+    }
+    const ch3TableSeparators = ch3Text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(l));
+    assert.ok(
+      ch3TableSeparators.length >= 7,
+      `Expected >= 7 A4 tables in Chapter 3, got ${ch3TableSeparators.length}`
+    );
+    for (const sep of ch3TableSeparators) {
+      const cols = sep.split('|').slice(1, -1).length;
+      assert.ok(cols >= 2 && cols <= 6, `Ch3 A4 table column count out of bounds [2..6]: ${cols}`);
+    }
+    const ch1Text = chapterTextMap.get('vol-ref-01-engine-mechanics-ch-1') || '';
+    const ch1TablesCount = ch1Text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(l)).length;
+    assert.ok(
+      ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length >= 19,
+      `Expected >= 19 cumulative A4 tables across Ch 1-3, got ${
+        ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length
+      }`
+    );
+    assert.ok(
+      (ch3Text.match(/مثال عددی/g) || []).length >= 2,
+      'Chapter 3 must include at least 2 worked numerical examples'
+    );
+    assert.equal(
+      (ch3Text.match(/\*\*پرسش\s+[۰-۹0-9]+/g) || []).length,
+      5,
+      'Chapter 3 must include exact 5 Bloom self-assessment questions'
+    );
+    assert.ok(
+      ch3Text.includes('⛔ **[هشدار ایمنی کارگاهی]:**'),
+      'Chapter 3 must include workshop safety warning callout for PFI vs GDI rail gauge'
+    );
+
+    // 6d. Chapter 4 Session 5 specific gates: 24 figures (17 web + 5 gen + 2 legacy), >=6 A4 tables (<=6 cols), >=2 worked examples, 5 Bloom Qs, cumulative Ch1-4 tables >= 25
+    const ch4Text = chapterTextMap.get('vol-ref-01-engine-mechanics-ch-4') || '';
+    const ch4FigureAssetSrcs = new Set<string>();
+    for (const unit of vol1Units.filter((u) => u.chapterId === 'vol-ref-01-engine-mechanics-ch-4')) {
+      const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
+      if (Array.isArray(meta.figureAssets)) {
+        for (const fa of meta.figureAssets as Array<Record<string, unknown>>) {
+          if (typeof fa.src === 'string') ch4FigureAssetSrcs.add(fa.src.trim());
+        }
+      }
+    }
+    for (const ch4Src of EXPECTED_VOL1_CH4_ASSETS) {
+      assert.ok(ch4Text.includes(`](${ch4Src})`), `Ch4 inline Markdown missing ${ch4Src}`);
+      assert.ok(ch4FigureAssetSrcs.has(ch4Src), `Ch4 figureAssets missing ${ch4Src}`);
+    }
+    const ch4TableSeparators = ch4Text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(l));
+    assert.ok(
+      ch4TableSeparators.length >= 6,
+      `Expected >= 6 A4 tables in Chapter 4, got ${ch4TableSeparators.length}`
+    );
+    for (const sep of ch4TableSeparators) {
+      const cols = sep.split('|').slice(1, -1).length;
+      assert.ok(cols >= 2 && cols <= 6, `Ch4 A4 table column count out of bounds [2..6]: ${cols}`);
+    }
+    assert.ok(
+      ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length + ch4TableSeparators.length >= 25,
+      `Expected >= 25 cumulative A4 tables across Ch 1-4, got ${
+        ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length + ch4TableSeparators.length
+      }`
+    );
+    assert.ok(
+      (ch4Text.match(/مثال عددی/g) || []).length >= 2,
+      'Chapter 4 must include at least 2 worked numerical examples'
+    );
+    assert.equal(
+      (ch4Text.match(/\*\*پرسش\s+[۰-۹0-9]+/g) || []).length,
+      5,
+      'Chapter 4 must include exact 5 Bloom self-assessment questions'
+    );
+    assert.ok(
+      ch4Text.includes('⛔ **[هشدار ایمنی کارگاهی]:**'),
+      'Chapter 4 must include workshop safety warning callout for depressurizing GDI, CRDi & 200 bar CNG'
+    );
 
     // 7. Zero KaTeX math rendering errors across all display & inline formulas in Volume 1
     const displayBlocks = (combinedVol1Text.match(/\$\$[\s\S]*?\$\$/g) || []).map((b) =>
@@ -344,7 +609,16 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
     assert.ok(ch1Full.includes('## ۱-۰. ورود از سطح صفر مطلق'), 'Ch 1 must rebuild zero-knowledge intro');
     assert.ok(ch1Full.includes('vol1-ch1-capstone-quiz'), 'Ch 1 must include capstone quiz');
     assert.ok(ch1Full.includes('vol1_fig01_dohc_cutaway.jpg'), 'Ch 1 must include inline fig 1');
-    assert.ok(ch1Full.includes('0132-QY'), 'Ch 1 must keep zero-loss timing pin');
+    const ch3Active = (await listMasterKnowledgeUnits({ chapterId: 'vol-ref-01-engine-mechanics-ch-3' })).filter(
+      (u) => u.lifecycleStatus === 'active'
+    );
+    const ch3Full = ch3Active.map((u) => u.cleanText).join('\n\n');
+    assert.ok(ch3Full.includes('0132-QY'), 'Ch 3 must keep zero-loss timing pin');
+
+    const allVol1ChaptersAfterFirst = await listMasterChapters(VOL_01_ID);
+    assert.equal(allVol1ChaptersAfterFirst.length, 10, 'All 10 chapters must be present after stale DB upgrade');
+    const orderIndices = allVol1ChaptersAfterFirst.map((c) => c.orderIndex).sort((a, b) => a - b);
+    assert.deepEqual(orderIndices, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
     const allVol1UnitsAfterFirst = await listMasterKnowledgeUnits({ volumeId: VOL_01_ID });
     assert.equal(
@@ -368,6 +642,11 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
     const headings = extractChapterHeadings(allVol1UnitsAfterSecond);
     const leakedHeading = headings.find((h) => /\{#/.test(h.text));
     assert.equal(leakedHeading, undefined, `Heading text leaked raw anchor syntax: ${leakedHeading?.text}`);
+    const ch2Headings = extractChapterHeadings(
+      allVol1UnitsAfterSecond.filter((u) => u.chapterId === 'vol-ref-01-engine-mechanics-ch-2')
+    );
+    const ch2DollarHeading = ch2Headings.find((h) => /\$/.test(h.text));
+    assert.equal(ch2DollarHeading, undefined, `Ch2 TOC heading leaked raw LaTeX: ${ch2DollarHeading?.text}`);
     assert.ok(
       headings.some((h) => h.id === 'vol1-ch1-capstone-quiz'),
       'TOC extraction must preserve explicit #vol1-ch1-capstone-quiz ID'

@@ -1823,8 +1823,10 @@ export default function App() {
       description: string;
       triggerEvent?: DriveAutoSyncTriggerEvent;
       triggerLabelFa?: string;
+      tokenOverride?: string | null;
     }): Promise<string | null> => {
-      if (!workspaceAccessToken) return null;
+      const token = params.tokenOverride || workspaceAccessToken;
+      if (!token) return null;
       if (
         params.triggerEvent &&
         !shouldAutoSyncOnEvent(config.driveAutoSync, params.triggerEvent)
@@ -1875,7 +1877,7 @@ export default function App() {
       };
 
       try {
-        const res = await performUpload(workspaceAccessToken);
+        const res = await performUpload(token);
         return handleUploadSuccess(res);
       } catch (err) {
         if (isWorkspaceAuthExpiredError(err)) {
@@ -1917,9 +1919,11 @@ export default function App() {
       book: ParsedBook | null | undefined,
       descriptionPrefix: string,
       triggerEvent?: DriveAutoSyncTriggerEvent,
-      triggerLabelFa?: string
+      triggerLabelFa?: string,
+      tokenOverride?: string | null
     ): Promise<string | null> => {
-      if (!workspaceAccessToken || !book) return null;
+      const token = tokenOverride || workspaceAccessToken;
+      if (!token || !book) return null;
       if (triggerEvent && !shouldAutoSyncOnEvent(config.driveAutoSync, triggerEvent)) {
         return null;
       }
@@ -1937,6 +1941,7 @@ export default function App() {
             description: `${descriptionPrefix} — ${book.title}`,
             triggerEvent,
             triggerLabelFa: triggerLabelFa || descriptionPrefix,
+            tokenOverride: token,
           });
         }
         if (normalizedSettings.formats.markdown) {
@@ -1950,6 +1955,7 @@ export default function App() {
             description: `${descriptionPrefix} (Markdown) — ${book.title}`,
             triggerEvent,
             triggerLabelFa: triggerLabelFa || descriptionPrefix,
+            tokenOverride: token,
           });
           if (mdPath) lastPath = mdPath;
         }
@@ -1979,7 +1985,8 @@ export default function App() {
         targetBook,
         'همگام‌سازی فوری از پنل پروژه',
         undefined,
-        'همگام‌سازی دستی فوری از پنل پروژه'
+        'همگام‌سازی دستی فوری از پنل پروژه',
+        token
       );
       if (path) {
         setBannerToast(`فایل نهایی پروژه با موفقیت در Google Drive (${path}) همگام‌سازی شد.`);

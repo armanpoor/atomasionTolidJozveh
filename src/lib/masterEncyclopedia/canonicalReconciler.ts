@@ -84,6 +84,17 @@ import {
   applyVol9PedagogyToUnitTexts,
   getVol9ChapterFigureAssets,
 } from './vol9DynoPedagogyContent.ts';
+import {
+  buildVol1TenChapters,
+  extractEvictedWinOlsFromRemap01,
+  extractEvictedCalibrationDetails,
+  VOL1_EXPECTED_CHAPTER_IDS,
+  VOL1_ARCHIVED_SOURCE_CHAPTER_IDS,
+  VOL1_10CH_RECONCILE_MARKER,
+} from './vol1TenChapterArchitecture.ts';
+import {
+  buildCombustionKnockEgtVisualPayloads,
+} from './combustionKnockEgtNetworkIngestor.ts';
 
 const RECONCILER_OWNER_EMAIL = 'hossein.roosta.90@gmail.com';
 const RECONCILER_OWNER_NAME = 'حسین روستا (Hossein Roosta)';
@@ -744,6 +755,8 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
   let unifiedVol4ChaptersBuilt = 0;
   let mergedLegacyChaptersRemoved = 0;
   let splitsExecuted = 0;
+  let crossRefsNormalized = 0;
+  let symmetricBackRefsAdded = 0;
 
   // --------------------------------------------------------------------------
   // 1. Synchronize all 10 volumes from CANONICAL_VOLUMES_MAP
@@ -1365,243 +1378,177 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
   // 6. Cross-Volume Target Merges & Clean Evictions
   // --------------------------------------------------------------------------
 
-  // 6a. Vol 1 Ch 1 <= ch-remap-01 + mechanical/fuel from ch-s5a-mechanical-fuel-basemap
-  const buildVol1Ch1PostMergeCapstoneMarkdown = (): string => {
-    return [
-      '---',
-      '',
-      '## جمع‌بندی جامع تلفیقی، پل سنسوری به جلدهای بعدی و خودآزمایی تسلط فصل ۱ {#vol1-ch1-capstone-quiz}',
-      '',
-      'اکنون که مسیر کامل مکانیک پایه پیشرانه (از شناخت پیچ‌های سرسیلندر و تایمینگ تا نسبت تراکم، چرخه چهارزمانه، دبی سوخت و آزمون‌های کمپرس خشک و تر) را فرا گرفتید، باید بتوانید **ایرادات فیزیکی موتور** را به **زبان سنسورها و داده‌های زنده ECU** ترجمه کنید. هیچ نقشه نرم‌افزاری (Remap) در دنیا نمی‌تواند نشتی رینگ یا سوپاپ سوخته را ترمیم کند؛ بلکه عیب مکانیکی همیشه خود را به‌صورت ردپای مشخص در سنسورها و جداول جلدهای بعدی نشان می‌دهد.',
-      '',
-      '### جدول پل سنسوری و عیب‌یابی: از نقص مکانیکی فصل ۱ تا سنسورهای جلد ۲ و دیاگ جلد ۳',
-      '',
-      '| نقص مکانیکی آموخته‌شده در فصل ۱ | علامت مستقیم در آزمون کارگاهی | ردپای الکتریکی و دیتای زنده در ECU | ادامه مسیر در جلدهای ۲ و ۳ |',
-      '| --- | --- | --- | --- |',
-      '| نشت رینگ پیستون یا خراش جداره سیلندر | افت کمپرس خشک بیش از ۱۰٪ که با آزمون تر (افزودن ۵ تا ۱۰ سی‌سی روغن) به حالت نرمال برمی‌گردد | افزایش `Blow-by` در محفظه کارتل، لرزش دور آرام، خطای `P030x` (میس‌فایر) و افت توان در بار بالا | جلد ۲ فصل ۱ (سیگنال سنسور `CKP` و تحلیل میس‌فایر) · جلد ۳ فصل ۱ (تفسیر داده‌های زنده) |',
-      '| سوختگی یا نشست نامناسب سوپاپ دود/هوا | افت کمپرس خشک که با آزمون تر هیچ تغییری نمی‌کند + نوسان عقربه وکیوم‌سنج | بالارفتن فشار منیفولد در دور آرام (`MAP > 400 mbar`)، مکث در گازخوری و نوسان کاذب `O2` به‌دلیل خروج اکسیژن نسوخته | جلد ۲ فصل ۱ (اسیلوسکوپ سنسور `MAP` و `O2`) · جلد ۳ فصل ۶ (`Dynamic Live Data`) |',
-      '| جابه‌جایی ۱ تا ۲ دندانه در تایمینگ میل‌سوپاپ (`Valve Overlap` غلط) | راندمان حجمی ناقص و افت محسوس گشتاور در دور پایین یا بالا (بدون نشت کمپرس حاد) | انحراف زاویه همبستگی `CKP/CMP` (کد خطای `P0016`) و افت شدید خلأ در منیفولد هوا (`MAP > 420 mbar`) | جلد ۲ فصل ۱ (هم‌زمانی سیگنال میل‌لنگ و میل‌سوپاپ) · جلد ۱ فصل ۴ (`VE` و `MBT`) |',
-      '| فیلر سفت سوپاپ در موتور `XU7P` (کمتر از ۰.۲۰ / ۰.۴۰ میلی‌متر در حالت سرد) | گیرکردن لحظه‌ای سوپاپ در حالت نیمه‌باز هنگام گرم‌شدن پیشرانه | لرزش سنگین دور آرام در دمای کاری بالا، ثبت خطای `Misfire` پس از گرم‌شدن موتور و احتمال برگشت شعله | جلد ۱ فصل ۳ (مدیریت حرارتی سرسیلندر) · جلد ۳ فصل ۲ (درخت تصمیم خطاهای احتراق) |',
-      '| خرابی سرهم‌شدن یا نشتی انژکتور / افت دبی ریل سوخت | افت فشار در آزمایش سه‌گانه ریل سوخت یا افت سریع فشار ساکن پس از خاموش‌کردن پمپ | افزایش شدید `STFT` و `LTFT` به سمت مثبت (بالای `+10%`)، دیر روشن‌شدن صبحگاهی و کد خطای `P0171` | جلد ۱ فصل ۲ (فرمول جذر فشار و دینامیک `AFR`) · جلد ۳ فصل ۱ (`STFT/LTFT`) |',
-      '| کربن‌گرفتگی سنگین تاج پیستون یا کف‌تراشی بیش از حد سرسیلندر | افزایش ناخواسته نسبت تراکم واقعی (`CR`) فراتر از تحمل اکتان بنزین | گزارش مستمر کوبش در سنسور ناک و اعمال ریتارد تطبیقی (`wkra`) در دورهای میانی و تحت بار | جلد ۱ فصل ۵ (نمودار $P-\\theta$ و ناک) · جلد ۵ فصل ۳ (فرمول دریپر و کنترل ناک) |',
-      '',
-      '### نقشه پل مفهومی رو‌به‌جلو به جلدهای ۵، ۹ و ۱۰',
-      '',
-      '1. **دروازه صفر ورود به جلد ۵ و جلد ۱۰ (`WinOLS` و ریمپ):** در جلسات حرفه‌ای ریمپ، پیش از باز کردن فایل باینری ECU، موتور باید از تمام آزمون‌های این فصل (تست کمپرس با اختلاف زیر ۱۰ درصد بین سیلندرها، فشار ساکن سوخت بدون نشت و خلأ منیفولد زیر `400 mbar` در دور آرام) سربلند بیرون بیاید؛ در غیر این صورت تغییر مپ‌های سوخت و جرقه تنها عیب مکانیکی را پنهان کرده یا سرعت تخریب موتور را دوچندان می‌کند.',
-      '2. **دروازه ورود به جلد ۹ (داینو و ابزارهای تست):** تمام مفاهیم گشتاور، توان و راندمان حجمی که در بخش‌های بعدی همین جلد ۱ یاد می‌گیرید، پایه ریاضی تفسیر منحنی‌های داینو در جلد ۹ است.',
-      '',
-      '### خودآزمایی تعاملی و چندسطحی فصل ۱ (سطوح درک تا تحلیل عیب کارگاهی)',
-      '',
-      '**پرسش ۱ (درک مفهومی — چرخه چهارزمانه و تایمینگ سوپاپ‌ها):** چرا در طراحی موتورهای چهارزمانه بنزینی، سوپاپ دود دقیقاً در `BDC` بسته نمی‌شود و سوپاپ هوا کمی قبل از `TDC` باز می‌شود (`Valve Overlap`)؟ اگر این هم‌پوشانی در اثر بستن غلط تسمه تایم از بین برود یا بیش از حد زیاد شود، موتور چه رفتاری نشان می‌دهد؟',
-      '',
-      '> **پاسخ تشریحی:** وجود `Valve Overlap` به ستون گازهای در حال خروج اگزوز اجازه می‌دهد با اثر مکش دینامیکی (مومنتوم جریان)، باقی‌مانده دود محفظه را کامل تخلیه کرده و جریان هوای تازه را پیش از پایین‌رفتن پیستون به داخل سیلندر بکشد (بهبود راندمان حجمی در دورهای میانی و بالا). اگر تایمینگ غلط باعث جابه‌جایی و به هم خوردن این پنجره شود، یا دود در سیلندر حبس می‌شود و موتور در دور بالا خفه می‌کند، یا هوای تازه خام وارد اگزوز شده و فشار خلأ منیفولد در دور آرام به بالای `400 mbar` سقوط کرده و موتور دچار لرزش و میس‌فایر می‌شود.',
-      '',
-      '**پرسش ۲ (محاسبه مهندسی — گشتاور پیچ سرسیلندر `TTY` و فیلرگیری `XU7P`):** چرا در بستن پیچ‌های سرسیلندر با مشخصه `20 Nm + 260°` از زاویه‌سنج به‌جای یک عدد گشتاور تک‌مرحله‌ای استفاده می‌شود، و چرا اگر فیلر سوپاپ‌های دود موتور `XU7P` را به جای `0.40 mm` روی `0.20 mm` سرد ببندید، موتور پس از گرم‌شدن بد کار می‌کند؟',
-      '',
-      '> **پاسخ تشریحی:** در پیچ‌های الاستیک-پلاستیک (`TTY`)، بخش عمده گشتاور آچار صرف غلبه بر اصطکاک زیر سر پیچ و رزوه می‌شود و ممکن است به خطا منجر شود؛ اما چرخاندن به اندازه `260°` پس از یک گشتاور اولیه کم (`20 Nm`) مستقیماً کشش طولی دقیق پیچ در ناحیه تسلیم را تضمین می‌کند تا واشر سرسیلندر آب‌بندی یکنواختی داشته باشد. در `XU7P` نیز ساق سوپاپ دود دمای بسیار بالایی را تحمل می‌کند و هنگام رسیدن به دمای کاری دچار انبساط طولی بیشتری می‌شود؛ اگر لقی سرد کمتر از `0.40 mm` تنظیم شود، در حالت گرم لقی به صفر رسیده و سوپاپ کاملاً روی سیت نمی‌نشیند و کمپرس نشت می‌کند.',
-      '',
-      '**پرسش ۳ (تحلیل عیب کارگاهی — آزمون کمپرس خشک و تر):** روی یک موتور `EF7` بنزینی چهارسیلندر با نامیزانی دور آرام، فشار کمپرس خشک سیلندرهای ۱ تا ۴ به ترتیب `14.1`، `14.0`، `10.5` و `13.9 bar` اندازه‌گیری شده است. پس از تزریق ۷ سی‌سی روغن از دهانه شمع سیلندر ۳ (آزمون تر)، فشار کمپرس سیلندر ۳ همچنان روی `10.7 bar` باقی می‌ماند. ابتدا درصد افت سیلندر ۳ نسبت به میانگین یا حداکثر سالم را بسنجید و سپس تشخیص دقیق مکانیکی را بیان کنید.',
-      '',
-      '> **پاسخ تشریحی:** اختلاف سیلندر ۳ با بالاترین سیلندر سالم برابر است با `(14.1 - 10.5) / 14.1 = 25.53%` که بسیار فراتر از خط قرمز مجاز ۱۰ درصد است (و هرگونه ریمپ روی این موتور اکیداً ممنوع است). از آنجا که افزودن روغن باعث پرشدن درز رینگ‌ها و جهش فشار نشده (`10.5` به `10.7 bar` یعنی تغییر ناچیز)، رینگ‌های پیستون سالم هستند و نشتی در **بخش بالایی سیلندر (سرسیلندر)** رخ داده است؛ یعنی یا سوپاپ دود/هوا سوخته و کج شده، یا نشیمنگاه سوپاپ (Seat) آب‌بندی ندارد، یا واشر سرسیلندر در ناحیه همان سیلندر دچار نشتی شده است.',
-      '',
-      '**پرسش ۴ (کاربرد یکپارچه — انتخاب ابزار قفل تایمینگ و تمایز تزریق سوخت):** یک تعمیرکار قصد دارد تسمه تایم یک پیشرانه `TU5` را تعویض کند و سپس روی خودروی دیگری مجهز به موتور `GDI` توربوشارژ فشار سوخت ریل را با گیج عقربه‌ای کارگاهی `PFI` اندازه بگیرد. دو خطای استاندارد و ایمنی این دو اقدام را توضیح دهید.',
-      '',
-      '> **پاسخ تشریحی:** در `TU5` قفل کردن میل‌سوپاپ‌ها و میل‌لنگ بدون پین‌های استاندارد (`0132-AJ1`، `0132-AJ2` و `0132-QY`) و اتکا به علامت‌گذاری چشمی، احتمال خطای نیم‌دندانه یا یک‌دندانه و برخورد پیستون با سوپاپ را ایجاد می‌کند. در مورد دوم، سیستم `PFI` در فشار `3` تا `6 bar` کار می‌کند، در حالی که ریل سوخت سیستم `GDI` به‌وسیله پمپ فشارقوی مکانیکی (`HPFP`) فشاری بین `150` تا `350 bar` دارد؛ اتصال گیج کم‌فشار کارگاهی به ریل `GDI` موجب ترکیدن فوری گیج و خطر پاشش پرفشار بنزین و آتش‌سوزی است و فشار ریل `GDI` باید فقط از طریق سنسور فشار ریل (`FRP`) در دیاگ یا تجهیزات تست فشارقوی استاندارد خوانده شود.',
-    ].join('\n');
-  };
+  // 6a. Zero-Loss WinOLS Eviction from Volume 1 to Volume 5 & Rebuild Volume 1 into 10 Contiguous Chapters
+  // 6a-1. Evict WinOLS table calibration from legacy Vol 1 chapters into Vol 5 (Zero-Loss)
+  let r1SourceMd = '';
+  if (chapterMap.has('ch-remap-01')) {
+    r1SourceMd = getChapterFullMarkdown(getUnitsForChapter('ch-remap-01'));
+  } else {
+    r1SourceMd = getCanonicalRemapChapter01SourceForReconcile()?.markdown || '';
+  }
 
-  const vol1Ch1 = chapterMap.get('vol-ref-01-engine-mechanics-ch-1');
-  if (vol1Ch1) {
-    // Purge any stale deprecated/rejected units in Volume 1 so active/archived rows never diverge
-    for (const staleUnit of allUnits) {
-      if (
-        staleUnit.volumeId === VOL_01 &&
-        (staleUnit.lifecycleStatus !== 'active' || staleUnit.verificationStatus === 'rejected')
-      ) {
-        await deleteMasterKnowledgeUnit(staleUnit.id);
-      }
+  let combSourceMd = '';
+  if (chapterMap.has('ch-comb-01-wot-afr-lambda-flame')) {
+    combSourceMd = getChapterFullMarkdown(getUnitsForChapter('ch-comb-01-wot-afr-lambda-flame'));
+  }
+
+  let torqueSourceMd = '';
+  if (chapterMap.has('ch-s5a-torque-chain-knock-plugs')) {
+    torqueSourceMd = getChapterFullMarkdown(getUnitsForChapter('ch-s5a-torque-chain-knock-plugs'));
+  }
+
+  const evictedRemap01 = extractEvictedWinOlsFromRemap01(r1SourceMd);
+  const evictedCalib = extractEvictedCalibrationDetails(combSourceMd, torqueSourceMd);
+
+  // Evict into Vol 5 Ch 2 (vol-ref-05-advanced-remap-winols-ch-2)
+  const vol5Ch2 = chapterMap.get('vol-ref-05-advanced-remap-winols-ch-2');
+  if (vol5Ch2 && (evictedRemap01.fuelAndWinOlsForVol5Ch2 || evictedCalib.calibrationTablesForVol5Ch2)) {
+    const v5Ch2Units = sortUnitsForChapter(getUnitsForChapter(vol5Ch2.id));
+    const v5Ch2CurrentMd = getChapterFullMarkdown(v5Ch2Units);
+    if (!v5Ch2CurrentMd.includes('vol1-evicted-winols-ch2')) {
+      const v5Ch2Meta = aggregateUnitMetadata(v5Ch2Units);
+      const toAppend = [
+        evictedRemap01.fuelAndWinOlsForVol5Ch2,
+        evictedCalib.calibrationTablesForVol5Ch2,
+      ].filter(Boolean).join('\n\n---\n\n');
+      const updatedMd = `${v5Ch2CurrentMd.trim()}\n\n---\n\n## ضمائم کالیبراسیون تخصصی و جداول سوخت WinOLS (منتقل‌شده از جلد ۱) {#vol1-evicted-winols-ch2}\n\n${toAppend}`;
+      v5Ch2Meta.canonicalAnchors = Array.from(new Set([...v5Ch2Meta.canonicalAnchors, 'vol1-evicted-winols-ch2']));
+      v5Ch2Meta.sourceOriginIds = Array.from(new Set([...v5Ch2Meta.sourceOriginIds, 'ch-remap-01', 'ch-comb-01-wot-afr-lambda-flame']));
+      await replaceChapterUnitsAtomically({
+        chapterId: vol5Ch2.id,
+        volumeId: VOL_05,
+        domainTag: 'remap_foundations',
+        title: vol5Ch2.title,
+        shortSummary: vol5Ch2.shortSummary || '',
+        orderIndex: vol5Ch2.orderIndex,
+        pedagogicalRank: vol5Ch2.pedagogicalRank,
+        markdown: updatedMd,
+        meta: v5Ch2Meta,
+      });
+    }
+  }
+
+  // Evict knock & advance into Vol 5 Adv 03 (ch-adv-03-knock-lspi-draper)
+  const vol5Adv03 = chapterMap.get('ch-adv-03-knock-lspi-draper');
+  if (vol5Adv03 && (evictedRemap01.knockAndAdvanceForVol5Adv03 || evictedCalib.torqueAndSparkNotesForVol5Adv03)) {
+    const adv03Units = sortUnitsForChapter(getUnitsForChapter(vol5Adv03.id));
+    const adv03CurrentMd = getChapterFullMarkdown(adv03Units);
+    if (!adv03CurrentMd.includes('vol1-evicted-winols-adv03')) {
+      const adv03Meta = aggregateUnitMetadata(adv03Units);
+      const toAppend = [
+        evictedRemap01.knockAndAdvanceForVol5Adv03,
+        evictedCalib.torqueAndSparkNotesForVol5Adv03,
+      ].filter(Boolean).join('\n\n---\n\n');
+      const updatedMd = `${adv03CurrentMd.trim()}\n\n---\n\n## ضمائم فیزیک جرقه، آوانس MBT و کنترل ناک در WinOLS (منتقل‌شده از جلد ۱) {#vol1-evicted-winols-adv03}\n\n${toAppend}`;
+      adv03Meta.canonicalAnchors = Array.from(new Set([...adv03Meta.canonicalAnchors, 'vol1-evicted-winols-adv03']));
+      adv03Meta.sourceOriginIds = Array.from(new Set([...adv03Meta.sourceOriginIds, 'ch-remap-01', 'ch-s5a-torque-chain-knock-plugs']));
+      await replaceChapterUnitsAtomically({
+        chapterId: vol5Adv03.id,
+        volumeId: VOL_05,
+        domainTag: 'remap_foundations',
+        title: vol5Adv03.title,
+        shortSummary: vol5Adv03.shortSummary || '',
+        orderIndex: vol5Adv03.orderIndex,
+        pedagogicalRank: vol5Adv03.pedagogicalRank,
+        markdown: updatedMd,
+        meta: adv03Meta,
+      });
+    }
+  }
+
+  // 6a-2. Purge stale deprecated/rejected units in Volume 1
+  for (const staleUnit of allUnits) {
+    if (
+      staleUnit.volumeId === VOL_01 &&
+      (staleUnit.lifecycleStatus !== 'active' || staleUnit.verificationStatus === 'rejected')
+    ) {
+      await deleteMasterKnowledgeUnit(staleUnit.id);
+    }
+  }
+
+  // 6a-3. Rebuild Volume 1 into exactly 10 contiguous canonical chapters (orderIndex 1..10)
+  const vol1Blueprints = buildVol1TenChapters();
+  const combustionVisuals = buildCombustionKnockEgtVisualPayloads();
+
+  for (const bp of vol1Blueprints) {
+    let ch = chapterMap.get(bp.chapterId);
+    const existingUnits = ch ? getUnitsForChapter(ch.id) : [];
+    const currentFullMd = existingUnits.length > 0 ? getChapterFullMarkdown(existingUnits) : '';
+    const firstMeta = existingUnits[0]?.technicalMetadataJson as Record<string, unknown> | undefined;
+    const isUpgraded =
+      existingUnits.length > 0 &&
+      Boolean(
+        firstMeta &&
+        (firstMeta.vol1RebuildMarker === VOL1_10CH_RECONCILE_MARKER ||
+          (firstMeta.rawExtras as Record<string, unknown> | undefined)?.vol1RebuildMarker === VOL1_10CH_RECONCILE_MARKER) &&
+        Math.abs(currentFullMd.length - bp.markdown.length) <= 50
+      );
+
+    if (!ch) {
+      await createMasterChapter({
+        id: bp.chapterId,
+        volumeId: VOL_01,
+        title: bp.title,
+        shortSummary: bp.shortSummary,
+        orderIndex: bp.orderIndex,
+        pedagogicalRank: bp.pedagogicalRank,
+        wordCount: countMasterWords(bp.markdown),
+      });
+      ch = (await listMasterChapters(VOL_01)).find((c) => c.id === bp.chapterId);
+      if (ch) chapterMap.set(ch.id, ch);
+    } else if (
+      ch.orderIndex !== bp.orderIndex ||
+      ch.title !== bp.title ||
+      ch.shortSummary !== bp.shortSummary
+    ) {
+      await updateMasterChapter(ch.id, {
+        orderIndex: bp.orderIndex,
+        pedagogicalRank: bp.pedagogicalRank,
+        title: bp.title,
+        shortSummary: bp.shortSummary,
+      });
     }
 
-    const v1Units = getUnitsForChapter(vol1Ch1.id);
-    const v1Meta = aggregateUnitMetadata(v1Units);
-    const currentFullMd = getChapterFullMarkdown(v1Units);
-    const capstoneMd = buildVol1Ch1PostMergeCapstoneMarkdown();
+    if (!isUpgraded || !ch) {
+      const visualPayloads =
+        bp.chapterId === 'vol-ref-01-engine-mechanics-ch-4'
+          ? [combustionVisuals.lambdaFlameCoolingChart]
+          : [];
 
-    const isMissingMergedSources =
-      chapterMap.has('ch-remap-01') ||
-      Boolean(mechForVol1 && !v1Meta.sourceOriginIds.includes('ch-s5a-mechanical-fuel-basemap'));
-
-    const isVol1Ch1Upgraded =
-      currentFullMd.includes('## ۱-۰. ورود از سطح صفر مطلق') &&
-      currentFullMd.includes('/assets/encyclopedia/vol1/vol1_fig01_dohc_cutaway.jpg') &&
-      currentFullMd.includes('vol1-ch1-capstone-quiz') &&
-      !currentFullMd.includes('`P-\\theta`') &&
-      v1Meta.sourceOriginIds.includes('ch-remap-01') &&
-      v1Meta.sourceOriginIds.includes('ch-s5a-mechanical-fuel-basemap') &&
-      !v1Meta.rawExtras?.dualLayerFiveStageVerified;
-
-    if (!isVol1Ch1Upgraded || isMissingMergedSources) {
-      const starterCh1 = getStarterChapterSeedSpec('vol-ref-01-engine-mechanics-ch-1');
-      const useStarterRebuild =
-        !currentFullMd.includes('## ۱-۰. ورود از سطح صفر مطلق') ||
-        !currentFullMd.includes('/assets/encyclopedia/vol1/vol1_fig01_dohc_cutaway.jpg') ||
-        currentFullMd.includes('`P-\\theta`') ||
-        Boolean(v1Meta.rawExtras?.dualLayerFiveStageVerified);
-
-      const cleanedExistingExtras = { ...v1Meta.rawExtras };
-      delete cleanedExistingExtras.originalPreRewriteMarkdown;
-      delete cleanedExistingExtras.dualLayerFiveStageVerified;
-      delete cleanedExistingExtras.dualLayerAuditMode;
-      delete cleanedExistingExtras.dualLayerVerifiedAt;
-      delete cleanedExistingExtras.dualLayerCoveragePercent;
-      delete cleanedExistingExtras.dualLayerReverseQaScore;
-
-      const starterBaseMeta: AggregatedChapterMetadata = {
-        visualPayloads: useStarterRebuild ? [] : v1Meta.visualPayloads,
-        figureAssets: starterCh1?.figureAssets ?? v1Meta.figureAssets,
-        figureBlueprints: v1Meta.figureBlueprints,
-        sourceVideoRefs: v1Meta.sourceVideoRefs,
-        calibrationComparisons: v1Meta.calibrationComparisons,
-        lockedAssets: v1Meta.lockedAssets,
-        lockedTokens: v1Meta.lockedTokens,
-        canonicalAnchors: v1Meta.canonicalAnchors,
-        crossReferences: [
-          ...(starterCh1?.crossReferences ?? []),
-          ...v1Meta.crossReferences,
-        ],
-        distinctSourceHashes: v1Meta.distinctSourceHashes,
-        sourceOriginIds: v1Meta.sourceOriginIds,
+      const meta: AggregatedChapterMetadata = {
+        visualPayloads,
+        figureAssets: bp.figureAssets,
+        figureBlueprints: [],
+        sourceVideoRefs: [],
+        calibrationComparisons: [],
+        lockedAssets: [],
+        lockedTokens: [],
+        canonicalAnchors: bp.canonicalAnchors,
+        crossReferences: bp.crossReferences.map((r) => ({
+          targetVolumeId: r.targetVolumeId,
+          targetChapterId: r.targetChapterId,
+          labelFa: r.labelFa,
+          relationFa: r.relationFa,
+        })),
+        distinctSourceHashes: [],
+        sourceOriginIds: bp.sourceOriginIds,
         rawExtras: {
-          ...cleanedExistingExtras,
-          ...(starterCh1?.webFigures ? { webFigures: starterCh1.webFigures } : {}),
+          vol1RebuildMarker: VOL1_10CH_RECONCILE_MARKER,
           zeroTruncationVerified: true,
         },
       };
 
-      const mergeSources: SectionedMergeSource[] = [];
-      const extraMetas: AggregatedChapterMetadata[] = [starterBaseMeta];
-
-      if (useStarterRebuild && starterCh1) {
-        mergeSources.push({
-          sourceChapterId: vol1Ch1.id,
-          sourceLabelFa: 'جلد ۱ · فصل ۱ (مبانی مکانیک موتور از سطح صفر)',
-          markdown: starterCh1.markdown.trim(),
-        });
-      } else {
-        mergeSources.push({
-          sourceChapterId: vol1Ch1.id,
-          sourceLabelFa: 'جلد ۱ · فصل ۱ (مبانی مکانیک موتور)',
-          markdown: currentFullMd,
-        });
-      }
-
-      if (chapterMap.has('ch-remap-01')) {
-        const r1Units = getUnitsForChapter('ch-remap-01');
-        extraMetas.push(aggregateUnitMetadata(r1Units));
-        if (useStarterRebuild || !v1Meta.sourceOriginIds.includes('ch-remap-01')) {
-          mergeSources.push({
-            sourceChapterId: 'ch-remap-01',
-            sourceLabelFa: 'مبانی موتور و احتراق (منتقل‌شده از فصل ۱ ریمپ)',
-            markdown: getChapterFullMarkdown(r1Units),
-          });
-        }
-      } else if (useStarterRebuild || !v1Meta.sourceOriginIds.includes('ch-remap-01')) {
-        const diskRemap01 = getCanonicalRemapChapter01SourceForReconcile();
-        if (diskRemap01) {
-          mergeSources.push({
-            sourceChapterId: 'ch-remap-01',
-            sourceLabelFa: 'مبانی موتور و احتراق (منتقل‌شده از فصل ۱ ریمپ)',
-            markdown: diskRemap01.markdown,
-          });
-          extraMetas.push({
-            visualPayloads: diskRemap01.visualPayloads,
-            figureAssets: [],
-            figureBlueprints: [],
-            sourceVideoRefs: [],
-            calibrationComparisons: [],
-            lockedAssets: [],
-            lockedTokens: [],
-            canonicalAnchors: [],
-            crossReferences: diskRemap01.crossReferences.map((r) => ({
-              targetVolumeId: r.targetVolumeId,
-              ...(r.targetChapterId ? { targetChapterId: r.targetChapterId } : {}),
-              labelFa: r.targetLabelFa,
-              relationFa: r.reasonFa,
-            })),
-            distinctSourceHashes: [],
-            sourceOriginIds: ['ch-remap-01'],
-            rawExtras: {},
-          });
-        }
-      }
-
-      let effectiveMechMd = mechForVol1;
-      if (!effectiveMechMd && (useStarterRebuild || !v1Meta.sourceOriginIds.includes('ch-s5a-mechanical-fuel-basemap'))) {
-        const s5aParsed = runNotebook20LessonsPart1Parser();
-        const s5aMechCh = s5aParsed.chapters.find((c) => c.chapterId === 'ch-s5a-mechanical-fuel-basemap');
-        if (s5aMechCh) {
-          effectiveMechMd = splitS5aMechanicalFuelBasemap(s5aMechCh.markdownBody).mechanicalAndFuelForVol1;
-        }
-      }
-      if (effectiveMechMd && (useStarterRebuild || !v1Meta.sourceOriginIds.includes('ch-s5a-mechanical-fuel-basemap'))) {
-        if (mechMeta) extraMetas.push(mechMeta);
-        mergeSources.push({
-          sourceChapterId: 'ch-s5a-mechanical-fuel-basemap',
-          sourceLabelFa: 'سشن ۵A · تست کمپرس خشک/تر و آزمون سه‌گانه سوخت‌رسانی',
-          markdown: effectiveMechMd,
-        });
-      }
-
-      const merged =
-        mergeSources.length > 1
-          ? unionMergeSectionedMarkdown(mergeSources)
-          : {
-              mergedMarkdown: mergeSources[0].markdown,
-              sourceOriginIds: v1Meta.sourceOriginIds,
-              preservedAnchors: v1Meta.canonicalAnchors,
-            };
-
-      const mergedWithCapstone = merged.mergedMarkdown.includes('vol1-ch1-capstone-quiz')
-        ? merged.mergedMarkdown
-        : `${merged.mergedMarkdown.trim()}\n\n${capstoneMd}`;
-
-      const meta = mergeMetadataList(
-        extraMetas,
-        Array.from(
-          new Set([
-            ...v1Meta.sourceOriginIds,
-            ...mergeSources.map((s) => s.sourceChapterId),
-            'ch-remap-01',
-            'ch-s5a-mechanical-fuel-basemap',
-          ])
-        )
-      );
-      meta.canonicalAnchors = Array.from(
-        new Set([
-          ...meta.canonicalAnchors,
-          ...merged.preservedAnchors,
-          'merged-ch-remap-01',
-          'vol1-ch1-capstone-quiz',
-        ])
-      );
-
       await replaceChapterUnitsAtomically({
-        chapterId: vol1Ch1.id,
+        chapterId: bp.chapterId,
         volumeId: VOL_01,
         domainTag: 'engine_mechanics',
-        title: 'اصول مکانیک موتور، احتراق پایه و تست‌های کمپرس خشک/تر و سوخت (ادغام زیان‌صفر)',
-        shortSummary:
-          'تلفیق مکانیک پایه پیشرانه، ترمودینامیک احتراق از فصل ۱ ریمپ و تست کمپرس خشک/تر و سه‌گانه سوخت از سشن ۵A همراه با پل سنسوری و خودآزمایی تسلط.',
-        orderIndex: vol1Ch1.orderIndex,
-        pedagogicalRank: vol1Ch1.pedagogicalRank,
-        markdown: mergedWithCapstone,
+        title: bp.title,
+        shortSummary: bp.shortSummary,
+        orderIndex: bp.orderIndex,
+        pedagogicalRank: bp.pedagogicalRank,
+        markdown: bp.markdown,
         meta,
       });
-    }
-
-    if (chapterMap.has('ch-remap-01')) {
-      await deleteMasterChapter('ch-remap-01');
-      mergedLegacyChaptersRemoved += 1;
     }
   }
 
@@ -1651,9 +1598,21 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
       });
     }
   }
-  if (chapterMap.has('ch-s5a-mechanical-fuel-basemap')) {
-    await deleteMasterChapter('ch-s5a-mechanical-fuel-basemap');
-    mergedLegacyChaptersRemoved += 1;
+  // Clean up legacy archived source chapters from Volume 1 (Zero-Loss)
+  for (const oldId of VOL1_ARCHIVED_SOURCE_CHAPTER_IDS) {
+    if (chapterMap.has(oldId)) {
+      await deleteMasterChapter(oldId);
+      mergedLegacyChaptersRemoved += 1;
+    }
+  }
+
+  // Ensure Volume 1 contains strictly the 10 contiguous canonical chapters
+  const postVol1Chapters = (await listMasterChapters(VOL_01)).filter((c) => c.volumeId === VOL_01);
+  for (const c of postVol1Chapters) {
+    if (!VOL1_EXPECTED_CHAPTER_IDS.includes(c.id as any)) {
+      await deleteMasterChapter(c.id);
+      mergedLegacyChaptersRemoved += 1;
+    }
   }
 
   // 6c. Vol 2 Ch 1 <= ch-remap-02 (Sensors & Actuators)
@@ -2121,168 +2080,6 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
   }
 
   // --------------------------------------------------------------------------
-  // 8. Global Cross-Reference Canonicalization & A ⇄ B Bidirectional Symmetry
-  // --------------------------------------------------------------------------
-  allUnits = await listMasterKnowledgeUnits();
-  chapters = await listMasterChapters();
-  chapterMap = new Map(chapters.map((c) => [c.id, c]));
-
-  let crossRefsNormalized = 0;
-  let symmetricBackRefsAdded = 0;
-
-  // Group units fresh
-  const freshUnitsByChapter = new Map<string, MasterKnowledgeUnitRow[]>();
-  for (const u of allUnits) {
-    if (u.lifecycleStatus !== 'active' || u.verificationStatus === 'rejected') continue;
-    const arr = freshUnitsByChapter.get(u.chapterId) || [];
-    arr.push(u);
-    freshUnitsByChapter.set(u.chapterId, arr);
-  }
-
-  // Track directed edges A -> B from active units
-  const directedEdges = new Map<string, Map<string, Record<string, unknown>>>();
-
-  for (const [chId, chUnits] of freshUnitsByChapter.entries()) {
-    const sorted = sortUnitsForChapter(chUnits);
-    for (const u of sorted) {
-      const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
-      if (!Array.isArray(meta.crossReferences) || meta.crossReferences.length === 0) continue;
-
-      const rewritten = rewriteCrossReferencesToCanonical(
-        meta.crossReferences as Array<{
-          targetVolumeId: string;
-          targetChapterId?: string;
-          targetDomain?: string;
-          targetTitleFa?: string;
-          [key: string]: unknown;
-        }>,
-        chId
-      ).filter((r) => {
-        if (!r.targetChapterId) {
-          return Boolean(CANONICAL_VOLUMES_MAP[r.targetVolumeId]);
-        }
-        return chapterMap.has(r.targetChapterId);
-      });
-
-      const enriched = rewritten.map((r) => {
-        if (r.targetChapterId && chapterMap.has(r.targetChapterId)) {
-          const tCh = chapterMap.get(r.targetChapterId)!;
-          const tVol = CANONICAL_VOLUMES_MAP[tCh.volumeId];
-          return {
-            ...r,
-            targetVolumeId: tCh.volumeId,
-            targetDomain: tVol?.automotiveDomain || r.targetDomain || 'remap_tuning',
-            targetTitleFa: r.targetTitleFa || tCh.title,
-          };
-        }
-        return r;
-      });
-
-      const beforeJson = JSON.stringify(meta.crossReferences);
-      const afterJson = JSON.stringify(enriched);
-      if (beforeJson !== afterJson) {
-        await updateMasterKnowledgeUnit(u.id, {
-          technicalMetadataJson: {
-            ...meta,
-            crossReferences: enriched,
-          },
-        });
-        crossRefsNormalized += 1;
-      }
-
-      for (const r of enriched) {
-        if (!r.targetChapterId || r.targetChapterId === chId) continue;
-        const inner = directedEdges.get(chId) || new Map<string, Record<string, unknown>>();
-        if (!inner.has(r.targetChapterId)) {
-          inner.set(r.targetChapterId, r as Record<string, unknown>);
-        }
-        directedEdges.set(chId, inner);
-      }
-    }
-  }
-
-  // Enforce A ⇄ B symmetry: for every A -> B where B exists, ensure B -> A is on B's primary unit
-  for (const [aId, targetsMap] of directedEdges.entries()) {
-    const chA = chapterMap.get(aId);
-    if (!chA) continue;
-    const volA = CANONICAL_VOLUMES_MAP[chA.volumeId];
-
-    for (const [bId, origEdge] of targetsMap.entries()) {
-      if (!chapterMap.has(bId)) continue;
-      const reverseMap = directedEdges.get(bId);
-      if (reverseMap && reverseMap.has(aId)) continue;
-
-      const bUnits = sortUnitsForChapter(freshUnitsByChapter.get(bId) || []);
-      if (bUnits.length === 0) continue;
-      const bPrimary = bUnits[0];
-      const bMeta = (bPrimary.technicalMetadataJson || {}) as Record<string, unknown>;
-      const existingRefs = Array.isArray(bMeta.crossReferences)
-        ? ([...bMeta.crossReferences] as Array<Record<string, unknown>>)
-        : [];
-
-      if (existingRefs.some((r) => r.targetChapterId === aId)) continue;
-
-      const relText =
-        (typeof origEdge.relationFa === 'string' && origEdge.relationFa) ||
-        (typeof origEdge.descriptionFa === 'string' && origEdge.descriptionFa) ||
-        `ارجاع متقابل مهندسی به ${chA.title}`;
-
-      const candidateRef: Record<string, unknown> = {
-        targetVolumeId: chA.volumeId,
-        targetChapterId: chA.id,
-        targetDomain: volA?.automotiveDomain || 'remap_tuning',
-        targetTitleFa: chA.title,
-        labelFa: `جلد ${volA?.volumeNumber ?? ''} · ${chA.title}`,
-        relationFa: relText,
-        descriptionFa: relText,
-      };
-
-      const nextRefs = rewriteCrossReferencesToCanonical(
-        [...existingRefs, candidateRef] as Array<{
-          targetVolumeId: string;
-          targetChapterId?: string;
-          targetDomain?: string;
-          targetTitleFa?: string;
-          [key: string]: unknown;
-        }>,
-        bId
-      ).map((r) => {
-        if (r.targetChapterId && chapterMap.has(r.targetChapterId)) {
-          const tCh = chapterMap.get(r.targetChapterId)!;
-          const tVol = CANONICAL_VOLUMES_MAP[tCh.volumeId];
-          return {
-            ...r,
-            targetVolumeId: tCh.volumeId,
-            targetDomain: tVol?.automotiveDomain || r.targetDomain || 'remap_tuning',
-            targetTitleFa: r.targetTitleFa || tCh.title,
-          };
-        }
-        return r;
-      });
-
-      const nextMeta = {
-        ...bMeta,
-        crossReferences: nextRefs,
-      };
-
-      await updateMasterKnowledgeUnit(bPrimary.id, {
-        technicalMetadataJson: nextMeta,
-      });
-      bPrimary.technicalMetadataJson = nextMeta;
-
-      const addedEdge =
-        (nextRefs.find((r) => r.targetChapterId === aId) as Record<string, unknown> | undefined) ||
-        candidateRef;
-      if (!reverseMap) {
-        directedEdges.set(bId, new Map([[aId, addedEdge]]));
-      } else {
-        reverseMap.set(aId, addedEdge);
-      }
-      symmetricBackRefsAdded += 1;
-    }
-  }
-
-  // --------------------------------------------------------------------------
   // 8b. Global 10-Volume Lossless Lazy-Elision & Chatty-Remnant Hygiene Pass
   //     + Seamless Contiguous 1..20 Chapter Sequence for Volume 5
   //     + Vol 9 Practical Dyno Chapter Plain-Language Top Box
@@ -2617,6 +2414,279 @@ export async function reconcileAllVolumesToCanonicalMatrix(): Promise<CanonicalR
       });
     }
   }
+
+  // --------------------------------------------------------------------------
+  // 8. Global Cross-Reference Canonicalization & A ⇄ B Bidirectional Symmetry
+  // --------------------------------------------------------------------------
+  allUnits = await listMasterKnowledgeUnits();
+  chapters = await listMasterChapters();
+  chapterMap = new Map(chapters.map((c) => [c.id, c]));
+
+
+  // Group units fresh
+  const freshUnitsByChapter = new Map<string, MasterKnowledgeUnitRow[]>();
+  for (const u of allUnits) {
+    if (u.lifecycleStatus !== 'active' || u.verificationStatus === 'rejected') continue;
+    const arr = freshUnitsByChapter.get(u.chapterId) || [];
+    arr.push(u);
+    freshUnitsByChapter.set(u.chapterId, arr);
+  }
+
+  // Helper: resolve missing cross-reference targetChapterId deterministically across all 10 volumes
+  function resolveMissingTargetChapterId(
+    srcChId: string,
+    tgtVolId: string,
+    existingTargetChId: string | undefined,
+    cmap: Map<string, MasterChapterRow>
+  ): string | undefined {
+    if (existingTargetChId && cmap.has(existingTargetChId)) {
+      return existingTargetChId;
+    }
+    const src = srcChId;
+    const tgt = tgtVolId;
+
+    if ((src === 'vol-ref-01-engine-mechanics-ch-1' || src === 'vol-ref-01-engine-mechanics-ch-3') && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l12';
+    }
+    if (src === 'vol-ref-03-diagnostics-dtc-ch-1' && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l10';
+    }
+    if (src === 'vol-ref-03-diagnostics-dtc-ch-2' && tgt === 'vol-ref-04-ecu-fundamentals') {
+      return 'ch-v4-hist-01-ecu-hw-arch-iran-timeline';
+    }
+    if (src === 'vol-ref-03-diagnostics-dtc-ch-3' && tgt === 'vol-ref-05-advanced-remap-winols') {
+      return 'ch-remap-08';
+    }
+    if ((src === 'vol9_f1' || src === 'vol9_f2') && tgt === 'vol-ref-01-engine-mechanics') {
+      return 'vol-ref-01-engine-mechanics-ch-10';
+    }
+    if (src === 'vol9_f3' && tgt === 'vol-ref-01-engine-mechanics') {
+      return 'vol-ref-01-engine-mechanics-ch-2';
+    }
+    if (src === 'vol9_f4' && tgt === 'vol-ref-01-engine-mechanics') {
+      return 'vol-ref-01-engine-mechanics-ch-7';
+    }
+    if (src === 'vol9_l12' && tgt === 'vol-master-10-remap-tuning-winols') {
+      return 'vol10_l18';
+    }
+    if (src === 'vol9_l8' && tgt === 'vol-master-10-remap-tuning-winols') {
+      return 'vol10_l19';
+    }
+    if ((src === 'vol9_l9' || src === 'vol9_l11') && tgt === 'vol-master-10-remap-tuning-winols') {
+      return 'vol10_l20';
+    }
+    if (src.startsWith('vol9_') && tgt === 'vol-master-10-remap-tuning-winols') {
+      return 'vol10_l17';
+    }
+    if (src === 'vol10_l17' && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l1';
+    }
+    if (src === 'vol10_l18' && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l12';
+    }
+    if (src === 'vol10_l19' && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l8';
+    }
+    if (src === 'vol10_l20' && tgt === 'vol-master-09-test-tools-dyno') {
+      return 'vol9_l11';
+    }
+    if ((src === 'ch-prog-l02' || src === 'ch-prog-l10') && tgt === 'vol-ref-02-electrical-multiplex') {
+      return 'vol-ref-02-electrical-multiplex-ch-2';
+    }
+    if (src === 'ch-prog-l13' && tgt === 'vol-ref-06-transmission-chassis-ev') {
+      return 'vol-ref-06-transmission-chassis-ev-ch-1';
+    }
+    if ((src === 'ch-prog-l14' || src === 'ch-remap-07' || src === 'ch-remap-08') && tgt === 'vol-ref-03-diagnostics-dtc') {
+      return 'vol-ref-03-diagnostics-dtc-ch-1';
+    }
+
+    const targetChs = Array.from(cmap.values())
+      .filter((c) => c.volumeId === tgt)
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+    if (targetChs.length > 0) {
+      return targetChs[0].id;
+    }
+    return undefined;
+  }
+
+  // Track directed edges A -> B from active units
+  const directedEdges = new Map<string, Map<string, Record<string, unknown>>>();
+
+  for (const [chId, chUnits] of freshUnitsByChapter.entries()) {
+    const sorted = sortUnitsForChapter(chUnits);
+    for (const u of sorted) {
+      const meta = (u.technicalMetadataJson || {}) as Record<string, unknown>;
+      if (!Array.isArray(meta.crossReferences) || meta.crossReferences.length === 0) continue;
+
+      const resolvedRefs = (meta.crossReferences as Array<Record<string, unknown>>)
+        .filter((r) => {
+          if (!r) return false;
+          if (r.targetChapterId === chId) return false;
+          // Strip any ch-remap-18 reference if source is in Volume 1
+          if (chId.startsWith('vol-ref-01') && r.targetChapterId === 'ch-remap-18') return false;
+          // Drop self-referential intra-volume links without chapter
+          if (!r.targetChapterId && r.targetVolumeId === chapterMap.get(chId)?.volumeId) return false;
+          return true;
+        })
+        .map((r) => {
+          const targetVolId = String(r.targetVolumeId || '').trim();
+          let targetChId = typeof r.targetChapterId === 'string' && r.targetChapterId.trim() ? r.targetChapterId.trim() : undefined;
+          if (!targetChId) {
+            targetChId = resolveMissingTargetChapterId(chId, targetVolId, undefined, chapterMap);
+          }
+          return {
+            ...r,
+            targetVolumeId: targetVolId,
+            ...(targetChId ? { targetChapterId: targetChId } : {}),
+          };
+        })
+        .filter((r) => {
+          if (!r.targetChapterId) return false;
+          return chapterMap.has(r.targetChapterId);
+        });
+
+      const rewritten = rewriteCrossReferencesToCanonical(
+        resolvedRefs as Array<{
+          targetVolumeId: string;
+          targetChapterId?: string;
+          targetDomain?: string;
+          targetTitleFa?: string;
+          [key: string]: unknown;
+        }>,
+        chId
+      ).filter((r) => {
+        if (!r.targetChapterId) return false;
+        if (chId.startsWith('vol-ref-01') && r.targetChapterId === 'ch-remap-18') return false;
+        return chapterMap.has(r.targetChapterId);
+      });
+
+      const enriched = rewritten.map((r) => {
+        if (r.targetChapterId && chapterMap.has(r.targetChapterId)) {
+          const tCh = chapterMap.get(r.targetChapterId)!;
+          const tVol = CANONICAL_VOLUMES_MAP[tCh.volumeId];
+          return {
+            ...r,
+            targetVolumeId: tCh.volumeId,
+            targetDomain: tVol?.automotiveDomain || r.targetDomain || 'remap_tuning',
+            targetTitleFa: r.targetTitleFa || tCh.title,
+          };
+        }
+        return r;
+      });
+
+      const beforeJson = JSON.stringify(meta.crossReferences);
+      const afterJson = JSON.stringify(enriched);
+      if (beforeJson !== afterJson) {
+        const nextTechnicalMeta = {
+          ...meta,
+          crossReferences: enriched,
+        };
+        await updateMasterKnowledgeUnit(u.id, {
+          technicalMetadataJson: nextTechnicalMeta,
+        });
+        u.technicalMetadataJson = nextTechnicalMeta;
+        crossRefsNormalized += 1;
+      } else if (u.technicalMetadataJson) {
+        (u.technicalMetadataJson as Record<string, unknown>).crossReferences = enriched;
+      }
+
+      for (const r of enriched) {
+        if (!r.targetChapterId || r.targetChapterId === chId) continue;
+        const inner = directedEdges.get(chId) || new Map<string, Record<string, unknown>>();
+        if (!inner.has(r.targetChapterId)) {
+          inner.set(r.targetChapterId, r as Record<string, unknown>);
+        }
+        directedEdges.set(chId, inner);
+      }
+    }
+  }
+
+  // Enforce A ⇄ B symmetry: for every A -> B where B exists, ensure B -> A is on B's primary unit
+  for (const [aId, targetsMap] of directedEdges.entries()) {
+    const chA = chapterMap.get(aId);
+    if (!chA) continue;
+    const volA = CANONICAL_VOLUMES_MAP[chA.volumeId];
+
+    for (const [bId, origEdge] of targetsMap.entries()) {
+      if (!chapterMap.has(bId)) continue;
+      // Never attach ch-remap-18 to Volume 1
+      if ((aId.startsWith('vol-ref-01') && bId === 'ch-remap-18') || (bId.startsWith('vol-ref-01') && aId === 'ch-remap-18')) {
+        continue;
+      }
+      const reverseMap = directedEdges.get(bId);
+      if (reverseMap && reverseMap.has(aId)) continue;
+
+      const bUnits = sortUnitsForChapter(freshUnitsByChapter.get(bId) || []);
+      if (bUnits.length === 0) continue;
+      const bPrimary = bUnits[0];
+      const bMeta = (bPrimary.technicalMetadataJson || {}) as Record<string, unknown>;
+      const existingRefs = Array.isArray(bMeta.crossReferences)
+        ? ([...bMeta.crossReferences] as Array<Record<string, unknown>>)
+        : [];
+
+      if (existingRefs.some((r) => r.targetChapterId === aId)) continue;
+
+      const relText =
+        (typeof origEdge.relationFa === 'string' && origEdge.relationFa) ||
+        (typeof origEdge.descriptionFa === 'string' && origEdge.descriptionFa) ||
+        `ارجاع متقابل مهندسی به ${chA.title}`;
+
+      const candidateRef: Record<string, unknown> = {
+        targetVolumeId: chA.volumeId,
+        targetChapterId: chA.id,
+        targetDomain: volA?.automotiveDomain || 'remap_tuning',
+        targetTitleFa: chA.title,
+        labelFa: `جلد ${volA?.volumeNumber ?? ''} · ${chA.title}`,
+        relationFa: relText,
+        descriptionFa: relText,
+      };
+
+      const nextRefs = rewriteCrossReferencesToCanonical(
+        [...existingRefs, candidateRef] as Array<{
+          targetVolumeId: string;
+          targetChapterId?: string;
+          targetDomain?: string;
+          targetTitleFa?: string;
+          [key: string]: unknown;
+        }>,
+        bId
+      ).filter((r) => {
+        if (!r.targetChapterId) return false;
+        if (bId.startsWith('vol-ref-01') && r.targetChapterId === 'ch-remap-18') return false;
+        return chapterMap.has(r.targetChapterId);
+      }).map((r) => {
+        const tCh = chapterMap.get(r.targetChapterId!)!;
+        const tVol = CANONICAL_VOLUMES_MAP[tCh.volumeId];
+        return {
+          ...r,
+          targetVolumeId: tCh.volumeId,
+          targetDomain: tVol?.automotiveDomain || r.targetDomain || 'remap_tuning',
+          targetTitleFa: r.targetTitleFa || tCh.title,
+        };
+      });
+
+      const nextMeta = {
+        ...bMeta,
+        crossReferences: nextRefs,
+      };
+
+      await updateMasterKnowledgeUnit(bPrimary.id, {
+        technicalMetadataJson: nextMeta,
+      });
+      bPrimary.technicalMetadataJson = nextMeta;
+
+      const addedEdge =
+        (nextRefs.find((r) => r.targetChapterId === aId) as Record<string, unknown> | undefined) ||
+        candidateRef;
+      if (!reverseMap) {
+        directedEdges.set(bId, new Map([[aId, addedEdge]]));
+      } else {
+        reverseMap.set(aId, addedEdge);
+      }
+      symmetricBackRefsAdded += 1;
+    }
+  }
+
 
   await recalculateVolumeAndChapterStats();
 

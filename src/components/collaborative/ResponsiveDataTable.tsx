@@ -31,8 +31,9 @@ export const ResponsiveDataTable: React.FC<ResponsiveDataTableProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [fullscreenOpen]);
 
+  const needsHorizontalScroll = headers.length > 6;
   const renderTableElement = (isFullscreen = false) => (
-    <table className={`w-full border-collapse text-right text-xs ${isWide ? 'min-w-[680px]' : ''}`}>
+    <table className={`w-full border-collapse text-right text-xs ${needsHorizontalScroll ? 'min-w-[680px]' : ''}`}>
       <thead>
         <tr className="border-b border-[#E2DDD3] dark:border-[#263142] bg-[#F7F4EE] dark:bg-[#1C2532] text-[#1E3A5F] dark:text-[#7EB3F5]">
           {headers.map((h, hIdx) => (
@@ -42,7 +43,7 @@ export const ResponsiveDataTable: React.FC<ResponsiveDataTableProps> = ({
                 isFullscreen ? 'sticky top-0 z-20 bg-[#F7F4EE] dark:bg-[#1C2532]' : ''
               } ${
                 isWide && hIdx === 0
-                  ? 'sticky right-0 z-10 min-w-[130px] border-l border-[#E2DDD3] dark:border-[#334155] bg-[#EFECE4] dark:bg-[#1A2433]'
+                  ? `${needsHorizontalScroll ? 'sticky right-0 z-10 min-w-[130px]' : 'min-w-[96px]'} border-l border-[#E2DDD3] dark:border-[#334155] bg-[#EFECE4] dark:bg-[#1A2433]`
                   : ''
               }`}
             >
@@ -73,7 +74,7 @@ export const ResponsiveDataTable: React.FC<ResponsiveDataTableProps> = ({
                   key={cIdx}
                   className={`px-3.5 py-2.5 leading-6 ${
                     isWide && cIdx === 0
-                      ? `sticky right-0 z-10 min-w-[130px] border-l border-[#E2DDD3] dark:border-[#334155] font-bold text-[#1A1816] dark:text-[#E8ECF2] ${
+                      ? `${needsHorizontalScroll ? 'sticky right-0 z-10 min-w-[130px]' : 'min-w-[96px]'} border-l border-[#E2DDD3] dark:border-[#334155] font-bold text-[#1A1816] dark:text-[#E8ECF2] ${
                           isHighlighted
                             ? 'bg-[#FEF3C7] dark:bg-[#3A2D10]'
                             : rIdx % 2 === 1

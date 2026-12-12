@@ -244,7 +244,7 @@ describe('Zero-Loss Deterministic Ingestion for 4 Combustion, Knock/LSPI, EGT, D
     const volumeIds = new Set(volumes2.map((v) => v.id));
 
     const expectedCanonicalTargets: Array<{ legacyId: string; expectedVol: string; expectedCh: string }> = [
-      { legacyId: CH_COMB_01_WOT_AFR_ID, expectedVol: VOL_01_ENGINE_MECHANICS_ID, expectedCh: CH_COMB_01_WOT_AFR_ID },
+      { legacyId: CH_COMB_01_WOT_AFR_ID, expectedVol: VOL_01_ENGINE_MECHANICS_ID, expectedCh: 'vol-ref-01-engine-mechanics-ch-4' },
       { legacyId: CH_NET_03_KLINE_P2P_ID, expectedVol: VOL_02_ELECTRICAL_MULTIPLEX_ID, expectedCh: 'vol-ref-02-electrical-multiplex-ch-2' },
       { legacyId: CH_ADV_03_KNOCK_LSPI_ID, expectedVol: VOL_05_ADVANCED_REMAP_ID, expectedCh: CH_ADV_03_KNOCK_LSPI_ID },
       { legacyId: CH_ADV_04_EGT_BTS_ID, expectedVol: VOL_05_ADVANCED_REMAP_ID, expectedCh: CH_ADV_04_EGT_BTS_ID },

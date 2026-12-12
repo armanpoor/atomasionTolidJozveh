@@ -1149,7 +1149,7 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
   if (cachedCombustionScorecard) {
     // Verify store wasn't wiped (e.g. in tests); check one canonical chapter fast
     const existing = await listMasterChapters(VOL_01_ENGINE_MECHANICS_ID);
-    if (existing.some((c) => c.id === CH_COMB_01_WOT_AFR_ID)) {
+    if (existing.some((c) => c.id === CH_COMB_01_WOT_AFR_ID || c.id === 'vol-ref-01-engine-mechanics-ch-4')) {
       return cachedCombustionScorecard;
     }
     cachedCombustionScorecard = null;
@@ -1568,7 +1568,7 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
         targetExistingChapterId: 'ch-remap-11',
         reverseRef: {
           targetVolumeId: VOL_01_ENGINE_MECHANICS_ID,
-          targetChapterId: CH_COMB_01_WOT_AFR_ID,
+          targetChapterId: 'vol-ref-01-engine-mechanics-ch-4',
           labelFa: 'جلد ۱ · فصل ۴: دینامیک سوخت، لاندا و WOT AFR',
           relationFa: 'منطق داوری جداول LAMFA و KFLBTS در بوش ME7.4.4 و مثال عددی TU5 در 110 g/s.',
         },
@@ -1578,7 +1578,7 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
         targetExistingChapterId: 'ch-remap-12',
         reverseRef: {
           targetVolumeId: VOL_01_ENGINE_MECHANICS_ID,
-          targetChapterId: CH_COMB_01_WOT_AFR_ID,
+          targetChapterId: 'vol-ref-01-engine-mechanics-ch-4',
           labelFa: 'جلد ۱ · فصل ۴: دینامیک سوخت، لاندا و WOT AFR',
           relationFa: 'رفع قفل ۱۴.۷ کارخانه یورو ۵/۶ در جدول LAMFA بوش ME17 و کالیبراسیون ایمن WOT.',
         },
@@ -1598,7 +1598,7 @@ export async function ensureCombustionKnockEgtNetworkIngested(): Promise<Combust
         targetExistingChapterId: 'ch-remap-16',
         reverseRef: {
           targetVolumeId: VOL_01_ENGINE_MECHANICS_ID,
-          targetChapterId: CH_COMB_01_WOT_AFR_ID,
+          targetChapterId: 'vol-ref-01-engine-mechanics-ch-4',
           labelFa: 'جلد ۱ · فصل ۴: دینامیک سوخت، لاندا و WOT AFR',
           relationFa: 'منطق ورود به بار کامل (WOT Threshold) و تایمر تاخیر غنی‌سازی در ECUهای خانواده زیمنس.',
         },

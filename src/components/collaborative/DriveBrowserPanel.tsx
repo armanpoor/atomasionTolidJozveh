@@ -430,7 +430,10 @@ export const DriveBrowserPanel: React.FC<Props> = ({
       } else {
         token = await onConnectWorkspace();
       }
-      if (!token) return;
+      if (!token) {
+        setSyncError('توکن دسترسی به Google Drive دریافت نشد. لطفاً در پنجره گوگل تیک‌های دسترسی را تأیید فرمایید.');
+        return;
+      }
 
       const res = await apiClient.resumeCollabDriveDocxSyncJob(activeJob.id, token);
       prevJobStatusRef.current = res.job.status;
@@ -463,7 +466,10 @@ export const DriveBrowserPanel: React.FC<Props> = ({
     } else {
       token = await onConnectWorkspace();
     }
-    if (!token) return;
+    if (!token) {
+      setSyncError('توکن دسترسی به Google Drive دریافت نشد. لطفاً روی دکمه «اتصال Google Drive» در بالای صفحه کلیک کرده و در پنجره گوگل تیک‌های دسترسی را فعال نمایید.');
+      return;
+    }
     const resolvedToken = token;
 
     const confirmReq: WorkspaceConfirmRequest = {
@@ -721,6 +727,24 @@ export const DriveBrowserPanel: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Workspace Authentication Notice / Error Banner */}
+      {workspaceError && (
+        <div className="flex items-start gap-3 rounded-2xl border border-[#F5C2C7] dark:border-[#842029] bg-[#F8D7DA] dark:bg-[#2C0B0E] p-4 text-xs text-[#842029] dark:text-[#EA868F]">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="flex-1 space-y-1">
+            <p className="font-bold">وضعیت اتصال به Google Drive / Docs:</p>
+            <p>{workspaceError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onConnectWorkspace()}
+            className="shrink-0 rounded-xl bg-[#842029] dark:bg-[#EA868F] px-3 py-1.5 font-bold text-white dark:text-[#2C0B0E] hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            اتصال مجدد با تأیید تیک‌ها
+          </button>
+        </div>
+      )}
 
       {/* Deep Structure Audit + Word (.docx) Package Manager + Google Drive Organizer */}
       <section

@@ -272,7 +272,7 @@ describe('Session 5A: 20-Lesson Book Part 1 (Lessons 1–10) Deterministic Integ
       },
       [CH_S5A_TORQUE_KNOCK_PLUGS_ID]: {
         volumeId: VOL_01_ENGINE_MECHANICS_ID,
-        chapterId: CH_S5A_TORQUE_KNOCK_PLUGS_ID,
+        chapterId: 'vol-ref-01-engine-mechanics-ch-7',
       },
       [CH_S5A_LABEL_IPCO_BOSCH_AECS_DELTA_ID]: {
         volumeId: VOL_04_ECU_FUNDAMENTALS_ID,
@@ -288,7 +288,7 @@ describe('Session 5A: 20-Lesson Book Part 1 (Lessons 1–10) Deterministic Integ
       },
       [CH_S5A_MECHANICAL_FUEL_BASEMAP_ID]: {
         volumeId: VOL_01_ENGINE_MECHANICS_ID,
-        chapterId: 'vol-ref-01-engine-mechanics-ch-1',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-3',
       },
     };
 

@@ -51,9 +51,9 @@ export const CANONICAL_VOLUMES_MAP: Record<string, CanonicalVolumeSpec> = {
     title: 'جلد ۱: مکانیک، ساختار موتور، احتراق و تست کمپرس (PFI / GDI)',
     shortLabelFa: 'مکانیک موتور و احتراق',
     description:
-      'ساختار مکانیکی موتورهای احتراق داخلی، تایمینگ سوپاپ، تست کمپرس خشک/تر، سوخت‌رسانی PFI و GDI، دینامیک لاندا/AFR، جرقه و احتراق پایه.',
+      'دایره‌المعارف ده‌فصلی و تمام‌مصور مکانیک و فیزیک پیشرانه از صفر مطلق: پایین‌موتور و اطلس ایران/چین، سرسیلندر و CVVT، تست کمپرس و لیک‌داون، سوخت PFI/GDI/CNG، توربوشارژ و کاتالیزور، خنک‌کاری و روغن API SP، فیزیک احتراق و جرقه، حسگرها و مالتی‌پلکس، انتقال قدرت پیش از داینو و پل گشتاور/توان به جلدهای ۲ تا ۱۰.',
     automotiveDomain: 'engine_mechanics',
-    missionSummaryFa: 'مبانی مکانیک موتور، تایمینگ، کمپرس، سوخت و احتراق (به‌انضمام مبانی منتقل‌شده از ریمپ ۱ و تست‌های مکانیکی سشن ۵A).',
+    missionSummaryFa: 'ساختار متعادل ۱۰ فصلی مکانیک، فیزیک پیشرانه، حسگرها و ابزارهای پایه بدون انباشت WinOLS.',
   },
   'vol-ref-02-electrical-multiplex': {
     id: 'vol-ref-02-electrical-multiplex',
@@ -168,9 +168,76 @@ export const CANONICAL_CHAPTER_REDIRECT_MAP: Record<string, CanonicalRedirectEnt
     canonicalVolumeId: 'vol-ref-01-engine-mechanics',
     canonicalChapterId: 'vol-ref-01-engine-mechanics-ch-1',
     canonicalAnchorId: 'merged-ch-remap-01',
-    targetTitleFa: 'جلد ۱ · فصل ۱: اصول مکانیک موتور، تایمینگ، کمپرس و احتراق',
-    mergeType: 'union_merged',
-    reasonFa: 'طبق ماتریس تفکیک حوزه‌ها، مبانی مکانیک موتور و احتراق از جلد ۱۰ به جلد ۱ (فصل ۱) ادغام زیان‌صفر شد.',
+    targetTitleFa: 'جلد ۱ · فصل ۱ تا ۷ (بازآرایی ده‌فصلی) و انتقال بخش‌های WinOLS به جلد ۵',
+    mergeType: 'split_routed',
+    reasonFa: 'مبانی فیزیکی موتور و احتراق به فصول متناسب ۱ تا ۷ جلد ۱ و بخش‌های کالیبراسیون WinOLS (۱-۶ تا ۱-۱۱ و ۱-۱۲) با حفظ ۱۰۰٪ داده‌ها به جلد ۵ منتقل شدند.',
+    secondaryTargets: [
+      {
+        volumeId: 'vol-ref-01-engine-mechanics',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-4',
+        anchorId: 'vol1-ch4-deadtime-sqrt-law',
+        labelFa: 'مبانی لاندا و AFR در تمام‌گاز ← جلد ۱ (فصل ۴: سوخت‌رسانی)',
+      },
+      {
+        volumeId: 'vol-ref-01-engine-mechanics',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-7',
+        anchorId: 's5a:p-theta-mbt-knock-limit',
+        labelFa: 'فیزیک احتراق، ناک و آوانس/ریتارد ← جلد ۱ (فصل ۷: احتراق و جرقه)',
+      },
+      {
+        volumeId: 'vol-ref-05-advanced-remap-winols',
+        chapterId: 'vol-ref-05-advanced-remap-winols-ch-2',
+        labelFa: 'کالیبراسیون WinOLS (Lambda Min/Max، Start Spark، Warmup) ← جلد ۵ (فصل کالیبراسیون)',
+      },
+    ],
+  },
+  'ch-comb-01-wot-afr-lambda-flame': {
+    legacyChapterId: 'ch-comb-01-wot-afr-lambda-flame',
+    legacyVolumeId: 'vol-ref-01-engine-mechanics',
+    sourceTitleFa: 'دینامیک سوخت، سرعت شعله و مهندسی لاندا در تمام‌گاز (WOT AFR)',
+    canonicalVolumeId: 'vol-ref-01-engine-mechanics',
+    canonicalChapterId: 'vol-ref-01-engine-mechanics-ch-4',
+    canonicalAnchorId: 'vol1-ch4-mmt-e85-cng',
+    targetTitleFa: 'جلد ۱ · فصل ۴: سوخت‌رسانی، استوکیومتری و دینامیک لاندا (+ جداول WOT در جلد ۵)',
+    mergeType: 'split_routed',
+    reasonFa: 'مفاهیم فیزیکی نسبت هوا به سوخت و استراتژی سوخت در فصول ۴ و ۷ جلد ۱ ادغام و منطق جداول کالیبراسیون LAMFA/KFLBTS به جلد ۵ منتقل شدند.',
+    secondaryTargets: [
+      {
+        volumeId: 'vol-ref-01-engine-mechanics',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-7',
+        anchorId: 's5a:p-theta-mbt-knock-limit',
+        labelFa: 'سرعت شعله و نقطه MBT ← جلد ۱ (فصل ۷)',
+      },
+      {
+        volumeId: 'vol-ref-05-advanced-remap-winols',
+        chapterId: 'vol-ref-05-advanced-remap-winols-ch-2',
+        labelFa: 'منطق جداول کالیبراسیون LAMFA / KFLBTS ← جلد ۵',
+      },
+    ],
+  },
+  'ch-s5a-torque-chain-knock-plugs': {
+    legacyChapterId: 'ch-s5a-torque-chain-knock-plugs',
+    legacyVolumeId: 'vol-ref-01-engine-mechanics',
+    sourceTitleFa: 'سشن ۵A: زنجیره گشتاورمدار، نمودار P-θ، ناک و اطلس شمع‌ها',
+    canonicalVolumeId: 'vol-ref-01-engine-mechanics',
+    canonicalChapterId: 'vol-ref-01-engine-mechanics-ch-7',
+    canonicalAnchorId: 's5a:p-theta-mbt-knock-limit',
+    targetTitleFa: 'جلد ۱ · فصل ۷: فیزیک احتراق، نمودار P-θ، ناک و اطلس شمع‌ها (+ گشتاور در فصل ۱۰)',
+    mergeType: 'split_routed',
+    reasonFa: 'نمودار P-θ، MBT، ناک و اطلس ۸حالته شمع‌ها به فصل ۷ جلد ۱ و مفاهیم گشتاور/توان/VE به فصل ۱۰ جلد ۱ منتقل شدند (و جزئیات کالیبراسیون به جلد ۵ رفت).',
+    secondaryTargets: [
+      {
+        volumeId: 'vol-ref-01-engine-mechanics',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-10',
+        anchorId: 's5a:torque-hp-ve-5252-7127',
+        labelFa: 'معادلات گشتاور، توان و VE ← جلد ۱ (فصل ۱۰)',
+      },
+      {
+        volumeId: 'vol-ref-05-advanced-remap-winols',
+        chapterId: 'vol-ref-05-advanced-remap-winols-ch-2',
+        labelFa: 'جداول گشتاورمدار و آوانس جرقه در WinOLS ← جلد ۵',
+      },
+    ],
   },
   'ch-remap-02': {
     legacyChapterId: 'ch-remap-02',
@@ -318,12 +385,18 @@ export const CANONICAL_CHAPTER_REDIRECT_MAP: Record<string, CanonicalRedirectEnt
     legacyVolumeId: 'vol-ref-03-diagnostics-dtc',
     sourceTitleFa: 'تست کمپرس، مدار سوخت، Base Map و دریچه گاز بزرگ‌تر (سشن ۵A)',
     canonicalVolumeId: 'vol-ref-01-engine-mechanics',
-    canonicalChapterId: 'vol-ref-01-engine-mechanics-ch-1',
+    canonicalChapterId: 'vol-ref-01-engine-mechanics-ch-3',
     canonicalAnchorId: 's5a:dry-wet-compression-10pct',
-    targetTitleFa: 'جلد ۱ · فصل ۱: آزمون کمپرس خشک/تر و تست سه‌گانه سوخت',
+    targetTitleFa: 'جلد ۱ · فصل ۳: آزمون‌های سلامت مکانیکی، کمپرس خشک/تر و لیک‌داون',
     mergeType: 'split_routed',
-    reasonFa: 'تست کمپرس مکانیکی و سوخت به فصل ۱ جلد ۱، و ساخت Base Map و تنظیم دریچه گاز بزرگ‌تر به فصل ۹ جلد ۱۰ (خودروهای لوازمی) منتقل شد.',
+    reasonFa: 'آزمون کمپرس خشک/تر و سلامت مکانیکی به فصل ۳ جلد ۱، مدار سوخت سه‌گانه به فصل ۴ جلد ۱، انتقال قدرت به فصل ۹ جلد ۱ و ساخت Base Map/دریچه بزرگ‌تر به فصل ۹ جلد ۱۰ منتقل شدند.',
     secondaryTargets: [
+      {
+        volumeId: 'vol-ref-01-engine-mechanics',
+        chapterId: 'vol-ref-01-engine-mechanics-ch-4',
+        anchorId: 's5a:fuel-system-3tests-bar-lh',
+        labelFa: 'آزمون سه‌گانه سوخت‌رسانی ← جلد ۱ (فصل ۴)',
+      },
       {
         volumeId: 'vol-master-10-remap-tuning-winols',
         chapterId: 'ch-remap-09',
@@ -616,7 +689,23 @@ const ANCHOR_SPLIT_OVERRIDES: Record<
   string,
   { volumeId: string; chapterId: string; reasonFa?: string }
 > = {
-  // ch-s5a-mechanical-fuel-basemap -> Base Map & Oversized Throttle go to Vol 10 ch-remap-09
+  // ch-s5a-mechanical-fuel-basemap -> Compression -> Vol 1 Ch 3, Fuel -> Vol 1 Ch 4, Base Map & Throttle -> Vol 10 ch-remap-09
+  's5a:dry-wet-compression-10pct': {
+    volumeId: 'vol-ref-01-engine-mechanics',
+    chapterId: 'vol-ref-01-engine-mechanics-ch-3',
+  },
+  's5a:fuel-system-3tests-bar-lh': {
+    volumeId: 'vol-ref-01-engine-mechanics',
+    chapterId: 'vol-ref-01-engine-mechanics-ch-4',
+  },
+  's5a:p-theta-mbt-knock-limit': {
+    volumeId: 'vol-ref-01-engine-mechanics',
+    chapterId: 'vol-ref-01-engine-mechanics-ch-7',
+  },
+  's5a:torque-hp-ve-5252-7127': {
+    volumeId: 'vol-ref-01-engine-mechanics',
+    chapterId: 'vol-ref-01-engine-mechanics-ch-10',
+  },
   's5a:basemap-safe-zone-5-10pct': {
     volumeId: 'vol-master-10-remap-tuning-winols',
     chapterId: 'ch-remap-09',

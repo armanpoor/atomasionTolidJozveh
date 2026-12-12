@@ -2174,6 +2174,10 @@ export function resolveSession5AAnchorForQuery(chapterId: string, query: string)
   if (
     chapterId === 'ch-s5a-mechanical-fuel-basemap' ||
     chapterId === 'vol-ref-01-engine-mechanics-ch-1' ||
+    chapterId === 'vol-ref-01-engine-mechanics-ch-3' ||
+    chapterId === 'vol-ref-01-engine-mechanics-ch-4' ||
+    chapterId === 'vol-ref-01-engine-mechanics-ch-7' ||
+    chapterId === 'vol-ref-01-engine-mechanics-ch-10' ||
     chapterId === 'ch-remap-09'
   ) {
     if (q.includes('base map') || q.includes('بیس‌مپ') || q.includes('بیس مپ') || q.includes('برنامه پایه') || q.includes('آب‌بندی')) {

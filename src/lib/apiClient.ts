@@ -2075,6 +2075,7 @@ export class ApiClient {
       body: JSON.stringify({
         rootFolderId: payload.rootFolderId ?? null,
         rootFolderName: payload.rootFolderName,
+        workspaceAccessToken: payload.accessToken,
       }),
     });
   }
@@ -2089,7 +2090,9 @@ export class ApiClient {
       headers: {
         'X-Google-Workspace-Token': accessToken,
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        workspaceAccessToken: accessToken,
+      }),
     });
   }
 

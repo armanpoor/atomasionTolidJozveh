@@ -240,12 +240,12 @@ export async function ensurePublishedVolumesRehydratedToMasterLibrary(
     ) {
       return false;
     }
-    // Never allow a stale pre-overhaul disk snapshot for Volume 1 (< 5 chapters or missing capstone/inline assets)
-    // to clobber the authoritative upgraded 5-chapter / 11-figure Volume 1 textbook in Master Library.
+    // Never allow a stale pre-overhaul disk snapshot for Volume 1 (< 10 chapters or missing capstone/inline assets)
+    // to clobber the authoritative upgraded 10-chapter / 11-figure Volume 1 textbook in Master Library.
     if (v.volumeId === 'vol-ref-01-engine-mechanics') {
       const ch1 = v.chapters.find((c) => c.chapterId === 'vol-ref-01-engine-mechanics-ch-1');
       const isUpgradedVol1Snapshot =
-        v.chapters.length >= 5 &&
+        v.chapters.length === 10 &&
         Boolean(ch1?.compiledMasterMarkdown?.includes('vol1-ch1-capstone-quiz')) &&
         Boolean(ch1?.compiledMasterMarkdown?.includes('/assets/encyclopedia/vol1/'));
       if (!isUpgradedVol1Snapshot) {

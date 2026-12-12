@@ -176,10 +176,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     setWorkspaceError(null);
     try {
-      await signInWithPopup(auth, googleAuthProvider);
-      workspaceTokenRef.current = null;
-      setWorkspaceAccessToken(null);
-      setWorkspaceAccountEmail(null);
+      const result = await signInWithPopup(auth, googleWorkspaceAuthProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const accessToken = credential?.accessToken ?? null;
+      if (accessToken) {
+        workspaceTokenRef.current = accessToken;
+        setWorkspaceAccessToken(accessToken);
+        setWorkspaceAccountEmail(result.user?.email || null);
+        void verifyGoogleWorkspaceConnection({ accessToken })
+          .then((verified) => {
+            if (verified.email) setWorkspaceAccountEmail(verified.email);
+          })
+          .catch((verifyErr) => {
+            console.warn('[AuthContext] Drive verification note on initial sign-in:', verifyErr);
+          });
+      }
       guestTokenRef.current = null;
       setGuestUser(null);
     } catch (err) {
@@ -199,28 +210,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const accessToken = credential?.accessToken ?? null;
       if (!accessToken) {
         throw new Error(
-          'توکن دسترسی به Google Drive و Sheets دریافت نشد. لطفاً دوباره وارد شوید و دسترسی‌های درخواست‌شده را تأیید کنید.'
+          'توکن دسترسی به Google Drive و Sheets دریافت نشد. لطفاً در پنجره بازشده گوگل، تیک‌های دسترسی به Google Drive و Docs را فعال و تأیید کنید.'
         );
-      }
-
-      // Immediately verify the token actually carries usable Google Drive permissions
-      try {
-        const verified = await verifyGoogleWorkspaceConnection({ accessToken });
-        setWorkspaceAccountEmail(verified.email || result.user?.email || null);
-      } catch (verifyErr) {
-        workspaceTokenRef.current = null;
-        setWorkspaceAccessToken(null);
-        setWorkspaceAccountEmail(null);
-        const verifyMsg = formatFirebaseWorkspaceAuthErrorFa(verifyErr);
-        setAuthError(verifyMsg);
-        setWorkspaceError(verifyMsg);
-        return null;
       }
 
       workspaceTokenRef.current = accessToken;
       setWorkspaceAccessToken(accessToken);
+      setWorkspaceAccountEmail(result.user?.email || null);
       guestTokenRef.current = null;
       setGuestUser(null);
+
+      // Verify connection non-destructively so transient ping delays do not discard a valid OAuth token
+      try {
+        const verified = await verifyGoogleWorkspaceConnection({ accessToken });
+        if (verified.email) {
+          setWorkspaceAccountEmail(verified.email);
+        }
+      } catch (verifyErr) {
+        console.warn('[AuthContext] Google Workspace token verification warning:', verifyErr);
+        const verifyMsg = formatFirebaseWorkspaceAuthErrorFa(verifyErr);
+        if (
+          verifyMsg.includes('مجوز') ||
+          verifyMsg.includes('دسترسی') ||
+          verifyMsg.includes('insufficient')
+        ) {
+          setWorkspaceError(verifyMsg);
+        }
+      }
+
       return accessToken;
     } catch (err) {
       const message = formatFirebaseWorkspaceAuthErrorFa(err);

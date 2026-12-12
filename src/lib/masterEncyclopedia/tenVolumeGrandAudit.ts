@@ -33,6 +33,10 @@ import {
   compileEncyclopediaToDocxBuffer,
 } from './masterExporters.ts';
 import { parseBakhshSiemensCorpus } from './bakhshSiemensSeriesIngestor.ts';
+import {
+  validateVol1VisualManifest,
+  VOL1_EXPECTED_CHAPTER_IDS,
+} from './vol1TenChapterArchitecture.ts';
 
 export interface VolumeSpanCoverageAudit {
   volumeNumber: number;
@@ -94,7 +98,7 @@ export interface HygieneFinding {
 }
 
 export interface TrilogySpecCheck {
-  volumeNumber: 5 | 9 | 10;
+  volumeNumber: 1 | 5 | 9 | 10;
   key: string;
   labelFa: string;
   passed: boolean;
@@ -415,7 +419,20 @@ export async function runTenVolumeGrandIntegrityAudit(options?: {
       for (const r of refs) {
         const targetVolId = String(r.targetVolumeId || '').trim();
         const targetChId = String(r.targetChapterId || '').trim();
-        if (!targetVolId || !targetChId || targetChId === ch.id) continue;
+        if (!targetVolId) continue;
+        if (!targetChId || targetChId === 'undefined') {
+          rawEdges.push({
+            sourceVolNum: srcVol?.volumeNumber ?? 0,
+            sourceVolId: ch.volumeId,
+            sourceChId: ch.id,
+            sourceChTitle: ch.title,
+            targetVolId,
+            targetChId: '',
+            reason: String(r.reason || r.labelFa || 'ارجاع فاقد شناسه فصل مقصد'),
+          });
+          continue;
+        }
+        if (targetChId === ch.id) continue;
         const dedupeKey = `${targetVolId}::${targetChId}`;
         if (seenForCh.has(dedupeKey)) continue;
         seenForCh.add(dedupeKey);
@@ -590,6 +607,21 @@ export async function runTenVolumeGrandIntegrityAudit(options?: {
   // ---------------------------------------------------------------------------
   // 4. TRILOGY (VOL 5, VOL 9, VOL 10) SPECIFIC LOCKS & NUMERIC/HEX ZERO-DRIFT
   // ---------------------------------------------------------------------------
+  const vol1Text = volumeTextByNum.get(1) || '';
+  const vol1Chapters = chapters
+    .filter((c) => c.volumeId === 'vol-ref-01-engine-mechanics')
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+  const vol1OrderContiguous =
+    vol1Chapters.length === 10 &&
+    vol1Chapters.every((c, idx) => c.orderIndex === idx + 1 && c.orderIndex !== 14);
+  const vol1WordCount = vol1Chapters.reduce(
+    (sum, c) => sum + countWords(chapterTextById.get(c.id) || ''),
+    0
+  );
+  const vol1ManifestResult = validateVol1VisualManifest();
+  const vol1HedgingMatches = vol1Text.match(/احتمالاً|قاعدتاً/g) || [];
+  const vol1WinOlsMatches = vol1Text.match(/WinOLS|LAMFA|KFLBTS/g) || [];
+
   const vol5Text = volumeTextByNum.get(5) || '';
   const vol9Text = volumeTextByNum.get(9) || '';
   const vol10Text = volumeTextByNum.get(10) || '';
@@ -722,12 +754,47 @@ export async function runTenVolumeGrandIntegrityAudit(options?: {
         bakhshScorecard.ledgerBlocksVerifiedAndStripped >= 10,
       detail: `${bakhshScorecard.ledgerBlocksVerifiedAndStripped} بلوک دفترکل ممیزی و پاک‌سازی شد (پوشش داده: ${bakhshScorecard.ledgerAnchorsCoveragePercent}%)`,
     },
+    {
+      volumeNumber: 1,
+      key: 'vol1_contiguous_10chapters',
+      labelFa: 'پیوستگی کامل ۱۰ فصل جلد ۱ (orderIndex: 1..10 بدون پرش و بدون ۱۴)',
+      passed: vol1OrderContiguous,
+      detail: `${vol1Chapters.length} فصل با ترتیب ${vol1Chapters.map((c) => c.orderIndex).join(',')}`,
+    },
+    {
+      volumeNumber: 1,
+      key: 'vol1_zero_loss_word_count',
+      labelFa: 'پایداری حجم متنی بدون افت Zero-Loss جلد ۱ (بیش از ۳۰,۴۹۰ کلمه)',
+      passed: vol1WordCount >= 30_490,
+      detail: `${vol1WordCount.toLocaleString('fa-IR')} کلمه (حد نصاب: ۳۰,۴۹۰)`,
+    },
+    {
+      volumeNumber: 1,
+      key: 'vol1_visual_manifest_locked',
+      labelFa: 'قفل مانیفست بصری ۲۴۰ دارایی (۱۱ تصویر فیزیکی تاییدشده، ۱۶۴ وب، ۵۰ هوش مصنوعی، ۱۵ وکتور و ۶۰ جدول A4)',
+      passed: vol1ManifestResult.valid,
+      detail: vol1ManifestResult.valid
+        ? `مانیفست ۲۴۰ دارایی معتبر: ۱۱ فیزیکی تاییدشده، ${vol1ManifestResult.webPendingCount} وب، ${vol1ManifestResult.generatedPendingCount} تصویری، ${vol1ManifestResult.svgPendingCount} برداری، ${vol1ManifestResult.tableQuotaTotal} جدول A4`
+        : `خطاهای مانیفست: ${vol1ManifestResult.errors.join(' | ')}`,
+    },
+    {
+      volumeNumber: 1,
+      key: 'vol1_anti_hallucination_and_winols_eviction',
+      labelFa: 'انضباط نگارشی (فاقد عبارات احتمالی) و تخلیه کامل کالیبراسیون تخصصی WinOLS/LAMFA از جلد ۱',
+      passed: vol1HedgingMatches.length === 0 && vol1WinOlsMatches.length === 0,
+      detail: `واژگان احتمالی: ${vol1HedgingMatches.length} مورد | نشت WinOLS/LAMFA: ${vol1WinOlsMatches.length} مورد`,
+    },
   ];
 
   const numericHexUnitFailures: string[] = [
     ...vol5CoreCheck.missing.map((m) => `Vol5 missing marker: ${m}`),
     ...vol9CoreCheck.missing.map((m) => `Vol9 missing marker: ${m}`),
     ...vol10CoreCheck.missing.map((m) => `Vol10 missing marker: ${m}`),
+    ...(!vol1OrderContiguous ? ['Vol1 contiguous sequence failed (expected 10 contiguous chapters without orderIndex 14)'] : []),
+    ...(vol1WordCount < 30_490 ? [`Vol1 word count below 30,490: ${vol1WordCount}`] : []),
+    ...(!vol1ManifestResult.valid ? [`Vol1 visual manifest invalid: ${vol1ManifestResult.errors.join('; ')}`] : []),
+    ...(vol1HedgingMatches.length > 0 ? [`Vol1 contains hedging words: ${vol1HedgingMatches.length}`] : []),
+    ...(vol1WinOlsMatches.length > 0 ? [`Vol1 contains WinOLS/LAMFA leaks: ${vol1WinOlsMatches.length}`] : []),
   ];
 
   // ---------------------------------------------------------------------------

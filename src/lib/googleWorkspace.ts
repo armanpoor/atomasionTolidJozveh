@@ -249,6 +249,28 @@ export async function verifyGoogleWorkspaceConnection(params: {
     }
   );
   if (!res.ok) {
+    // If about endpoint returned 403, test fallback files endpoint with pageSize=1
+    if (res.status === 403) {
+      try {
+        const fallbackRes = await fetchWithWorkspaceRetry(
+          'https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)',
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          },
+          {
+            contextLabelFa: 'بررسی دسترسی به فایل‌های Google Drive',
+            maxRetries: 1,
+            timeoutMs: 10_000,
+            fetchImpl,
+          }
+        );
+        if (fallbackRes.ok) {
+          return { ok: true };
+        }
+      } catch {
+        // Continue to standard error reporting
+      }
+    }
     const msg = await parseGoogleErrorMessage(res);
     if (res.status === 401 || res.status === 403) {
       throw new WorkspaceAuthExpiredError(

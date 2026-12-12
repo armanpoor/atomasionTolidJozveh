@@ -360,7 +360,8 @@ const STARTER_CHAPTER_SEEDS: StarterChapterSeedSpec[] = [
     crossReferences: [
       {
         targetVolumeId: 'vol-master-09-test-tools-dyno',
-        labelFa: 'جلد ۹: ابزارهای تست، داینومتر و فیزیک احتراق',
+        targetChapterId: 'vol9_l12',
+        labelFa: 'جلد ۹ · درس ۱۲: تحلیل نقشه تنفسی و هم‌پوشانی سوپاپ‌ها روی داینو',
         relationFa: '↗ ارتباط مستقیم تایمینگ سوپاپ و Overlap با راندمان حجمی (VE) روی داینومتر',
       },
       {
@@ -546,9 +547,9 @@ $$\\dot{m}_{\\text{new}} = \\dot{m}_{\\text{base}} \\times \\sqrt{\\frac{\\Delta
       },
       {
         targetVolumeId: 'vol-ref-01-engine-mechanics',
-        targetChapterId: 'ch-comb-01-wot-afr-lambda-flame',
-        labelFa: 'جلد ۱ · فصل ۴: دینامیک سوخت، سرعت شعله و WOT AFR',
-        relationFa: '↗ ادامه مهندسی لاندا در تمام‌گاز، گرمای نهان تبخیر و جداول LAMFA/KFLBTS',
+        targetChapterId: 'vol-ref-01-engine-mechanics-ch-4',
+        labelFa: 'جلد ۱ · فصل ۴: دینامیک سوخت، قانون جذر فشار و CNG',
+        relationFa: '↗ ادامه مهندسی لاندا در تمام‌گاز، گرمای نهان تبخیر و جداول سوخت‌رسانی',
       },
     ],
   },
@@ -708,19 +709,20 @@ $$\\dot{m}_{\\text{new}} = \\dot{m}_{\\text{base}} \\times \\sqrt{\\frac{\\Delta
     crossReferences: [
       {
         targetVolumeId: 'vol-master-09-test-tools-dyno',
-        labelFa: 'جلد ۹: فرکانس صوتی ناک دریپر (Draper Frequency) و بررسی MBT روی داینو',
+        targetChapterId: 'vol9_l12',
+        labelFa: 'جلد ۹ · درس ۱۲: فرکانس صوتی ناک دریپر و بررسی MBT روی داینو',
         relationFa: '↗ فرمول محاسبه فرکانس ناک سیلندر بر پایه قطر پیستون (Bore) در جلد ۹',
       },
       {
         targetVolumeId: 'vol-master-10-remap-tuning-winols',
-        targetChapterId: 'ch-remap-18',
-        labelFa: 'جلد ۱۰ · فصل ۱۸: کالیبراسیون خودروهای توربو و جدول EGT',
-        relationFa: '↗ تنظیم دقیق جداول بوست، EGT و محافظ قطعه در WinOLS',
+        targetChapterId: 'vol10_l20',
+        labelFa: 'جلد ۱۰ · درس ۲۰: کالیبراسیون توربوشارژ ملی و TGDI + پرونده ذوب توربو دنا',
+        relationFa: '↗ تنظیم دقیق جداول بوست، EGT و محافظ قطعه در WinOLS و تحلیل ذوب توربو دنا',
       },
       {
         targetVolumeId: 'vol-ref-01-engine-mechanics',
-        targetChapterId: 'ch-s5a-torque-chain-knock-plugs',
-        labelFa: 'جلد ۱ · فصل ۵: زنجیره گشتاور، نمودار P-θ و کد حرارتی شمع‌ها',
+        targetChapterId: 'vol-ref-01-engine-mechanics-ch-7',
+        labelFa: 'جلد ۱ · فصل ۷: فیزیک احتراق، نمودار P-θ، ناک و اطلس شمع‌ها',
         relationFa: '↗ ادامه مستقیم تحلیل قله فشار ۱۴° ATDC، تفکیک ناک/پیش‌اشتعالی و جدول شمع‌های NGK/Bosch/Denso',
       },
     ],

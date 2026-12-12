@@ -59,7 +59,7 @@ describe('10-Volume Canonical Matrix Unification & Zero-Loss Integrity Audit', (
       'ch-s5a-mechanical-fuel-basemap'
     );
     assert.equal(comp.targetVolumeId, 'vol-ref-01-engine-mechanics');
-    assert.equal(comp.targetChapterId, 'vol-ref-01-engine-mechanics-ch-1');
+    assert.equal(comp.targetChapterId, 'vol-ref-01-engine-mechanics-ch-3');
 
     // Split anchor routing: Brick recovery -> Vol 4 ch-6
     const brick = resolveCanonicalChapterTarget(
