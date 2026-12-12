@@ -336,14 +336,14 @@ export function validateVol1VisualManifest(): Vol1VisualManifestAuditResult {
   if (webVerifiedCount + webPendingCount !== 164) {
     errors.push(`Expected 164 total web assets, got ${webVerifiedCount + webPendingCount}`);
   }
-  if (webVerifiedCount < 70) {
-    errors.push(`Expected at least 70 verified web assets for Session 5, got ${webVerifiedCount}`);
+  if (webVerifiedCount < 86) {
+    errors.push(`Expected at least 86 verified web assets for Session 6, got ${webVerifiedCount}`);
   }
   if (generatedVerifiedCount + generatedPendingCount !== 50) {
     errors.push(`Expected 50 total generated assets, got ${generatedVerifiedCount + generatedPendingCount}`);
   }
-  if (generatedVerifiedCount < 23) {
-    errors.push(`Expected at least 23 verified generated assets for Session 5, got ${generatedVerifiedCount}`);
+  if (generatedVerifiedCount < 27) {
+    errors.push(`Expected at least 27 verified generated assets for Session 6, got ${generatedVerifiedCount}`);
   }
   if (svgPendingCount !== 15) errors.push(`Expected 15 svg pending assets, got ${svgPendingCount}`);
 

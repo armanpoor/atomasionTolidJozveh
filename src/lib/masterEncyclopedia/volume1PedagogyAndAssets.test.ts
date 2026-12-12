@@ -138,6 +138,30 @@ const EXPECTED_VOL1_CH4_ASSETS = [
   '/assets/encyclopedia/vol1/web/vol1_ch4_web_17.jpg',
 ] as const;
 
+const EXPECTED_VOL1_CH5_ASSETS = [
+  '/assets/encyclopedia/vol1/vol1_fig07_turbo_intercooler.jpg',
+  '/assets/encyclopedia/vol1/generated/vol1_ch5_gen_01.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch5_gen_02.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch5_gen_03.png',
+  '/assets/encyclopedia/vol1/generated/vol1_ch5_gen_04.png',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_01.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_02.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_03.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_04.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_05.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_06.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_07.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_08.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_09.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_10.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_11.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_12.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_13.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_14.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_15.jpg',
+  '/assets/encyclopedia/vol1/web/vol1_ch5_web_16.jpg',
+] as const;
+
 function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
@@ -251,10 +275,10 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
     assert.equal(manifestResult.valid, true, `Visual manifest invalid: ${manifestResult.errors.join('; ')}`);
     assert.equal(manifestResult.totalAssets, 240);
     assert.equal(manifestResult.legacyVerifiedCount, 11);
-    assert.equal(manifestResult.webVerifiedCount, 70);
-    assert.equal(manifestResult.webPendingCount, 94);
-    assert.equal(manifestResult.generatedVerifiedCount, 23);
-    assert.equal(manifestResult.generatedPendingCount, 27);
+    assert.equal(manifestResult.webVerifiedCount, 86);
+    assert.equal(manifestResult.webPendingCount, 78);
+    assert.equal(manifestResult.generatedVerifiedCount, 27);
+    assert.equal(manifestResult.generatedPendingCount, 23);
     assert.equal(manifestResult.svgPendingCount, 15);
     assert.equal(manifestResult.tableQuotaTotal, 60);
     assert.ok(manifestResult.maxColumnsA4 <= 6);
@@ -345,6 +369,7 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
         ...EXPECTED_VOL1_CH2_ASSETS,
         ...EXPECTED_VOL1_CH3_ASSETS,
         ...EXPECTED_VOL1_CH4_ASSETS,
+        ...EXPECTED_VOL1_CH5_ASSETS,
       ])
     );
 
@@ -502,6 +527,53 @@ describe('Volume 1 Complete Pedagogical, Scientific & Asset Integrity Verificati
     assert.ok(
       ch4Text.includes('⛔ **[هشدار ایمنی کارگاهی]:**'),
       'Chapter 4 must include workshop safety warning callout for depressurizing GDI, CRDi & 200 bar CNG'
+    );
+
+    // 6e. Chapter 5 Session 6 specific gates: 21 figures (16 web + 4 gen + 1 legacy), >=5 A4 tables (<=6 cols), >=2 worked examples, 5 Bloom Qs, cumulative Ch1-5 tables >= 30
+    const ch5Text = chapterTextMap.get('vol-ref-01-engine-mechanics-ch-5') || '';
+    const ch5FigureAssetSrcs = new Set<string>();
+    for (const unit of vol1Units.filter((u) => u.chapterId === 'vol-ref-01-engine-mechanics-ch-5')) {
+      const meta = (unit.technicalMetadataJson || {}) as Record<string, unknown>;
+      if (Array.isArray(meta.figureAssets)) {
+        for (const fa of meta.figureAssets as Array<Record<string, unknown>>) {
+          if (typeof fa.src === 'string') ch5FigureAssetSrcs.add(fa.src.trim());
+        }
+      }
+    }
+    for (const ch5Src of EXPECTED_VOL1_CH5_ASSETS) {
+      assert.ok(ch5Text.includes(`](${ch5Src})`), `Ch5 inline Markdown missing ${ch5Src}`);
+      assert.ok(ch5FigureAssetSrcs.has(ch5Src), `Ch5 figureAssets missing ${ch5Src}`);
+    }
+    const ch5TableSeparators = ch5Text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(l));
+    assert.ok(
+      ch5TableSeparators.length >= 5,
+      `Expected >= 5 A4 tables in Chapter 5, got ${ch5TableSeparators.length}`
+    );
+    for (const sep of ch5TableSeparators) {
+      const cols = sep.split('|').slice(1, -1).length;
+      assert.ok(cols >= 2 && cols <= 6, `Ch5 A4 table column count out of bounds [2..6]: ${cols}`);
+    }
+    assert.ok(
+      ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length + ch4TableSeparators.length + ch5TableSeparators.length >= 30,
+      `Expected >= 30 cumulative A4 tables across Ch 1-5, got ${
+        ch1TablesCount + ch2TableSeparators.length + ch3TableSeparators.length + ch4TableSeparators.length + ch5TableSeparators.length
+      }`
+    );
+    assert.ok(
+      (ch5Text.match(/مثال عددی/g) || []).length >= 2,
+      'Chapter 5 must include at least 2 worked numerical examples'
+    );
+    assert.equal(
+      (ch5Text.match(/\*\*پرسش\s+[۰-۹0-9]+/g) || []).length,
+      5,
+      'Chapter 5 must include exact 5 Bloom self-assessment questions'
+    );
+    assert.ok(
+      ch5Text.includes('⛔ **[هشدار ایمنی کارگاهی]:**'),
+      'Chapter 5 must include workshop safety warning callout for hot turbo housing and CO exhaust poisoning'
     );
 
     // 7. Zero KaTeX math rendering errors across all display & inline formulas in Volume 1
